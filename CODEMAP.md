@@ -19,8 +19,11 @@ Core Python package containing all engine infrastructure.
 #### `/src/mindswarm/core/` - Core Infrastructure
 Fundamental protocols and infrastructure:
 - `exceptions.py` - Core exception classes
-- `logging.py` - Structured logging infrastructure  
-- `communication/` - RFC2822 mail system (to be migrated)
+- `logging.py` - Structured logging infrastructure
+- `structured_logging.py` - Structured logging configuration
+- `message_flow_tracer.py` - Message flow debugging utilities
+- `communication/` - ✅ RFC2822 mail system (MIGRATED)
+  - See `/src/mindswarm/core/communication/CODEMAP.md` for details
 
 #### `/src/mindswarm/server/` - Server Infrastructure  
 WebSocket server and API infrastructure (to be migrated from current codebase).
@@ -77,12 +80,20 @@ Engine architecture and API documentation.
 - Basic package structure
 - Core exception classes
 - Logging infrastructure foundation
+- Structured logging configuration
+- Communication system (RFC2822 mail protocol)
+- Message flow tracing utilities
 - Runtime loading framework placeholders
 - Test infrastructure
 - Development tooling setup
 
 ### 🚧 In Progress (Current Phase)
-**Phase 1.2**: Repository structure creation
+**Phase 1.3**: Extract core infrastructure components
+- ✅ Communication system migrated
+- 🚧 Logging infrastructure (in progress)
+- 📋 Server infrastructure (WebSocket, auth)
+- 📋 Tool base classes and registry
+- 📋 Storage and schema infrastructure
 
 ### 📋 Planned Components
 - Core infrastructure migration from mindswarm-core-private
