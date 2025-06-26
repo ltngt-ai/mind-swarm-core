@@ -31,7 +31,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 import uuid
 import logging
-from mindswarm.core.structured_logging import get_logger
+from mindswarm.core import get_logger
 from datetime import datetime, timezone
 from dataclasses import dataclass, field
 from enum import Enum

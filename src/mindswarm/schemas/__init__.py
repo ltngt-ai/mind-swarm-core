@@ -1,15 +1,16 @@
 """
-Schema definitions for MindSwarm Core.
+MindSwarm Core Schemas.
 
-This module will contain Pydantic models and validation schemas
-as they are migrated from mindswarm-core-private.
+This module provides core data schemas that define
+the structure of data used throughout MindSwarm.
 """
 
-# Placeholder schemas for basic functionality
-from typing import Dict, Any
+from .base import BaseSchema
+from .session import Session
+from .task import Task
 
-# These will be properly implemented during Phase 1.3 migration
-session: Dict[str, Any] = {}
-task: Dict[str, Any] = {}
-
-__all__ = ["session", "task"]
+__all__ = [
+    "BaseSchema",
+    "Session",
+    "Task",
+]

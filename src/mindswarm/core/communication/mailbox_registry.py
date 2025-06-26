@@ -9,7 +9,7 @@ from typing import Dict, Optional, Set, Any
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import logging
-from mindswarm.core.structured_logging import get_logger
+from mindswarm.core import get_logger
 
 logger = get_logger(__name__)
 
