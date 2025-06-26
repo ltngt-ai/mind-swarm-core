@@ -176,4 +176,4 @@ Thumbs.db
 logs/
 data/
 .mindswarm/
-runtime/
+/runtime/
