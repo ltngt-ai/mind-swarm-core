@@ -5,13 +5,64 @@ This module provides the foundational infrastructure for the MindSwarm execution
 including communication protocols, logging systems, and core utilities.
 """
 
-from .exceptions import MindSwarmError, ComponentError, ValidationError
-from .logging import get_logger, setup_logging
+# Exception types
+from .exceptions import (
+    MindSwarmError,
+    ConfigurationError,
+    ValidationError,
+    ComponentError,
+    CommunicationError,
+    StorageError,
+    AuthenticationError,
+    AuthorizationError,
+)
+
+# Logging infrastructure
+from .logging import (
+    # Basic logging
+    setup_logging,
+    get_logger,
+    get_component_logger,
+    log_operation,
+    configure_logging,
+    # Structured logging
+    ComponentType,
+    LogLevel,
+    LogSource,
+    LogMessage,
+    EnhancedLogMessage,
+    OperationLogger,
+    log_event,
+    # Narrative logging
+    AgentNarrativeLogger,
+    get_narrative_logger,
+)
 
 __all__ = [
+    # Exceptions
     "MindSwarmError",
-    "ComponentError", 
+    "ConfigurationError",
     "ValidationError",
-    "get_logger",
+    "ComponentError",
+    "CommunicationError",
+    "StorageError",
+    "AuthenticationError",
+    "AuthorizationError",
+    # Basic logging
     "setup_logging",
+    "get_logger",
+    "get_component_logger",
+    "log_operation",
+    "configure_logging",
+    # Structured logging
+    "ComponentType",
+    "LogLevel",
+    "LogSource",
+    "LogMessage",
+    "EnhancedLogMessage",
+    "OperationLogger",
+    "log_event",
+    # Narrative logging
+    "AgentNarrativeLogger",
+    "get_narrative_logger",
 ]

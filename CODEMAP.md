@@ -90,7 +90,7 @@ Engine architecture and API documentation.
 ### 🚧 In Progress (Current Phase)
 **Phase 1.3**: Extract core infrastructure components
 - ✅ Communication system migrated
-- 🚧 Logging infrastructure (in progress)
+- ✅ Logging infrastructure migrated (including narrative logger!)
 - 📋 Server infrastructure (WebSocket, auth)
 - 📋 Tool base classes and registry
 - 📋 Storage and schema infrastructure

@@ -87,3 +87,13 @@ class AuthenticationError(MindSwarmError):
 class AuthorizationError(MindSwarmError):
     """Exception raised when authorization fails."""
     pass
+
+
+class CommunicationError(MindSwarmError):
+    """Exception raised when communication (mail/messaging) fails."""
+    pass
+
+
+class StorageError(MindSwarmError):
+    """Exception raised when storage operations fail."""
+    pass

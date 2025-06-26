@@ -1,0 +1,141 @@
+#!/usr/bin/env python3
+"""
+MindSwarm Log Viewer - Simple tool for viewing agent narrative logs
+
+This tool helps view the human-readable narrative logs that show what
+agents are thinking and doing.
+"""
+
+import argparse
+import os
+import sys
+from pathlib import Path
+from datetime import datetime
+
+
+def find_narrative_logs(log_dir="logs/agents"):
+    """Find all narrative log files."""
+    log_path = Path(log_dir)
+    if not log_path.exists():
+        return []
+    
+    logs = list(log_path.glob("*.narrative.log"))
+    # Sort by modification time, newest first
+    logs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    return logs
+
+
+def tail_file(filepath, lines=50):
+    """Read the last N lines of a file."""
+    with open(filepath, 'r', encoding='utf-8') as f:
+        content = f.readlines()
+        return content[-lines:] if len(content) > lines else content
+
+
+def follow_file(filepath):
+    """Follow a file like tail -f."""
+    with open(filepath, 'r', encoding='utf-8') as f:
+        # Go to end of file
+        f.seek(0, 2)
+        
+        try:
+            while True:
+                line = f.readline()
+                if line:
+                    print(line, end='')
+                else:
+                    import time
+                    time.sleep(0.1)
+        except KeyboardInterrupt:
+            print("\nStopped following file")
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description="View MindSwarm agent narrative logs",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+Examples:
+  logview                    # List all narrative logs
+  logview -l                 # Show latest log
+  logview -a agent-99        # Show log for specific agent
+  logview -f                 # Follow latest log (like tail -f)
+  logview -n 100            # Show last 100 lines
+        """
+    )
+    
+    parser.add_argument('-l', '--latest', action='store_true',
+                       help='Show the latest narrative log')
+    parser.add_argument('-a', '--agent', type=str,
+                       help='Show log for specific agent ID')
+    parser.add_argument('-f', '--follow', action='store_true',
+                       help='Follow log file (like tail -f)')
+    parser.add_argument('-n', '--lines', type=int, default=50,
+                       help='Number of lines to show (default: 50, use 0 for all)')
+    parser.add_argument('--log-dir', type=str, default='logs/agents',
+                       help='Directory containing narrative logs')
+    
+    args = parser.parse_args()
+    
+    # Find narrative logs
+    logs = find_narrative_logs(args.log_dir)
+    
+    if not logs:
+        print(f"No narrative logs found in {args.log_dir}")
+        sys.exit(1)
+    
+    # If no specific action, list available logs
+    if not args.latest and not args.agent:
+        print("Available narrative logs:\n")
+        for log in logs:
+            # Extract agent ID from filename
+            name = log.stem
+            parts = name.split('_')
+            if len(parts) >= 2:
+                agent_id = parts[1]
+            else:
+                agent_id = "unknown"
+            
+            mtime = datetime.fromtimestamp(log.stat().st_mtime)
+            print(f"  {agent_id:<20} {log.name:<50} {mtime:%Y-%m-%d %H:%M:%S}")
+        
+        print(f"\nUse 'logview -l' to see the latest log")
+        print(f"Use 'logview -a <agent-id>' to see a specific agent's log")
+        return
+    
+    # Find the log to display
+    target_log = None
+    
+    if args.latest:
+        target_log = logs[0]
+    elif args.agent:
+        # Find log for specific agent
+        for log in logs:
+            if args.agent in log.name:
+                target_log = log
+                break
+        
+        if not target_log:
+            print(f"No log found for agent '{args.agent}'")
+            sys.exit(1)
+    
+    # Display the log
+    print(f"=== Viewing: {target_log.name} ===\n")
+    
+    if args.follow:
+        print("Following log file (Ctrl+C to stop)...\n")
+        follow_file(target_log)
+    else:
+        # Show last N lines
+        if args.lines == 0:
+            # Show entire file
+            with open(target_log, 'r', encoding='utf-8') as f:
+                print(f.read())
+        else:
+            lines = tail_file(target_log, args.lines)
+            for line in lines:
+                print(line, end='')
+
+
+if __name__ == "__main__":
+    main()
