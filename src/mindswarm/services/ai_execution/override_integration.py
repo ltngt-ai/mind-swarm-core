@@ -7,7 +7,6 @@ from typing import Optional, Dict, Any, Union, List
 from mindswarm.services.ai_execution.ai_config import AIConfig
 from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig
 from mindswarm.services.ai_execution.config_override import get_override_manager
-from mindswarm.services.ai_providers.factory import AIProviderFactory
 from mindswarm.services.ai_providers.base import AIService
 from mindswarm.core.logging import get_logger
 
@@ -86,6 +85,8 @@ class OverrideAwareAIService:
         
         if cache_key not in self._provider_cache:
             logger.info(f"Creating new provider instance: {cache_key}")
+            # Import here to avoid circular import
+            from mindswarm.services.ai_providers.factory import AIProviderFactory
             provider = AIProviderFactory.create_provider(provider_name, config)
             self._provider_cache[cache_key] = provider
         

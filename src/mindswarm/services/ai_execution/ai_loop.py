@@ -36,7 +36,7 @@ from mindswarm.services.ai_providers.base import AIService
 from mindswarm.context.provider import ContextProvider
 from mindswarm.tools.tool_registry import get_tool_registry
 from mindswarm.services.ai_execution.tool_call_accumulator import ToolCallAccumulator
-from mindswarm.core.agent_narrative_logger import get_narrative_logger
+from mindswarm.core.logging import get_narrative_logger
 
 logger = get_logger(__name__)
 

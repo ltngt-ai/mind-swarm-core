@@ -22,7 +22,7 @@ from mindswarm.core.communication.mail_result import MailSuccess, MailError
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.services.agents.prompts import PromptSystem, PromptConfiguration
 from mindswarm.tools.tool_registry import get_tool_registry
-from mindswarm.core.agent_narrative_logger import get_narrative_logger
+from mindswarm.core.logging import get_narrative_logger
 from mindswarm.core.ai_models import has_quirk
 
 logger = get_logger(__name__)

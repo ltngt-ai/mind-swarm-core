@@ -32,7 +32,7 @@ from mindswarm.services.agents.config import AgentConfig
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.services.ai_execution.ai_loop import AILoop
 from mindswarm.services.agents.prompts.dynamic_status import DynamicStatusBar
-from mindswarm.core.agent_narrative_logger import get_narrative_logger
+from mindswarm.core.logging import get_narrative_logger
 from mindswarm.services.agents.prompts.unified_template_engine import UnifiedTemplateEngine, PromptContext
 from mindswarm.core.communication.mailbox import get_mailbox
 
