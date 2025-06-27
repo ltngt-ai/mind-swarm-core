@@ -1,0 +1,26 @@
+name: get_agent_status
+description: Get the current status and state of a specific agent
+category: agent
+ai_prompt: |
+  Use the get_agent_status tool to check the status of other agents.
+  
+  Returns detailed status information including:
+    - agent_id: RFC2822 name of the agen
+    - state: Current agent state (IDLE, ACTIVE, BUSY, SLEEPING, etc.)
+    - agent_type: Type of agent
+    - current_task: Current task if any
+    - created_at: When the agent was created
+    - last_active: Last activity timestamp
+    - sleeping_since: When agent went to sleep (if SLEEPING)
+    - active_duration: How long agent has been active (if ACTIVE/BUSY)
+    - resources: CPU, memory, and tasks processed (if available)
+  
+  Example:
+    get_agent_status(agent_id="frontend_dev")
+examples:
+- description: Check status by instance ID
+  code: get_agent_status(agent_id="task_manager_12345")
+- description: Check status by full FQN
+  code: get_agent_status(agent_id="myproject.frontend_dev")
+- description: Check status of a specific agent type
+  code: get_agent_status(agent_id="project_manager")

@@ -1,0 +1,32 @@
+name: import_project
+display_name: Import Existing Project
+category: project_creation
+description: Imports an existing project directory into MindSwarm with Project Manager
+ai_prompt: |
+  Use this tool to import an existing project directory into MindSwarm.
+  The tool will:
+  - Validate the project directory exists
+  - Create a .mindswarm folder for metadata
+  - Generate a unique project ID
+  - Save the project to storage
+  - Create an initial knowledge pack
+  - Automatically create a Project Manager agent for the project
+  - Return the Project Manager's email address
+  
+  If the project already has a .mindswarm folder, it will return the existing project info.
+  
+  The tool automatically detects if the directory is a Git repository.
+examples:
+  - description: Import an existing project
+    code: |
+      import_project(
+          path="/home/user/my-existing-project",
+          description="My existing codebase"
+      )
+  - description: Import with custom name
+    code: |
+      import_project(
+          path="/home/user/code/webapp",
+          name="Web Application",
+          project_type="web"
+      )

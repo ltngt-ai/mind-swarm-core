@@ -1,0 +1,28 @@
+name: resume_agent
+description: Resume a paused agent after completing context management operations
+category: context_management
+ai_prompt: |
+  Use the resume_agent tool to resume a paused agent after maintenance operations are complete.
+  
+  Effects:
+    - Agent transitions from PAUSED to RESUMING
+    - RESUMING automatically transitions to IDLE
+    - Pause metadata is cleared
+    - Resume notification mail is sent to agent
+    - Agent can process mail again
+  
+  Important notes:
+    - Only PAUSED agents can be resumed
+    - Resume mail helps agent understand what happened
+    - Pause duration is calculated and logged
+    - Agent returns to normal operation
+  
+  Example:
+    resume_agent(agent_id="project_manager", project_id="my-project", summary="Context compacted from 950 to 120 messages")
+examples:
+- description: Resume with compaction summary
+  code: resume_agent(agent_id="task_manager_123", project_id="api-project", summary="Compressed context by 75%, preserved all recent tasks")
+- description: Simple resume
+  code: resume_agent(agent_id="backend_dev", project_id="web-app")
+- description: Resume with detailed summary
+  code: resume_agent(agent_id="research_agent", project_id="ml-project", summary="Applied intelligent summarization, reduced context from 285KB to 45KB")

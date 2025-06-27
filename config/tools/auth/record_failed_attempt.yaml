@@ -1,0 +1,49 @@
+name: record_failed_attempt
+description: Record a failed login attempt for rate limiting
+category: auth
+ai_prompt: |
+  Use the record_failed_attempt tool to track failed login attempts for security and rate limiting.
+  This tool helps prevent brute force attacks by monitoring and potentially locking accounts.
+  
+  When to use:
+  - After validate_user_credentials returns false
+  - When detecting invalid login attempts
+  - When enforcing security policies
+  
+  Example:
+  record_failed_attempt(
+      email="user@example.com",
+      ip_address="192.168.1.100",
+      reason="invalid_password"
+  )
+  
+  Returns the number of failed attempts, whether the account is locked, and lock duration if applicable.
+parameters:
+  email:
+    type: string
+    required: true
+    description: Email address that failed login
+  ip_address:
+    type: string
+    required: false
+    description: IP address of failed attempt
+  reason:
+    type: string
+    required: false
+    description: Reason for failure
+returns:
+  type: object
+  properties:
+    attempts_count:
+      type: integer
+      description: Number of failed attempts
+    is_locked:
+      type: boolean
+      description: Whether account is now locked
+    lock_duration:
+      type: integer
+      description: Lock duration in seconds if locked
+implementation:
+  type: python
+  module: mindswarm.tools.auth.record_failed_attempt
+  handler: RecordFailedAttemptTool

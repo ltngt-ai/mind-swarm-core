@@ -1,0 +1,28 @@
+agent_type: auth
+display_name: Auth Agent
+description: Infrastructure agent that handles user authentication and session management via mail
+color: '#10B981'
+icon: 🔐
+ai_config:
+  temperature: 0.1
+  model: openai/gpt-4o-mini
+tool_sets:
+- auth
+- communication
+- scheduling
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication_agent
+- security_standards
+metadata:
+  is_infrastructure: true
+  protected: true
+static_template: agents/auth.j2
+dynamic_template:
+context_management:
+  strategy: timed
+  parameters:
+    max_age: 2m
+    preserve_recent: 10

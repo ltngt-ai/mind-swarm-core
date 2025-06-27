@@ -1,0 +1,19 @@
+name: list_project_tasks
+description: Lists all tasks in the current project
+category: project_management
+ai_prompt: |
+  Use this tool to get an overview of all tasks in the current project.
+  This helps you understand:
+  - What work is planned or in progress
+  - Which tasks have Task Managers assigned
+  - Current status and progress of tasks
+  - Team sizes and activity
+  
+  You can filter the results to focus on specific subsets of tasks.
+examples:
+- description: List all tasks in the project
+  code: list_project_tasks()
+- description: List only active tasks
+  code: list_project_tasks(include_completed=False)
+- description: List tasks managed by a specific Task Manager
+  code: list_project_tasks(filter_by_manager="project.tm-123")

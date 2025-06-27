@@ -1,0 +1,20 @@
+name: git_commit
+description: Create a Git commit with staged changes
+category: Version Control
+ai_prompt: |
+  Use the git_commit tool to create commits with staged changes.
+  
+  Common uses:
+  - Simple commit: {"message": "Add user authentication"}
+  - Detailed commit: {"message": "Fix login bug", "description": "Users were unable to login due to incorrect session handling"}
+  - Amend last commit: {"amend": true, "message": "Updated commit message"}
+  - Empty commit: {"message": "Trigger CI", "allow_empty": true}
+  - Custom author: {"message": "Initial commit", "author": {"name": "John Doe", "email": "john@example.com"}}
+  
+  Examples:
+  - Feature commit: {"message": "Add user profile page"}
+  - Bug fix: {"message": "Fix memory leak in data processor", "description": "Fixed issue where large datasets caused memory to not be released"}
+  - Amend typo: {"amend": true, "message": "Fix typo in previous commit"}
+  - CI trigger: {"message": "Trigger deployment", "allow_empty": true}
+  
+  Note: Always stage files with git_add before committing (unless using allow_empty).

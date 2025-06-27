@@ -1,0 +1,17 @@
+
+name: list_directory
+description: Lists the contents of a directory in the project
+category: File System
+ai_prompt: |
+  Use the 'list_directory' tool to explore the project file structure.
+  
+  IMPORTANT: Always use RELATIVE paths from the project root. Do NOT use absolute paths.
+  
+  Returns a structured listing with file/directory information.
+  
+  Example usage:
+  list_directory()  # List project root
+  list_directory(path='src', recursive=True, max_depth=2)
+  list_directory(path='tests/unit')
+  
+  NOT: list_directory(path='/home/user/project/src')  # WRONG - absolute path

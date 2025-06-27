@@ -1,0 +1,67 @@
+{# Base template all agents inherit from #}
+{% import 'base/macros/identity.j2' as identity %}
+
+{% block identity %}
+{{ identity.render(agent_email, agent_type, project_id) }}
+{% endblock %}
+
+{% block shared_components %}
+{# Include shared components based on agent configuration #}
+{% if shared_components %}
+{% for component in shared_components %}
+  {% if component == 'agent_operating_model' %}
+    {% include 'static/shared/agent_operating_model.j2' %}
+  {% elif component == 'communication' %}
+    {% include 'static/shared/communication.j2' %}
+  {% elif component == 'communication_agent' %}
+    {% include 'static/shared/communication_agent.j2' %}
+  {% elif component == 'tool_usage' %}
+    {% include 'static/shared/tool_usage.j2' %}
+  {% elif component == 'security_standards' %}
+    {% include 'static/shared/security_standards.j2' %}
+  {% elif component == 'task_protocol' %}
+    {% include 'static/shared/task_protocol.j2' %}
+  {% elif component == 'ui_protocol' %}
+    {% include 'static/shared/ui_protocol.j2' %}
+  {% endif %}
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block main_instructions %}
+{# Agent-specific instructions go here #}
+{% endblock %}
+
+{% block project_rules %}
+{# Project-specific rules injected by Project Manager #}
+{% if project_rules %}
+
+## Project-Specific Rules and Conventions
+
+{{ project_rules }}
+{% endif %}
+{% endblock %}
+
+{% block task_rules %}
+{# Task-specific rules injected by Task Manager #}
+{% if task_rules %}
+
+## Task-Specific Guidelines
+
+{{ task_rules }}
+{% endif %}
+{% endblock %}
+
+{% block knowledge_packs %}
+{# Domain knowledge packs for specialization #}
+{% if knowledge_packs %}
+{% for pack in knowledge_packs %}
+
+{{ pack }}
+{% endfor %}
+{% endif %}
+{% endblock %}
+
+{% block additional_context %}
+{# Any additional context or instructions #}
+{% endblock %}

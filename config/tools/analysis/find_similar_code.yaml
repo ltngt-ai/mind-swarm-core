@@ -1,0 +1,15 @@
+name: find_similar_code
+description: Find code similar to proposed features or patterns in the codebase.
+category: Code Analysis
+ai_prompt: |
+  Use the 'find_similar_code' tool to find existing code similar to proposed features.
+  
+  Predefined features: caching, authentication, database, api, file_operations,
+  testing, logging, configuration, validation, error_handling
+  
+  Example usage:
+  <tool_code>
+  find_similar_code(feature="caching")
+  find_similar_code(feature="api", file_types=[".py"])
+  find_similar_code(feature="custom", custom_patterns=["async def", "await"])
+  </tool_code>

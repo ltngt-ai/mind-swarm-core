@@ -1,0 +1,10 @@
+name: update_agent_lifecycle_state
+category: janitor
+description: Update the lifecycle state of an agent
+purpose: Allows transitioning agents between lifecycle states (active, idle, dormant, marked_for_deletion)
+ai_prompt: |
+  Updates the lifecycle state of an agent to manage its cleanup lifecycle.
+  
+  Use this to transition agents through lifecycle states before eventual cleanup.
+required_modules: []
+project_specific: false

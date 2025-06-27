@@ -1,0 +1,22 @@
+# Test environment configuration
+# Overrides base config for testing
+
+environment: test
+debug: true
+
+server:
+  host: localhost
+  port: 8888
+
+logging:
+  level: DEBUG
+  format: pretty
+
+# Test workspace
+workspace_path: ./test_workspace
+
+# Test features
+features:
+  async_agents: true
+  mcp_server: false
+  telemetry: false

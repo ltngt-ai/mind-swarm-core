@@ -1,0 +1,31 @@
+name: create_task
+description: Creates a new task within the current project
+category: project_creation
+ai_prompt: |
+  Use this tool to create a new task in the current project. Tasks are units 
+  of work that need to be accomplished. A Task Manager agent is automatically
+  created to coordinate the work.
+  
+  The task description should be clear enough that the Task Manager can
+  understand what needs to be accomplished and assemble an appropriate team.
+  The starter pack helps specialize the Task Manager for specific domains.
+examples:
+- description: Create a task to implement a new feature
+  code: |
+    create_task(
+      name="Implement OpenAI provider",
+      description="Create a new LLM provider implementation for OpenAI's API. This should: Support all OpenAI chat completion endpoints, Handle API key authentication, Implement proper error handling and retries, Include comprehensive unit tests, Follow the existing provider interface pattern"
+    )
+- description: Create a recurring monitoring task
+  code: |
+    create_task(
+      name="Daily AI news digest",
+      description="Monitor AI news sources daily and produce a digest of the most important developments. Focus on: New model releases, API changes, Research breakthroughs, Industry announcements. Deliver the digest each morning at 8 AM."
+    )
+- description: Create a code analysis task with specialized knowledge
+  code: |
+    create_task(
+      name="Analyze Python codebase",
+      description="Perform a comprehensive analysis of the Python codebase focusing on: Code quality and maintainability, Performance bottlenecks, Security vulnerabilities, Test coverage gaps, Architecture improvements",
+      starter_pack="python_analyzer"
+    )

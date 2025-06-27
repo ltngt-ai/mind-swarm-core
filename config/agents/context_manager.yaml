@@ -1,0 +1,32 @@
+agent_type: context_manager
+display_name: Context Manager
+description: System agent that manages other agents' context policies and performs intelligent summarization
+color: '#F59E0B'
+icon: 🧠
+ai_config:
+  temperature: 0.3
+  model: openai/gpt-4.1-mini
+  provider: openrouter
+  max_tokens: 4000
+tool_sets:
+- context_management
+- communication
+- analysis
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication_agent
+- security_standards
+- context_protocol
+metadata:
+  is_infrastructure: true
+  protected: true
+  system_agent: true
+  version: '1.0'
+static_template: agents/context_manager.j2
+dynamic_template: dynamic/context_manager.j2
+context_management:
+  strategy: self_managed
+  parameters:
+    preserve_recent: 200

@@ -1,0 +1,22 @@
+agent_type: project_creation
+display_name: Project Creation Specialist
+description: Specialist agent that guides users through creating, importing, or cloning projects
+color: '#10B981'
+icon: 🚀
+ai_config:
+  temperature: 0.3
+  model: openai/gpt-4.1-mini
+tool_sets:
+- communication
+- project_creation
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication
+- security_standards
+- ui_protocol
+metadata:
+  version: '1.0'
+static_template: agents/project_creation.j2
+dynamic_template: dynamic/project_creation.j2

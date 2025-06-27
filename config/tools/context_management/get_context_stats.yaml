@@ -1,0 +1,28 @@
+name: get_context_stats
+description: Get detailed context usage statistics for an agent including message count, size, and policy status
+category: context_management
+ai_prompt: |
+  Use the get_context_stats tool to retrieve detailed context usage statistics for any agent.
+  
+  Returns comprehensive statistics including:
+    - agent_id: Agent identifier
+    - project_id: Project identifier
+    - agent_type: Type of agent (auth, project_manager, etc.)
+    - message_count: Total number of messages in context
+    - context_size_kb: Context size in kilobytes
+    - fullness_percentage: How full the context is (if max_messages defined)
+    - age_human: Human-readable age (e.g., "2 days")
+    - reset_count: Number of times context has been reset
+    - policy: Current context management policy and thresholds
+    - context_management: Strategy and parameters
+    - message_summary: (if requested) Distribution of message types
+  
+  Example:
+    get_context_stats(agent_id="project_manager_123", project_id="my-project")
+examples:
+- description: Get basic context stats
+  code: get_context_stats(agent_id="task_manager_abc", project_id="api-project")
+- description: Get stats with message summary
+  code: get_context_stats(agent_id="backend_dev", project_id="api-project", include_message_summary=true)
+- description: Check system agent context
+  code: get_context_stats(agent_id="AUTH", project_id="00000000-0000-0000-0000-000000000000")

@@ -1,0 +1,30 @@
+=== CURRENT STATUS ===
+Time: {{ timestamp|format_timestamp }}
+Unread Messages: {{ unread_count }}{% if unread_count > 0 %} 📧{% endif %}
+{%- if context_usage %}
+
+=== CONTEXT USAGE ===
+Tokens Used: {{ context_usage.tokens_used|number_format }} / {{ context_usage.max_tokens|number_format }} ({{ (context_usage.tokens_used / context_usage.max_tokens * 100)|round(1) }}%)
+Messages: {{ context_usage.message_count }}
+{% if context_usage.cost %}Estimated Cost: {{ context_usage.cost|currency }}{% endif %}
+{%- endif %}
+{%- if active_tasks %}
+
+=== ACTIVE TASKS ===
+{% for task in active_tasks %}
+- {{ task.description }} ({{ task.status }})
+{% endfor %}
+{%- endif %}
+{%- if available_contacts %}
+
+=== AVAILABLE CONTACTS ===
+{% for contact in available_contacts[:10] %}
+- {{ contact.agent_type|title }}: {{ contact.email }}
+{%- endfor %}
+{% if available_contacts|length > 10 %}... and {{ available_contacts|length - 10 }} more contacts{% endif %}
+{%- endif %}
+{%- block custom_status %}
+{# Agent-specific dynamic content can be added here #}
+{%- endblock %}
+
+===================

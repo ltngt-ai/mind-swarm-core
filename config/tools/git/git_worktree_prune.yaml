@@ -1,0 +1,24 @@
+name: git_worktree_prune
+description: Clean up stale worktree administrative information
+category: Version Control
+ai_prompt: |
+  Use the git_worktree_prune tool to clean up worktree administrative files for 
+  worktrees that were manually deleted without using git_worktree_remove.
+  
+  This is a maintenance operation that removes stale references to worktrees that
+  no longer exist on disk.
+  
+  Parameters:
+  - dry_run: Optional. Show what would be pruned without actually pruning
+  
+  Examples:
+  - Check for stale worktrees: {"dry_run": true}
+  - Prune stale worktrees: {}
+  
+  When to use:
+  - After manually deleting worktree directories
+  - When git commands report errors about missing worktrees
+  - As periodic maintenance to clean up the repository
+  
+  Note: This only removes administrative data for non-existent worktrees.
+  To properly remove a worktree, always use git_worktree_remove instead.

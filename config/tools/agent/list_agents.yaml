@@ -1,0 +1,35 @@
+name: list_agents
+description: List all agents in the current project
+category: agent
+ai_prompt: |
+  Use the list_agents tool to get a list of all agents in your project.
+  
+  Returns:
+  - agents: List of agent information including:
+    - agent_id: RFC2822 name of the agent
+    - agent_type: Type of agent
+    - state: Current state (IDLE, ACTIVE, SLEEPING, etc.)
+    - created_at: Creation timestamp
+    - email: Agent's email address
+    - has_unread_mail: Whether agent has unread messages
+    - error_count: Number of errors encountered
+    - last_active: Last activity timestamp (if available)
+  - total_count: Total number of agents found
+  - project_id: Current project ID
+  - filters_applied: Which filters were used
+  
+  Example:
+  list_agents()  # List all active agents
+  list_agents(include_inactive=True)  # Include all agents
+  list_agents(agent_type="software_engineer")  # Only software engineers
+  
+  Note: Results are sorted by creation time (newest first).
+examples:
+- description: List all active agents
+  code: list_agents()
+- description: List all agents including inactive
+  code: list_agents(include_inactive=True)
+- description: List only project managers
+  code: list_agents(agent_type="project_manager")
+- description: List all software engineers including inactive
+  code: list_agents(agent_type="software_engineer", include_inactive=True)

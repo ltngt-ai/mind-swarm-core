@@ -1,0 +1,7 @@
+name: execute_command
+description: Executes a CLI command on the system.
+category: System
+ai_prompt: |
+  Use the execute_command tool to run CLI commands.
+  
+  Returns: A dictionary with 'stdout', 'stderr', and 'returncode'.

@@ -1,0 +1,34 @@
+name: terminate_agent
+description: Terminate another agent instance
+category: agent
+ai_prompt: |
+  Use the terminate_agent tool to gracefully or forcefully terminate other agents.
+  
+  Important notes:
+  - Agents cannot terminate themselves using this tool
+  - Use agent_sleep for temporary self-suspension
+  - Graceful termination allows agents to finish current tasks
+  - Forceful termination stops agents immediately
+  
+  Returns:
+  - terminated_agent: RFC2822 name of the terminated agent
+  - message: Human-readable result message
+  - reason: Termination reason provided
+  
+  Example:
+  terminate_agent(
+      agent_id="obsolete_worker",
+      graceful=True,
+      reason="Task completed, no longer needed"
+  )
+  
+  Note: Agent IDs are automatically converted to FQN format using the current project context.
+examples:
+- description: Gracefully terminate an agent
+  code: terminate_agent(agent_id="temp_assistant")
+- description: Forcefully terminate with reason
+  code: terminate_agent(agent_id="stuck_worker", graceful=False, reason="Agent not
+    responding to messages")
+- description: Terminate by full FQN
+  code: terminate_agent(agent_id="myproject.old_analyzer", reason="Replaced with new
+    version")

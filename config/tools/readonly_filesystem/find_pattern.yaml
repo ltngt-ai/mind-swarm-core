@@ -1,0 +1,17 @@
+name: find_pattern
+description: Search for regex patterns in files with context lines
+category: File System
+ai_prompt: |
+  Use the find_pattern tool to search for regex patterns in files.
+  
+  Results will include RELATIVE paths from the project root (e.g., 'src/main.py', not absolute paths).
+  
+  Examples:
+  - Find all function definitions: pattern="def \w+\("
+  - Find imports: pattern="^import|^from"
+  - Find TODO comments: pattern="TODO|FIXME"
+  - Find specific words (case insensitive): pattern="error", case_sensitive=false
+  - Find whole words only: pattern="test", whole_word=true
+  
+  You can specify context lines to see surrounding code, limit file types,
+  and exclude directories like .git or node_modules.

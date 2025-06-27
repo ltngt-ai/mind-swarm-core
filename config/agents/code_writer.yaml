@@ -1,0 +1,24 @@
+agent_type: code_writer
+display_name: Code Writer
+description: Implements features and writes production code
+color: '#3B82F6'
+icon: 💻
+ai_config:
+  temperature: 0.7
+  model: openai/gpt-4.1-mini
+tool_sets:
+- communication
+- write_filesystem
+- readonly_filesystem
+- git
+- knowledge
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication_agent
+- security_standards
+metadata:
+  version: '1.0'
+static_template: agents/code_writer.j2
+dynamic_template: dynamic/team_member.j2

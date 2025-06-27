@@ -1,0 +1,27 @@
+agent_type: system_work
+display_name: System Work Agent
+description: Handles system-wide operations including workspace management, user administration,
+  and system configuration
+color: '#8B5CF6'
+icon: ⚙️
+ai_config:
+  temperature: 0.2
+  model: openai/gpt-4.1-nano
+tool_sets:
+- communication
+- workspace
+- user_session
+- agent
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication_agent
+- security_standards
+metadata:
+  version: '1.0'
+  is_infrastructure: true
+  team: ui_team
+  role: system_operator
+static_template: agents/system_work.j2
+dynamic_template:

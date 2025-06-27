@@ -1,0 +1,47 @@
+name: github_update_pull_request
+description: Update an existing GitHub pull request's title, description, reviewers, assignees, or state
+category: GitHub Integration
+ai_prompt: |
+  Use github_update_pull_request to modify existing GitHub pull requests.
+  
+  Update options (specify at least one):
+  - title: New pull request title
+  - body: New pull request description (supports Markdown)
+  - state: "open" or "closed"
+  - base: New target branch
+  - maintainer_can_modify: Allow maintainer edits
+  - labels: Complete list of labels (replaces all existing)
+  - assignees: Complete list of assignees (replaces all existing)
+  - milestone: Milestone number (null to remove)
+  
+  Reviewer management:
+  - add_reviewers: Add these reviewers (keeps existing)
+  - remove_reviewers: Remove these reviewers
+  - add_team_reviewers: Add these team reviewers (keeps existing)
+  - remove_team_reviewers: Remove these team reviewers
+  
+  Draft management:
+  - convert_to_draft: Convert to draft pull request
+  - ready_for_review: Mark draft as ready for review
+  
+  Examples:
+  - Close PR: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "state": "closed"}
+  - Update title: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "title": "New improved title"}
+  - Add reviewers: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "add_reviewers": ["tech-lead", "security-team"]}
+  - Change base: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "base": "develop"}
+  - Convert to draft: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "convert_to_draft": true}
+  - Ready for review: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "ready_for_review": true}
+  - Multiple changes: {"owner": "myorg", "repo": "myproject", "pull_number": 42, "title": "Fixed title", "add_reviewers": ["reviewer1"], "labels": ["bug", "resolved"]}
+  
+  Tips:
+  - Use incremental reviewer changes to preserve existing assignments
+  - Convert to draft when more work is needed
+  - Update base branch when targeting different releases
+  - Use labels for workflow organization
+  - State changes affect PR lifecycle
+  
+  Common GitHub tool usage:
+  - Ensure GITHUB_TOKEN environment variable is set
+  - Repository parameters: owner (username/org) and repo (repository name)
+  - Many operations require appropriate GitHub permissions
+  - Rate limits apply (5000 requests/hour for authenticated users)

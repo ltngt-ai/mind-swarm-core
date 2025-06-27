@@ -1,0 +1,23 @@
+name: git_stash
+description: Save and restore working directory changes temporarily
+category: Version Control
+ai_prompt: |
+  Use the git_stash tool to temporarily save work in progress.
+  
+  Common uses:
+  - Save changes: {} or {"operation": "save", "message": "Work in progress"}
+  - Include untracked: {"operation": "save", "include_untracked": true}
+  - Pop latest stash: {"operation": "pop"}
+  - Apply stash: {"operation": "apply", "index": 0}
+  - List stashes: {"operation": "list"}
+  - Show stash: {"operation": "show", "index": 0}
+  - Drop stash: {"operation": "drop", "index": 0}
+  - Clear all: {"operation": "clear"}
+  
+  Examples:
+  - Quick save: {"message": "Saving work to switch branches"}
+  - Save all: {"include_untracked": true, "message": "Emergency save"}
+  - Apply specific: {"operation": "apply", "index": 2}
+  - View contents: {"operation": "show", "index": 0}
+  
+  Note: Use stash to save work before switching branches or pulling changes.

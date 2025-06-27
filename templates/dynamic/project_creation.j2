@@ -1,0 +1,21 @@
+{% extends 'dynamic/default.j2' %}
+
+{% block custom_status %}
+{% if user_email %}
+
+=== KEY CONTACTS ===
+- User: {{ user_email }}
+{% endif %}
+{%- if active_handoff %}
+
+=== ACTIVE HANDOFF ===
+Handing off to: {{ active_handoff.target }}
+Status: {{ active_handoff.status }}
+{% endif %}
+{%- if project_name %}
+
+=== PROJECT INFO ===
+Project: {{ project_name }}
+{% if project_path %}Path: {{ project_path }}{% endif %}
+{% endif %}
+{% endblock %}

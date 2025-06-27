@@ -1,0 +1,28 @@
+name: git_worktree_add
+description: Create a Git worktree for isolated parallel development
+category: Version Control
+access_level: manager
+allowed_agent_types:
+  - task_manager
+  - project_manager
+ai_prompt: |
+  Use the git_worktree_add tool to create isolated working directories for parallel development.
+  
+  Worktrees allow you to work on multiple branches simultaneously without switching back and forth.
+  Each worktree has its own working directory but shares the same Git repository.
+  
+  Worktrees are created under .mindswarm/worktrees/ within the project.
+  
+  Parameters:
+  - branch: Required. The branch name for the worktree
+  - name: Optional. Worktree directory name (auto-generated from agent ID and branch if not provided)
+  - source_branch: Optional. Base branch to create from (default: current branch)
+  - force: Optional. Force creation even if branch already exists
+  
+  Examples:
+  - Create worktree for existing branch: {"branch": "feature/login"}
+  - Create worktree with new branch: {"branch": "fix/bug-123", "source_branch": "main"}
+  - Create named worktree: {"name": "experiment_ui", "branch": "feature/new-ui"}
+  - Force create: {"branch": "feature/test", "force": true}
+  
+  After creating a worktree, use git_worktree_switch to start working in it.

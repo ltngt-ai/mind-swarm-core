@@ -1,0 +1,133 @@
+id: {{ project_name_sanitized }}_overview
+title: {{ project_name }} Project Overview
+version: "1.0"
+author: mindswarm_project_creation
+source: project
+created_at: {{ created_at }}
+
+summary: |
+  Initial project structure and overview for {{ project_name }}. 
+  This pack documents the skeleton structure created by MindSwarm.
+
+tags:
+  - {{ project_id }}
+  - project
+  - overview
+  - skeleton
+  - initial
+  {% if project_type != "basic" %}
+  - {{ project_type }}
+  {% endif %}
+
+categories:
+  - project_documentation
+
+sections:
+  - title: Project Status
+    content: |
+      This is a newly created MindSwarm project in skeleton state.
+
+      **Project ID:** {{ project_id }}
+      **Project Type:** {{ project_type }}
+      **Created:** {{ created_date }}
+
+      The project has been initialized with a basic directory structure and is ready for development.
+
+  - title: Directory Structure
+    content: |
+      {% if project_type == "basic" %}
+      The project has been created with the following structure:
+
+      ```
+      {{ project_name }}/
+      ├── src/                 # Source code directory
+      ├── docs/                # Documentation directory  
+      └── README.md            # Project readme file
+      ```
+
+      This is a basic project structure suitable for general development.
+      {% elif project_type == "python" %}
+      The project has been created with the following Python project structure:
+
+      ```
+      {{ project_name }}/
+      ├── src/                 # Python source code
+      ├── tests/               # Test files
+      ├── docs/                # Documentation
+      ├── requirements.txt     # Python dependencies
+      ├── setup.py            # Package setup file
+      └── README.md           # Project readme
+      ```
+
+      This structure follows Python best practices for package development.
+      {% elif project_type == "web" %}
+      The project has been created with the following web project structure:
+
+      ```
+      {{ project_name }}/
+      ├── src/                 # JavaScript source files
+      ├── public/              # Static assets
+      │   ├── index.html      # Main HTML file
+      │   └── style.css       # Styles
+      ├── docs/                # Documentation
+      └── README.md           # Project readme
+      ```
+
+      This structure is suitable for web application development.
+      {% elif project_type == "documentation" %}
+      The project has been created with the following documentation structure:
+
+      ```
+      {{ project_name }}/
+      ├── docs/                # Documentation files
+      ├── images/              # Images and diagrams
+      └── README.md           # Project readme
+      ```
+
+      This structure is optimized for documentation projects.
+      {% else %}
+      The project has been initialized with a standard directory structure including:
+
+      - Source code directories
+      - Documentation area
+      - Configuration files
+
+      The exact structure depends on the project type selected.
+      {% endif %}
+
+  - title: Next Steps
+    content: |
+      To start developing this project:
+
+      1. **Define Requirements** - Work with the Project Manager to clarify what you want to build
+      2. **Create Tasks** - Break down the work into manageable tasks
+      3. **Assign Agents** - The Project Manager will create specialized agents for each task
+      4. **Begin Development** - Agents will collaborate to implement your project
+
+      You can update this knowledge pack as the project evolves to maintain current documentation.
+
+  {% if project_type == "python" %}
+  - title: Python Development Tips
+    content: |
+      For this Python project:
+
+      - Set up a virtual environment: `python -m venv venv`
+      - Activate it: `source venv/bin/activate` (or `venv\Scripts\activate` on Windows)
+      - Install dependencies: `pip install -r requirements.txt`
+      - Run tests with: `pytest tests/`
+      - Consider adding linting tools like `ruff` or `black`
+  {% elif project_type == "web" %}
+  - title: Web Development Tips
+    content: |
+      For this web project:
+
+      - Consider adding a build system (webpack, vite, etc.)
+      - Set up a local development server
+      - Think about framework choices (React, Vue, vanilla JS)
+      - Plan for responsive design
+      - Consider adding TypeScript for type safety
+  {% endif %}
+
+quick_rules: []
+
+deep_dives: {}

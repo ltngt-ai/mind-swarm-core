@@ -1,0 +1,19 @@
+name: git_add
+description: Stage files for commit in the Git repository
+category: Version Control
+ai_prompt: |
+  Use the git_add tool to stage files for commit.
+  
+  Common uses:
+  - Stage specific files: {"files": ["file1.py", "file2.py"]}
+  - Stage all changes: {"all": true}
+  - Stage only modified files: {"update": true}
+  - Force add ignored files: {"files": ["ignored.log"], "force": true}
+  
+  Examples:
+  - Add specific files: {"files": ["src/main.py", "tests/test_main.py"]}
+  - Add everything: {"all": true}
+  - Add only modifications: {"update": true}
+  - Force add: {"files": [".env"], "force": true}
+  
+  Note: You must specify either 'files', 'all', or 'update'.

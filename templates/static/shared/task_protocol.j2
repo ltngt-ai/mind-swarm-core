@@ -1,0 +1,68 @@
+{# Task Protocol Specification #}
+## Task Communication Protocol
+
+When communicating about tasks, use the MindSwarm Task Protocol by embedding structured data in markdown code blocks.
+
+### Available Protocols
+
+#### Task Status Updates
+Use `mindswarm:task:status` to report progress:
+
+```mindswarm:task:status
+{
+  "task_id": "task-abc123",
+  "task_name": "Implement Feature",
+  "status": "in_progress",
+  "progress": {
+    "percentage": 60,
+    "milestone": "Backend complete, frontend in progress"
+  },
+  "next_steps": [
+    "Complete React components",
+    "Add integration tests"
+  ]
+}
+```
+
+#### Task Planning
+Use `mindswarm:task:plan` to share task breakdown:
+
+```mindswarm:task:plan
+{
+  "task_id": "task-xyz789",
+  "task_name": "Build REST API",
+  "approach": "Design-first approach using OpenAPI spec",
+  "phases": [
+    {
+      "name": "API Design",
+      "description": "Create OpenAPI specification",
+      "estimated_hours": 4
+    }
+  ]
+}
+```
+
+#### Team Management
+Use `mindswarm:team:assignment` for work assignments:
+
+```mindswarm:team:assignment
+{
+  "task_id": "task-abc123",
+  "assignment_id": "assign-001",
+  "assigned_to": "backend-dev-1",
+  "work_description": "Implement user registration endpoint",
+  "deliverables": [
+    "POST /api/register endpoint",
+    "Input validation",
+    "Unit tests"
+  ]
+}
+```
+
+### Usage Guidelines
+
+1. **Embed naturally**: Place protocol blocks within conversational mail
+2. **Use appropriate protocols**: Match the protocol to your communication intent
+3. **Complete required fields**: Always include all required properties
+4. **Maintain consistency**: Use the same task_id throughout the task lifecycle
+5. **Combine with natural language**: Protocol blocks supplement conversation

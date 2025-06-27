@@ -1,0 +1,18 @@
+# Development environment configuration
+# Overrides base config for development
+
+environment: development
+debug: true
+
+server:
+  reload: true
+
+logging:
+  level: DEBUG
+  format: pretty
+
+# Development-specific features
+features:
+  async_agents: true
+  mcp_server: true
+  telemetry: false

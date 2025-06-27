@@ -1,0 +1,10 @@
+name: list_scheduled_wakeups
+category: scheduling
+description: List all scheduled wake-up calls
+purpose: Allows agents to see their scheduled wake-ups and manage their time
+ai_prompt: |
+  Lists your scheduled wake-up calls.
+  
+  Returns a list of scheduled wake-ups with their status and timing information.
+required_modules: []
+project_specific: false

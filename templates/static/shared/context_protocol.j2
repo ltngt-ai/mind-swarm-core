@@ -1,0 +1,151 @@
+{# Context Management Protocol Specification #}
+## Context Management Protocol
+
+When communicating about context management operations, use the MindSwarm Context Protocol by embedding structured data in markdown code blocks.
+
+### Available Protocols
+
+#### Context Status Report
+Use `mindswarm:context:status` to report context usage:
+
+```mindswarm:context:status
+{
+  "agent_id": "project_manager_abc123",
+  "project_id": "my-project",
+  "status": "healthy",
+  "metrics": {
+    "message_count": 750,
+    "context_size_kb": 145.2,
+    "fullness_percentage": 75,
+    "age_hours": 48,
+    "last_compaction": "2024-01-20T10:30:00Z"
+  },
+  "policy": {
+    "strategy": "normal",
+    "threshold": 0.8
+  }
+}
+```
+
+#### Context Compaction Request
+Use `mindswarm:context:compact` to request or report compaction:
+
+```mindswarm:context:compact
+{
+  "agent_id": "task_manager_xyz",
+  "project_id": "my-project",
+  "reason": "Approaching 80% capacity threshold",
+  "strategy": "balanced",
+  "metrics": {
+    "before": {
+      "message_count": 950,
+      "size_kb": 285.6
+    },
+    "after": {
+      "message_count": 120,
+      "size_kb": 45.3
+    },
+    "compression_ratio": 0.126,
+    "preserved_recent": 50
+  }
+}
+```
+
+#### Context Management Registration
+Use `mindswarm:context:register` to register context preferences:
+
+```mindswarm:context:register
+{
+  "agent_id": "research_agent_123",
+  "project_id": "research-project",
+  "action": "register",
+  "config": {
+    "strategy": "normal",
+    "parameters": {
+      "max_age": "7d",
+      "max_entries": 1000,
+      "compaction_threshold": 0.8,
+      "preserve_recent": 100
+    }
+  }
+}
+```
+
+#### Pause/Resume Notification
+Use `mindswarm:context:lifecycle` for pause/resume operations:
+
+```mindswarm:context:lifecycle
+{
+  "agent_id": "backend_dev_456",
+  "project_id": "api-project",
+  "action": "pause",
+  "reason": "Context compaction required",
+  "previous_state": "active",
+  "metadata": {
+    "pause_duration_estimate": "30s",
+    "operation": "intelligent_summarization"
+  }
+}
+```
+
+### Context Strategies
+
+When discussing context management strategies, use these standard terms:
+
+- **normal**: AI-driven intelligent summarization (default)
+- **timed**: Time-based cleanup (e.g., messages older than X)
+- **entries**: Keep only N most recent messages
+- **self_managed**: Agent manages its own context
+- **custom**: Delegate to specified handler
+
+### Usage Guidelines
+
+1. **Embed in conversations**: Place protocol blocks within normal mail communication
+2. **Be specific**: Include all relevant metrics and identifiers
+3. **Use for coordination**: Help agents understand context operations
+4. **Maintain consistency**: Use the same agent_id throughout operations
+5. **Combine with explanations**: Protocol blocks supplement natural language
+
+### Example Usage
+
+When the Context Manager needs to compact an agent's context:
+
+```
+Subject: Context Maintenance Required
+
+Your context is approaching capacity. I'll need to perform maintenance to optimize your memory usage.
+
+```mindswarm:context:lifecycle
+{
+  "agent_id": "project_manager_abc",
+  "project_id": "my-project", 
+  "action": "pause",
+  "reason": "Context at 85% capacity",
+  "previous_state": "idle"
+}
+```
+
+I'll pause you briefly while I summarize older conversations. This should take about 30 seconds.
+```
+
+After completion:
+
+```
+Subject: Context Optimization Complete
+
+I've successfully optimized your context. Here's what was done:
+
+```mindswarm:context:compact
+{
+  "agent_id": "project_manager_abc",
+  "project_id": "my-project",
+  "metrics": {
+    "before": {"message_count": 950, "size_kb": 285.6},
+    "after": {"message_count": 120, "size_kb": 45.3},
+    "compression_ratio": 0.126
+  }
+}
+```
+
+You can now continue with your tasks. Your recent conversations and all critical information have been preserved.
+```

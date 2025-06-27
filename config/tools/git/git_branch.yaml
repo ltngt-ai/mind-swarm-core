@@ -1,0 +1,20 @@
+name: git_branch
+description: Create, list, or delete Git branches
+category: Version Control
+ai_prompt: |
+  Use the git_branch tool to manage Git branches in the project.
+  
+  Actions:
+  - list: Show all branches (use remote=true to include remote branches)
+  - create: Create a new branch
+  - delete: Remove a branch
+  - rename: Rename a branch
+  
+  For agent-specific branches, use agent_branch=true with task_type.
+  
+  Examples:
+  - List branches: {"action": "list"}
+  - Create feature branch: {"action": "create", "name": "feature/new-ui"}
+  - Create agent branch: {"action": "create", "agent_branch": true, "task_type": "feature"}
+  - Delete branch: {"action": "delete", "name": "old-feature", "force": true}
+  - Rename branch: {"action": "rename", "name": "old-name", "new_name": "new-name"}

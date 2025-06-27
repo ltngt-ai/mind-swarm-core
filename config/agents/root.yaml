@@ -1,0 +1,23 @@
+agent_type: root
+display_name: Root Agent
+description: The first agent - bootstraps infrastructure agents and handles system-level
+  initialization
+color: '#DC2626'
+icon: 🌱
+ai_config:
+  temperature: 0.1
+  model: openai/gpt-4.1-nano
+tool_sets:
+- communication
+shared_components:
+- agent_identity
+metadata:
+  is_infrastructure: true
+  protected: true
+  is_root: true
+static_template: agents/root.j2
+dynamic_template:
+context_management:
+  strategy: entries
+  parameters:
+    max_entries: 4

@@ -1,0 +1,31 @@
+name: github_create_issue
+description: Create a new issue in a GitHub repository with title, description, labels, and assignees
+category: GitHub Integration
+ai_prompt: |
+  Use github_create_issue to create new issues in GitHub repositories.
+  
+  Examples:
+  - Basic issue: {"owner": "myorg", "repo": "myproject", "title": "Fix login bug"}
+  - Bug report: {"owner": "myorg", "repo": "myproject", "title": "Authentication fails", "body": "Users cannot login when...", "labels": ["bug", "priority-high"], "template": "bug_report"}
+  - Feature request: {"owner": "myorg", "repo": "myproject", "title": "Add dark mode", "body": "Please add dark mode support", "labels": ["enhancement"], "assignees": ["developer1"], "template": "feature_request"}
+  - Documentation: {"owner": "myorg", "repo": "myproject", "title": "Update API docs", "template": "documentation"}
+  
+  Templates provide structured formats:
+  - bug_report: Structured bug reporting format
+  - feature_request: Feature proposal format
+  - documentation: Documentation issue format
+  - question: Q&A format
+  - enhancement: Enhancement request format
+  
+  Tips:
+  - Use clear, descriptive titles
+  - Include relevant labels for organization
+  - Assign appropriate team members
+  - Use templates for consistency
+  - Body supports full Markdown formatting
+  
+  Common GitHub tool usage:
+  - Ensure GITHUB_TOKEN environment variable is set
+  - Repository parameters: owner (username/org) and repo (repository name)
+  - Many operations require appropriate GitHub permissions
+  - Rate limits apply (5000 requests/hour for authenticated users)

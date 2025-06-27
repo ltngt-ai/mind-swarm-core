@@ -1,0 +1,40 @@
+name: validate_session_token
+description: Validate a JWT session token
+category: auth
+ai_prompt: |
+  Use the validate_session_token tool to verify JWT authentication tokens from client requests.
+  This tool checks token validity, expiration, and extracts user information.
+  
+  When to use:
+  - When processing authenticated API requests
+  - Before allowing access to protected resources
+  - To extract user information from a token
+  - When refreshing authentication state
+  
+  Example:
+  validate_session_token(
+      token="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+  )
+  
+  Returns validation status, user information if valid (user_id, email, security_level), or error details if invalid.
+parameters:
+  token:
+    type: string
+    required: true
+    description: JWT authentication token to validate
+returns:
+  type: object
+  properties:
+    valid:
+      type: boolean
+      description: Whether token is valid
+    user_info:
+      type: object
+      description: User information from token if valid
+    error:
+      type: string
+      description: Error message if invalid
+implementation:
+  type: python
+  module: mindswarm.tools.auth.validate_session_token
+  handler: ValidateSessionTokenTool

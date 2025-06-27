@@ -1,0 +1,54 @@
+name: set_context_policy
+description: Update an agent's context management strategy and parameters
+category: context_management
+ai_prompt: |
+  Use the set_context_policy tool to update an agent's context management configuration.
+  
+  Available strategies:
+    - normal: AI-driven intelligent summarization (default)
+      - compaction_threshold: 0-1 (default 0.8)
+      - preserve_recent: Number of messages to keep (default 100)
+    - timed: Remove messages older than max_age
+      - max_age: Duration like "7d", "24h", "30m"
+    - entries: Keep only N most recent messages
+      - max_entries: Maximum number of messages
+    - self_managed: Agent manages its own context
+    - custom: Delegate to another agent
+      - custom_handler: Email of handler agent
+  
+  Effects:
+    - Updates agent's context management metadata
+    - Sends notification to Context Manager
+    - New policy takes effect immediately
+  
+  Example:
+    set_context_policy(
+      agent_id="project_manager",
+      project_id="my-project",
+      strategy="normal",
+      parameters={"compaction_threshold": 0.7, "preserve_recent": 150}
+    )
+examples:
+- description: Set aggressive compaction threshold
+  code: |
+    set_context_policy(
+      agent_id="busy_agent",
+      project_id="active-project",
+      parameters={"compaction_threshold": 0.6}
+    )
+- description: Switch to time-based cleanup
+  code: |
+    set_context_policy(
+      agent_id="auth_agent",
+      project_id="system",
+      strategy="timed",
+      parameters={"max_age": "2h"}
+    )
+- description: Set entry limit for simple agent
+  code: |
+    set_context_policy(
+      agent_id="monitor",
+      project_id="ops",
+      strategy="entries",
+      parameters={"max_entries": 50}
+    )

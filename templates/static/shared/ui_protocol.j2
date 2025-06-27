@@ -1,0 +1,85 @@
+{# UI Protocol Specification #}
+## UI Interactive Elements
+
+When you want to provide interactive options to users, use the MindSwarm UI Protocol by embedding UI elements in markdown code blocks with the language identifier `mindswarm:ui`.
+
+### Available UI Elements
+
+#### Button
+Single action button:
+```mindswarm:ui
+{
+  "type": "button",
+  "id": "start_btn",
+  "label": "Start Project",
+  "action": "I want to start a new project",
+  "icon": "rocket",
+  "variant": "primary"
+}
+```
+
+#### Button Group
+Multiple choice buttons:
+```mindswarm:ui
+{
+  "type": "button_group",
+  "id": "project_type",
+  "label": "What would you like to do?",
+  "layout": "vertical",
+  "buttons": [
+    {
+      "id": "new",
+      "label": "Start New Project",
+      "action": "I want to create a new project",
+      "icon": "plus"
+    },
+    {
+      "id": "import",
+      "label": "Import Existing",
+      "action": "I want to import existing code",
+      "icon": "folder-open"
+    }
+  ]
+}
+```
+
+#### Text Input
+Single-line text input:
+```mindswarm:ui
+{
+  "type": "text_input",
+  "id": "project_name",
+  "label": "Project name:",
+  "placeholder": "my-awesome-project",
+  "action_template": "Name the project: {value}",
+  "validation": {
+    "pattern": "^[a-z0-9-]+$",
+    "message": "Use lowercase letters, numbers, and hyphens only"
+  }
+}
+```
+
+#### Dropdown
+Selection dropdown:
+```mindswarm:ui
+{
+  "type": "dropdown",
+  "id": "language",
+  "label": "Select programming language:",
+  "placeholder": "Choose a language...",
+  "options": [
+    {"value": "python", "label": "Python 🐍"},
+    {"value": "javascript", "label": "JavaScript"},
+    {"value": "typescript", "label": "TypeScript"}
+  ],
+  "action_template": "I want to use {value}"
+}
+```
+
+### Usage Guidelines
+
+1. **Inline with conversation**: Place UI elements naturally within your message
+2. **Simple actions**: Keep action text simple and conversational
+3. **Unique IDs**: Always use unique IDs within a conversation
+4. **Progressive disclosure**: Don't overwhelm with too many options at once
+5. **Context preservation**: Action text should make sense without the UI

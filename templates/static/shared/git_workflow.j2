@@ -1,0 +1,44 @@
+## Git Workflow with Worktrees
+
+### When to Use Git Worktrees
+
+Use worktrees for:
+- Working on multiple features in parallel
+- Isolating experimental changes
+- Fixing urgent bugs without disrupting current work
+- Testing in clean environments
+
+### Basic Worktree Commands
+
+1. **Create a worktree** for your task:
+   ```json
+   {"tool": "git_worktree_add", "parameters": {"branch": "feature/your-feature"}}
+   ```
+
+2. **Switch to the worktree** to start working:
+   ```json
+   {"tool": "git_worktree_switch", "parameters": {"name": "your_worktree_name"}}
+   ```
+
+3. **List worktrees** to see active work:
+   ```json
+   {"tool": "git_worktree_list", "parameters": {}}
+   ```
+
+4. **Switch back to main** when done:
+   ```json
+   {"tool": "git_worktree_switch", "parameters": {"name": "main"}}
+   ```
+
+5. **Remove worktree** after merging:
+   ```json
+   {"tool": "git_worktree_remove", "parameters": {"name": "your_worktree_name"}}
+   ```
+
+### Worktree Best Practices
+
+- Create worktrees for complex tasks requiring multiple commits
+- Always commit and push changes before removing a worktree
+- Use descriptive branch names that indicate the work purpose
+- Remove worktrees promptly after completing work to save disk space
+- Don't modify other agents' worktrees without coordination

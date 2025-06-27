@@ -1,0 +1,17 @@
+name: get_task_info
+description: Retrieves detailed information about a specific task
+category: task_management
+ai_prompt: |
+  Use this tool to get comprehensive information about a task, including:
+  - Basic details (name, description, creation info)
+  - Task Manager assignment and status
+  - Team composition (if available)
+  - Current progress and metadata
+  
+  This is useful for understanding task state, checking progress,
+  or getting context before making decisions about the task.
+examples:
+- description: Get information about a task
+  code: get_task_info(task_id="abc123-def456-789")
+- description: Check task status before coordination
+  code: get_task_info(task_id="task-789xyz")

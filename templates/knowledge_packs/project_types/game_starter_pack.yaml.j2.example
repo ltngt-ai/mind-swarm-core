@@ -1,0 +1,85 @@
+# Example: Game Project Starter Pack Template
+# To use: Remove .example extension and customize
+
+id: {{ project_name_sanitized }}_overview
+title: {{ project_name }} Game Project Overview
+version: "1.0"
+author: mindswarm_project_creation
+source: project
+created_at: {{ created_at }}
+
+summary: |
+  Initial project structure and overview for {{ project_name }}, a game development project. 
+  This pack documents the skeleton structure created by MindSwarm for game development.
+
+tags:
+  - {{ project_id }}
+  - project
+  - overview
+  - skeleton
+  - initial
+  - game
+  - gamedev
+
+categories:
+  - project_documentation
+  - game_development
+
+sections:
+  - title: Project Status
+    content: |
+      This is a newly created MindSwarm game project in skeleton state.
+
+      **Project ID:** {{ project_id }}
+      **Project Type:** game
+      **Created:** {{ created_date }}
+
+      The project has been initialized with a game development directory structure.
+
+  - title: Directory Structure
+    content: |
+      The project has been created with the following game project structure:
+
+      ```
+      {{ project_name }}/
+      ├── src/                 # Game source code
+      │   ├── entities/        # Game entities (player, enemies, etc.)
+      │   ├── systems/         # Game systems (physics, rendering, etc.)
+      │   └── scenes/          # Game scenes/levels
+      ├── assets/              # Game assets
+      │   ├── sprites/         # Image files
+      │   ├── audio/           # Sound effects and music
+      │   └── data/            # Game data files
+      ├── docs/                # Documentation
+      └── README.md           # Project readme
+      ```
+
+      This structure is optimized for game development projects.
+
+  - title: Next Steps
+    content: |
+      To start developing this game project:
+
+      1. **Define Game Concept** - Work with the Project Manager to clarify your game idea
+      2. **Choose Engine/Framework** - Decide on technology (Unity, Godot, custom, etc.)
+      3. **Create Prototypes** - Build early gameplay prototypes
+      4. **Iterate on Design** - Test and refine game mechanics
+
+  - title: Game Development Tips
+    content: |
+      For this game project:
+
+      - Start with a simple prototype to test core mechanics
+      - Use placeholder art initially - focus on gameplay first
+      - Set up version control for binary assets (Git LFS)
+      - Create a Game Design Document (GDD)
+      - Plan for different platforms early
+      - Consider performance from the start
+
+quick_rules:
+  - name: Asset Naming
+    content: Use lowercase with underscores for all asset files (e.g., player_sprite.png)
+  - name: Scene Organization
+    content: Keep scenes/levels in separate files for easier collaboration
+
+deep_dives: {}

@@ -1,0 +1,54 @@
+# MindSwarm Base Configuration
+# This file contains default settings that apply to all environments
+
+server:
+  host: localhost
+  port: 8000
+  workers: 1
+  reload: false
+
+logging:
+  level: INFO
+  format: json
+  # file: logs/mindswarm.log
+  # rotation: 1d
+  # retention: 7d
+
+# Default workspace path
+workspace_path: ./workspace
+
+# AI Provider configurations
+ai_providers:
+  openrouter:
+    default_model: openai/gpt-3.5-turbo
+    base_url: https://openrouter.ai/api/v1
+    timeout: 300
+    max_retries: 3
+    
+  openai:
+    default_model: gpt-4
+    base_url: https://api.openai.com/v1
+    timeout: 300
+    max_retries: 3
+    
+  anthropic:
+    default_model: claude-3-opus-20240229
+    base_url: https://api.anthropic.com/v1
+    timeout: 300
+    max_retries: 3
+
+# Default AI provider
+default_ai_provider: openrouter
+
+# Feature flags
+features:
+  async_agents: true
+  mcp_server: false
+  telemetry: false
+  continuation_protocol: true
+
+# Database configuration (optional)
+# database:
+#   url: postgresql://user:pass@localhost/mindswarm
+#   pool_size: 20
+#   pool_timeout: 30

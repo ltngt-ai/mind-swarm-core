@@ -1,0 +1,37 @@
+name: invalidate_session
+description: Invalidate a user session (logout)
+category: auth
+ai_prompt: |
+  Use the invalidate_session tool to end a user's authenticated session (logout).
+  This tool removes the session from active tracking and invalidates associated tokens.
+  
+  When to use:
+  - When a user requests to log out
+  - When detecting suspicious activity on a session
+  - When administratively ending a user's session
+  - When cleaning up expired sessions
+  
+  Example:
+  invalidate_session(
+      session_id="sess-abc123def456"
+  )
+  
+  Returns success status and error message if invalidation fails.
+parameters:
+  session_id:
+    type: string
+    required: true
+    description: Session ID to invalidate
+returns:
+  type: object
+  properties:
+    success:
+      type: boolean
+      description: Whether session was invalidated
+    error:
+      type: string
+      description: Error message if failed
+implementation:
+  type: python
+  module: mindswarm.tools.auth.invalidate_session
+  handler: InvalidateSessionTool

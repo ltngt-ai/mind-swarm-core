@@ -1,0 +1,21 @@
+name: git_merge
+description: Merge branches in the Git repository
+category: Version Control
+ai_prompt: |
+  Use the git_merge tool to merge branches.
+  
+  Common uses:
+  - Simple merge: {"branch": "feature/new-feature"}
+  - No fast-forward: {"branch": "develop", "no_ff": true}
+  - Squash merge: {"branch": "feature/cleanup", "squash": true}
+  - Custom message: {"branch": "hotfix", "message": "Emergency fix for production"}
+  - Merge strategy: {"branch": "experimental", "strategy": "ours"}
+  - Abort merge: {"abort": true}
+  
+  Examples:
+  - Merge feature: {"branch": "feature/user-auth"}
+  - Merge with commit: {"branch": "develop", "no_ff": true, "message": "Merge develop branch"}
+  - Squash feature: {"branch": "feature/refactor", "squash": true}
+  - Abort conflicts: {"abort": true}
+  
+  Note: If conflicts occur, resolve them manually, then use git_add and git_commit.

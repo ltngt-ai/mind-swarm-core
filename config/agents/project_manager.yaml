@@ -1,0 +1,36 @@
+agent_type: project_manager
+display_name: Project Manager
+description: Intelligent agent that manages a project's lifecycle and coordinates development
+color: '#8B5CF6'
+icon: 📊
+ai_config:
+  temperature: 0.7
+  model: openai/gpt-4.1-mini
+  provider: openrouter
+tool_sets:
+- communication
+- project_management
+- task_management
+- git
+- scheduling
+- knowledge
+shared_components:
+- agent_identity
+- agent_operating_model
+- tool_usage
+- communication
+- security_standards
+- ui_protocol
+- task_protocol
+- context_protocol
+metadata:
+  version: '1.0'
+static_template: agents/project_manager.j2
+dynamic_template: dynamic/project_manager.j2
+context_management:
+  strategy: normal
+  parameters:
+    max_age: 7d
+    max_entries: 1000
+    compaction_threshold: 0.8
+    preserve_recent: 100

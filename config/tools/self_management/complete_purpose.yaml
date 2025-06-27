@@ -1,0 +1,54 @@
+name: complete_purpose
+display_name: Complete Purpose
+description: Mark yourself as complete when your purpose is fulfilled
+category: self_management
+tags:
+  - lifecycle
+  - self-management
+  - completion
+
+ai_prompt: |
+  The complete_purpose tool allows you to mark yourself as complete when your purpose is fulfilled.
+  
+  Use this tool when:
+  - You've completed a handoff (Project Creation agents)
+  - Your task is finished (Task Managers)
+  - Your temporary purpose is fulfilled
+  - You have no more work to do
+  
+  DO NOT use this if:
+  - You're just temporarily idle
+  - You might receive more work
+  - You're a long-running service agent
+  
+  Examples:
+  1. Project Creation agent after handoff:
+     ```
+     complete_purpose(
+         reason="Handoff complete",
+         final_status="Successfully handed off to Project Manager"
+     )
+     ```
+  
+  2. Task Manager when task is done:
+     ```
+     complete_purpose(
+         reason="Task completed", 
+         final_status="All deliverables complete and team disbanded"
+     )
+     ```
+  
+  After using this tool:
+  - You will go IDLE
+  - You will NOT wake up for new mail
+  - The system will eventually clean you up
+ai_examples: |
+  # Example 1: Project Creation Agent
+  User: "I want to create a new project"
+  Agent: [Creates project and hands off]
+  Agent: [Uses complete_purpose(reason="Handoff complete")]
+  
+  # Example 2: Task Manager  
+  Agent: [Completes task and updates status]
+  Agent: [Thanks team]
+  Agent: [Uses complete_purpose(reason="Task completed")]

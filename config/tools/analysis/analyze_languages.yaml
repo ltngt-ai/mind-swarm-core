@@ -1,0 +1,13 @@
+name: analyze_languages
+description: Analyze programming languages and frameworks used in the project.
+category: Code Analysis
+ai_prompt: |
+  Use the 'analyze_languages' tool to understand what programming languages and frameworks are used in the project.
+  
+  This tool helps understand the project's technology stack.
+  Example usage:
+  <tool_code>
+  analyze_languages()
+  analyze_languages(path="src", include_config=False)
+  analyze_languages(min_files=5) # Only show languages with 5+ files
+  </tool_code>

@@ -1,0 +1,13 @@
+name: get_file_content
+description: Read file content with advanced options including line ranges and preview mode.
+category: File System
+ai_prompt: |
+  Use the 'get_file_content' tool to read file contents with advanced options.
+  
+  IMPORTANT: Always use RELATIVE paths from the project root. Do NOT use absolute paths.
+  
+  Example usage:
+  get_file_content(path='src/main.py', preview_only=True)
+  get_file_content(path='src/utils.py', start_line=50, end_line=100)
+  
+  NOT: get_file_content(path='/home/user/project/src/main.py')  # WRONG - absolute path

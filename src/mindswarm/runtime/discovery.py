@@ -70,8 +70,39 @@ class ComponentDiscovery:
 
     def discover_tools(self) -> List[Dict[str, Any]]:
         """Discover tool implementations."""
-        # Placeholder - will be implemented in Issue #322
-        return []
+        tools = []
+        for runtime_path in self.runtime_paths:
+            tools_dir = runtime_path / "tools"
+            if tools_dir.exists():
+                # Discover tools recursively in all subdirectories
+                for yaml_file in tools_dir.glob("**/*.yaml"):
+                    # Skip schema files
+                    if yaml_file.name == "schema.yaml":
+                        continue
+                        
+                    try:
+                        with open(yaml_file, 'r', encoding='utf-8') as f:
+                            tool_data = yaml.safe_load(f)
+                        
+                        # Add metadata about the source
+                        tool_data['_source_path'] = str(yaml_file)
+                        tool_data['_component_type'] = 'tool'
+                        
+                        # Try to find corresponding Python file
+                        python_file = yaml_file.with_suffix('.py')
+                        if python_file.exists():
+                            tool_data['_python_path'] = str(python_file)
+                            tool_data['_has_implementation'] = True
+                        else:
+                            tool_data['_has_implementation'] = False
+                            
+                        tools.append(tool_data)
+                        
+                    except Exception as e:
+                        logger.warning(f"Failed to load tool from {yaml_file}: {e}")
+        
+        logger.info(f"Discovered {len(tools)} tools from runtime repositories")
+        return tools
 
     def discover_knowledge(self) -> List[Dict[str, Any]]:
         """Discover knowledge packs."""

@@ -1,0 +1,23 @@
+name: github_get_repository
+description: Get detailed information about a GitHub repository including stats, settings, and metadata
+category: GitHub Integration
+ai_prompt: |
+  Use github_get_repository to get detailed information about GitHub repositories.
+  
+  Examples:
+  - Get repository info: {"owner": "microsoft", "repo": "vscode"}
+  - From URL: {"url": "https://github.com/microsoft/vscode"}
+  - Basic info only: {"owner": "facebook", "repo": "react", "include_stats": false}
+  
+  Returns comprehensive repository information including:
+  - Basic metadata (name, description, URLs)
+  - Repository settings (issues, wiki, etc.)
+  - Statistics (stars, forks, size)
+  - Language and license information
+  - Topics and parent repository (if fork)
+  
+  Common GitHub tool usage:
+  - Ensure GITHUB_TOKEN environment variable is set
+  - Repository parameters: owner (username/org) and repo (repository name)
+  - Many operations require appropriate GitHub permissions
+  - Rate limits apply (5000 requests/hour for authenticated users)

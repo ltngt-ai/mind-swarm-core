@@ -102,7 +102,9 @@ class AgentManager:
         prompt_config = PromptConfiguration(self.config)
         self.tool_registry = get_tool_registry()
         
-        # Tool registry is automatically initialized with tool discovery
+        # Load tools from runtime system
+        self._load_runtime_tools()
+        
         logger.info(f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools")
         
         self.prompt_system = PromptSystem(prompt_config, self.tool_registry)
@@ -1328,6 +1330,108 @@ class AgentManager:
                 }
                 
         return states
+    
+    def _load_runtime_tools(self):
+        """Load tools from the runtime system into the tool registry."""
+        try:
+            # The config contains runtime_paths (list of Path objects)
+            runtime_paths = self.config if isinstance(self.config, list) else []
+            
+            if not runtime_paths:
+                logger.warning("No runtime paths configured for tool loading")
+                return
+            
+            # Create runtime loader
+            from mindswarm.runtime.loader import RuntimeLoader
+            runtime_loader = RuntimeLoader(runtime_paths)
+            
+            # Load tools from runtime
+            loaded_tools = runtime_loader.load_tools()
+            
+            # Convert loaded tools to BaseTool instances and register them
+            for tool_name, loaded_component in loaded_tools.items():
+                try:
+                    tool_instance = self._create_tool_instance(loaded_component)
+                    if tool_instance:
+                        self.tool_registry.register_tool(tool_instance)
+                        logger.debug(f"Registered runtime tool: {tool_name}")
+                except Exception as e:
+                    logger.warning(f"Failed to register runtime tool {tool_name}: {e}")
+                    
+            logger.info(f"Loaded {len(loaded_tools)} tools from runtime system")
+            
+        except Exception as e:
+            logger.error(f"Failed to load runtime tools: {e}")
+    
+    def _create_tool_instance(self, loaded_component):
+        """Create a BaseTool instance from a loaded component."""
+        try:
+            # For Python-based tools, try to load the module and find the tool class
+            if loaded_component.data.get("_has_implementation") and loaded_component.data.get("_python_path"):
+                return self._create_python_tool_instance(loaded_component)
+            else:
+                logger.warning(f"Tool {loaded_component.id} has no Python implementation")
+                return None
+        except Exception as e:
+            logger.error(f"Error creating tool instance for {loaded_component.id}: {e}")
+            return None
+    
+    def _create_python_tool_instance(self, loaded_component):
+        """Create a tool instance from a Python module."""
+        import importlib.util
+        import sys
+        from pathlib import Path
+        
+        python_path = loaded_component.data.get("_python_path")
+        if not python_path:
+            return None
+            
+        try:
+            # Create a module name based on the path
+            module_path = Path(python_path)
+            module_name = f"runtime_tool_{module_path.stem}"
+            
+            # Load the module
+            spec = importlib.util.spec_from_file_location(module_name, python_path)
+            if not spec or not spec.loader:
+                logger.error(f"Could not create spec for {python_path}")
+                return None
+                
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[module_name] = module
+            spec.loader.exec_module(module)
+            
+            # Find BaseTool subclasses in the module
+            from mindswarm.tools.base_tool import BaseTool
+            for attr_name in dir(module):
+                attr = getattr(module, attr_name)
+                if (isinstance(attr, type) and 
+                    issubclass(attr, BaseTool) and 
+                    attr != BaseTool):
+                    # Found a tool class, instantiate it
+                    tool_instance = attr()
+                    
+                    # Inject YAML metadata from the loaded component
+                    yaml_path = loaded_component.data.get("_source_path")
+                    if yaml_path:
+                        tool_instance._yaml_path = Path(yaml_path)
+                        # Extract YAML metadata from the loaded component data
+                        yaml_metadata = {}
+                        for key, value in loaded_component.data.items():
+                            if not key.startswith('_'):  # Skip internal fields
+                                yaml_metadata[key] = value
+                        tool_instance._yaml_metadata = yaml_metadata
+                        logger.debug(f"Injected YAML metadata for {tool_instance.name} from {yaml_path}")
+                    
+                    logger.debug(f"Created tool instance: {tool_instance.name}")
+                    return tool_instance
+            
+            logger.warning(f"No BaseTool subclass found in {python_path}")
+            return None
+            
+        except Exception as e:
+            logger.error(f"Error loading Python tool from {python_path}: {e}")
+            return None
         
     async def _send_notification(self, method: str, params: Dict[str, Any]):
         """Send a notification via the callback if available."""

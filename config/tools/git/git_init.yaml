@@ -1,0 +1,23 @@
+name: git_init
+description: Initialize a new Git repository in the current project
+category: Version Control
+ai_prompt: |
+  Use the git_init tool to initialize a new Git repository.
+  
+  Options:
+  - initial_branch: Name of the initial branch (default: "main")
+  - create_gitignore: Create a default .gitignore file (default: true)
+  - initial_commit: Create an initial commit (default: true)
+  - commit_message: Custom initial commit message
+  
+  Examples:
+  - Default init: {} or {"initial_branch": "main"}
+  - Custom branch: {"initial_branch": "develop"}
+  - No initial commit: {"initial_commit": false}
+  - Custom message: {"commit_message": "Project initialized by AI agent"}
+  
+  The tool will:
+  1. Initialize a new Git repository
+  2. Create a .gitignore file with MindSwarm defaults
+  3. Create a README.md with project structure
+  4. Make an initial commit with these files
