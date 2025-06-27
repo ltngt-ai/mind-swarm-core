@@ -57,8 +57,16 @@ class ComponentValidator:
 
     def _load_schemas_from_runtime(self, runtime_path: Path):
         """Load schemas from a runtime repository."""
-        for component_type in ["agents", "tools", "templates", "knowledge_packs"]:
-            schema_path = runtime_path / component_type / "schema.yaml"
+        # Map directory names to schema keys
+        component_mappings = {
+            "agent_types": "agent",
+            "tools": "tool", 
+            "templates": "template",
+            "knowledge_packs": "knowledge"
+        }
+        
+        for dir_name, schema_key in component_mappings.items():
+            schema_path = runtime_path / dir_name / "schema.yaml"
             if schema_path.exists():
                 try:
                     with open(schema_path, 'r') as f:
@@ -66,8 +74,8 @@ class ComponentValidator:
 
                     # Extract the JSON schema from the definition section
                     if 'definition' in schema_data:
-                        self._schemas[component_type.rstrip('s')] = schema_data['definition']
-                        logger.debug(f"Loaded {component_type} schema from {schema_path}")
+                        self._schemas[schema_key] = schema_data['definition']
+                        logger.debug(f"Loaded {dir_name} schema as {schema_key} from {schema_path}")
 
                 except Exception as e:
                     logger.warning(f"Failed to load schema from {schema_path}: {e}")

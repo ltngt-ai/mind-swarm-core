@@ -70,12 +70,20 @@ class ToolRegistry:
         """Get names of all registered tools."""
         return list(self._registered_tools.keys())
     
+    def get_available_tool_count(self) -> int:
+        """Get the count of available tools."""
+        return len(self._registered_tools)
+    
     def get_tools_by_category(self, category: str) -> List[BaseTool]:
         """Get all tools in a specific category."""
         return [
             tool for tool in self._registered_tools.values()
             if tool.category == category
         ]
+    
+    def get_tools_by_set(self, tool_set: str) -> List[BaseTool]:
+        """Get all tools in a specific tool set (same as category for now)."""
+        return self.get_tools_by_category(tool_set)
     
     def search_tools(self, query: str) -> List[BaseTool]:
         """Search for tools by name or description."""

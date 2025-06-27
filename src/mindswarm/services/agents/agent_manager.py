@@ -107,8 +107,9 @@ class AgentManager:
         
         self.prompt_system = PromptSystem(prompt_config, self.tool_registry)
         
-        # AI Loop Manager
-        self.ai_loop_manager = AILoopManager(self.config)
+        # AI Loop Manager - initialize with empty config dict
+        # The config will come from agent definitions, not from runtime paths
+        self.ai_loop_manager = AILoopManager({})
         
         # Mailbox
         self.mailbox = get_mailbox()
@@ -240,7 +241,7 @@ class AgentManager:
         ai_loop = self.ai_loop_manager.get_or_create_ai_loop(
             agent_id=agent_id,
             agent_config=None,
-            fallback_config=agent_info.ai_config or self.config,
+            fallback_config=agent_info.ai_config or {},
             project_id=project_id,
             template_vars=template_vars
         )

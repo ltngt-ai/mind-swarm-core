@@ -67,52 +67,8 @@ class RuntimeLoader:
         self._hot_reloader = None
 
     def discover_runtime_data(self) -> dict[str, Any]:
-        """Discover all runtime components."""
-        logger.info("Starting runtime component discovery")
-
-        discovered = {
-            "agents": [],
-            "tools": [],
-            "knowledge": [],
-            "templates": [],
-            "summary": {
-                "total": 0,
-                "by_type": {},
-                "by_repository": {}
-            }
-        }
-
-        for runtime_path in self.runtime_paths:
-            if not runtime_path.exists():
-                continue
-
-            repo_name = runtime_path.name
-
-            # Discover each component type
-            for component_type in ["agents", "tools", "knowledge", "templates"]:
-                type_path = runtime_path / component_type
-                if type_path.exists() and type_path.is_dir():
-                    components = self._discover_components_in_dir(
-                        type_path,
-                        component_type.rstrip('s')  # Remove plural
-                    )
-                    discovered[component_type].extend(components)
-
-                    # Update summary
-                    count = len(components)
-                    discovered["summary"]["total"] += count
-                    discovered["summary"]["by_type"][component_type] = \
-                        discovered["summary"]["by_type"].get(component_type, 0) + count
-                    discovered["summary"]["by_repository"][repo_name] = \
-                        discovered["summary"]["by_repository"].get(repo_name, 0) + count
-
-        logger.info(
-            "Runtime discovery complete",
-            total=discovered["summary"]["total"],
-            by_type=discovered["summary"]["by_type"]
-        )
-
-        return discovered
+        """Discover all runtime components using ComponentDiscovery."""
+        return self.discovery.discover_all_components()
 
     def _discover_components_in_dir(
         self,
@@ -216,7 +172,12 @@ class RuntimeLoader:
 
         for agent_data in discovered["agents"]:
             try:
-                agent_id = agent_data.get("id", agent_data.get("name", "unknown"))
+                # For agent types, use agent_type as the ID, or derive from filename
+                agent_id = agent_data.get("agent_type")
+                if not agent_id:
+                    # Fallback to filename without extension
+                    source_path = Path(agent_data.get("_source_path", "unknown.yaml"))
+                    agent_id = source_path.stem
 
                 # Validate agent
                 validation = self.validator.validate_component(agent_data, "agent")

@@ -57,8 +57,8 @@ class RuntimeWatcher(FileSystemEventHandler):
 
         # Component type directories to watch
         self.component_dirs = {
-            "agents": self.runtime_path / "agents",
-            "tools": self.runtime_path / "tools",
+            "agent_types": self.runtime_path / "agent_types",
+            "tools": self.runtime_path / "tools", 
             "templates": self.runtime_path / "templates",
             "knowledge_packs": self.runtime_path / "knowledge_packs"
         }

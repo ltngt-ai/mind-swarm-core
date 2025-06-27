@@ -621,6 +621,22 @@ class AgentNarrativeLogger:
         self._write_line(agent_id, f"{'─' * 50}", agent_name)
         self._write_line(agent_id, "", agent_name)
     
+    def log_model_config(self, agent_id: str, model_name: str, provider: str, temperature: float, 
+                        max_tokens: Optional[int] = None, capabilities: Optional[str] = None,
+                        context_limit: Optional[int] = None, agent_name: Optional[str] = None):
+        """Log the agent's AI model configuration."""
+        self._write_line(agent_id, f"🤖 MODEL CONFIGURATION:", agent_name)
+        self._write_line(agent_id, f"   Model: {model_name}", agent_name)
+        self._write_line(agent_id, f"   Provider: {provider}", agent_name)
+        self._write_line(agent_id, f"   Temperature: {temperature}", agent_name)
+        if max_tokens:
+            self._write_line(agent_id, f"   Max Tokens: {max_tokens}", agent_name)
+        if capabilities:
+            self._write_line(agent_id, f"   Capabilities: {capabilities}", agent_name)
+        if context_limit:
+            self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
+        self._write_line(agent_id, "", agent_name)
+    
     def close(self):
         """Close all open file handles."""
         for file_handle in self.agent_files.values():

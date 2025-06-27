@@ -9,6 +9,8 @@ from abc import ABC, abstractmethod
 from pathlib import Path
 from typing import Any, Dict, List
 
+import yaml
+
 from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -42,9 +44,29 @@ class ComponentDiscovery:
         }
 
     def discover_agents(self) -> List[Dict[str, Any]]:
-        """Discover agent definitions."""
-        # Placeholder - will be implemented in Issue #322
-        return []
+        """Discover agent type definitions."""
+        agents = []
+        for runtime_path in self.runtime_paths:
+            agent_types_dir = runtime_path / "agent_types"
+            if agent_types_dir.exists():
+                for yaml_file in agent_types_dir.glob("**/*.yaml"):
+                    # Skip schema files
+                    if yaml_file.name == "schema.yaml":
+                        continue
+                        
+                    try:
+                        with open(yaml_file, 'r', encoding='utf-8') as f:
+                            agent_data = yaml.safe_load(f)
+                        
+                        # Add metadata about the source
+                        agent_data['_source_path'] = str(yaml_file)
+                        agent_data['_component_type'] = 'agent'
+                        agents.append(agent_data)
+                        
+                    except Exception as e:
+                        logger.warning(f"Failed to load agent from {yaml_file}: {e}")
+        
+        return agents
 
     def discover_tools(self) -> List[Dict[str, Any]]:
         """Discover tool implementations."""
