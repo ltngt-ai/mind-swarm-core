@@ -1,0 +1,211 @@
+#!/bin/bash
+# MindSwarm Server Management Script
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+cd "$SCRIPT_DIR"
+
+# Default values
+PORT=8000
+PID_FILE="$HOME/.mindswarm/server.pid"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+NC='\033[0m' # No Color
+
+# Ensure PID directory exists
+mkdir -p "$(dirname "$PID_FILE")"
+
+# Function to check if server is running
+is_running() {
+    if [ -f "$PID_FILE" ]; then
+        PID=$(cat "$PID_FILE")
+        if ps -p "$PID" > /dev/null 2>&1; then
+            return 0
+        else
+            # PID file exists but process is not running
+            rm -f "$PID_FILE"
+        fi
+    fi
+    return 1
+}
+
+# Function to start the server
+start_server() {
+    if is_running; then
+        echo -e "${YELLOW}Server is already running with PID $(cat "$PID_FILE")${NC}"
+        return 1
+    fi
+    
+    echo -e "${GREEN}🧠 Starting MindSwarm Server on port $PORT...${NC}"
+    echo "================================"
+    
+    # Set PYTHONPATH to include src directory
+    export PYTHONPATH="$SCRIPT_DIR/src:$PYTHONPATH"
+    
+    # Use venv python if available
+    PYTHON_CMD="python3"
+    if [ -f "$SCRIPT_DIR/.venv/bin/python3" ]; then
+        PYTHON_CMD="$SCRIPT_DIR/.venv/bin/python3"
+    fi
+    
+    # Start the server in the background
+    nohup $PYTHON_CMD -m mindswarm.server.main --port "$PORT" > server.log 2>&1 &
+    SERVER_PID=$!
+    
+    # Save PID
+    echo $SERVER_PID > "$PID_FILE"
+    
+    # Wait a moment to check if it started successfully
+    sleep 2
+    
+    if is_running; then
+        echo -e "${GREEN}✓ Server started successfully with PID $SERVER_PID${NC}"
+        echo -e "${GREEN}  WebSocket endpoint: ws://127.0.0.1:$PORT/ws${NC}"
+        echo -e "${GREEN}  Health endpoint: http://127.0.0.1:$PORT/health${NC}"
+        echo -e "${GREEN}  Root endpoint: http://127.0.0.1:$PORT/${NC}"
+        echo -e "${GREEN}  Logs: $SCRIPT_DIR/server.log${NC}"
+        return 0
+    else
+        echo -e "${RED}✗ Server failed to start. Check server.log for details.${NC}"
+        return 1
+    fi
+}
+
+# Function to stop the server
+stop_server() {
+    if ! is_running; then
+        echo -e "${YELLOW}Server is not running${NC}"
+        return 1
+    fi
+    
+    PID=$(cat "$PID_FILE")
+    echo -e "${YELLOW}Stopping MindSwarm Server (PID: $PID)...${NC}"
+    
+    # Try graceful shutdown first
+    kill "$PID" 2>/dev/null
+    
+    # Wait up to 5 seconds for graceful shutdown
+    for i in {1..5}; do
+        if ! is_running; then
+            echo -e "${GREEN}✓ Server stopped successfully${NC}"
+            rm -f "$PID_FILE"
+            return 0
+        fi
+        sleep 1
+    done
+    
+    # Force kill if still running
+    echo -e "${YELLOW}Force stopping server...${NC}"
+    kill -9 "$PID" 2>/dev/null
+    rm -f "$PID_FILE"
+    echo -e "${GREEN}✓ Server stopped${NC}"
+    return 0
+}
+
+# Function to restart the server
+restart_server() {
+    echo -e "${YELLOW}Restarting MindSwarm Server...${NC}"
+    stop_server
+    sleep 1
+    start_server
+}
+
+# Function to show server status
+status_server() {
+    if is_running; then
+        PID=$(cat "$PID_FILE")
+        echo -e "${GREEN}● MindSwarm Server is running${NC}"
+        echo "  PID: $PID"
+        echo "  Port: $PORT"
+        echo "  WebSocket: ws://127.0.0.1:$PORT/ws"
+        
+        # Try to check health endpoint
+        if command -v curl >/dev/null 2>&1; then
+            if curl -s "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
+                echo -e "  Health: ${GREEN}✓ Healthy${NC}"
+            else
+                echo -e "  Health: ${YELLOW}⚠ Not responding${NC}"
+            fi
+        fi
+    else
+        echo -e "${RED}● MindSwarm Server is not running${NC}"
+    fi
+}
+
+# Function to tail the logs
+tail_logs() {
+    if [ -f "server.log" ]; then
+        echo "Tailing server logs (Ctrl+C to stop)..."
+        tail -f server.log
+    else
+        echo -e "${RED}No log file found${NC}"
+    fi
+}
+
+# Parse command line arguments
+COMMAND=""
+while [[ $# -gt 0 ]]; do
+    case $1 in
+        start|stop|restart|status|logs)
+            COMMAND="$1"
+            shift
+            ;;
+        --port|-p)
+            PORT="$2"
+            shift 2
+            ;;
+        --help|-h)
+            echo "MindSwarm Server Management Script"
+            echo ""
+            echo "Usage: $0 [command] [options]"
+            echo ""
+            echo "Commands:"
+            echo "  start    Start the server"
+            echo "  stop     Stop the server"
+            echo "  restart  Restart the server"
+            echo "  status   Show server status"
+            echo "  logs     Tail the server logs"
+            echo ""
+            echo "Options:"
+            echo "  --port, -p PORT    Server port (default: 8000)"
+            echo "  --help, -h         Show this help message"
+            echo ""
+            echo "Examples:"
+            echo "  $0 start"
+            echo "  $0 restart --port 8080"
+            echo "  $0 status"
+            exit 0
+            ;;
+        *)
+            echo -e "${RED}Unknown option: $1${NC}"
+            echo "Use --help for usage information"
+            exit 1
+            ;;
+    esac
+done
+
+# Default to status if no command given
+if [ -z "$COMMAND" ]; then
+    COMMAND="status"
+fi
+
+# Execute the command
+case $COMMAND in
+    start)
+        start_server
+        ;;
+    stop)
+        stop_server
+        ;;
+    restart)
+        restart_server
+        ;;
+    status)
+        status_server
+        ;;
+    logs)
+        tail_logs
+        ;;
+esac

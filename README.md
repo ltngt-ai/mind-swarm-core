@@ -46,15 +46,29 @@ source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -e .
 ```
 
-### Basic Usage
+### Server Management
 
 ```bash
-# Start the MindSwarm Core engine
-mindswarm-core --runtime-repo /path/to/mindswarm-runtime
+# Start the server
+./manage_server.sh start
 
-# Or use Python module
-python -m mindswarm.server --runtime-repo /path/to/mindswarm-runtime
+# Check server status
+./manage_server.sh status
+
+# View logs
+./manage_server.sh logs
+
+# Restart server
+./manage_server.sh restart
+
+# Stop server
+./manage_server.sh stop
+
+# Start on different port
+./manage_server.sh start --port 8080
 ```
+
+The `manage_server.sh` script provides full server lifecycle management with PID tracking, health checks, and log management.
 
 ### Development Setup
 

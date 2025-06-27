@@ -128,7 +128,19 @@ def create_app(config: Optional[Dict[str, Any]] = None) -> FastAPI:
     
     # Setup logging
     log_level = config.get("log_level", "INFO") if config else "INFO"
-    setup_logging(level=log_level)
+    port = config.get("port", 8000) if config else 8000
+    
+    # Enable file logging with structured JSON output
+    log_paths = setup_logging(
+        level=log_level,
+        structured=True,
+        enable_file_logging=True,
+        log_dir="logs",
+        port=port
+    )
+    
+    if log_paths:
+        logger.info("File logging enabled", log_paths=log_paths)
     
     # Create server
     server = MindSwarmServer(config)
@@ -151,6 +163,7 @@ def main():
     config = {
         "log_level": args.log_level,
         "log_file": args.log_file,
+        "port": args.port,
     }
     
     # Create app

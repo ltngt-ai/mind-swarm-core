@@ -5,11 +5,11 @@ This registry ensures mail can only be sent to registered mailboxes,
 preventing lost messages to non-existent agents.
 """
 
-from typing import Dict, Optional, Set, Any
+from typing import Dict, Optional, Set
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 import logging
-from mindswarm.core import get_logger
+from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -21,7 +21,7 @@ class MailboxInfo:
     agent_id: str
     project_id: str
     registered_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: Dict[str, any] = field(default_factory=dict)
 
 
 class MailboxRegistry:
@@ -42,7 +42,7 @@ class MailboxRegistry:
         self._by_project: Dict[str, Set[str]] = {}
         
     def register_mailbox(self, email_address: str, agent_id: str, project_id: str, 
-                        metadata: Optional[Dict[str, Any]] = None) -> None:
+                        metadata: Optional[Dict[str, any]] = None) -> None:
         """Register a new mailbox.
         
         Args:

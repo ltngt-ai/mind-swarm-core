@@ -29,7 +29,7 @@ Related:
 from typing import Optional
 
 import logging
-from mindswarm.core import get_logger
+from mindswarm.core.logging import get_logger
 from mindswarm.core.communication.mailbox import get_mailbox
 
 logger = get_logger(__name__)

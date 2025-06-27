@@ -74,8 +74,13 @@ class RuntimeError(MindSwarmError):
     pass
 
 
-class ConfigurationError(MindSwarmError):
-    """Exception raised when configuration is invalid."""
+class ConfigError(MindSwarmError):
+    """Exception raised for errors in the configuration file (loading, parsing, validation)."""
+    pass
+
+
+class ConfigurationError(ConfigError):
+    """Alias for ConfigError for consistency."""
     pass
 
 
@@ -97,3 +102,39 @@ class CommunicationError(MindSwarmError):
 class StorageError(MindSwarmError):
     """Exception raised when storage operations fail."""
     pass
+
+
+class OpenRouterAIServiceError(MindSwarmError):
+    """Base class for errors during interaction with the OpenRouter API.
+
+    Attributes:
+        status_code: The HTTP status code associated with the error, if available.
+        response: The requests.Response object, if available.
+    """
+
+    def __init__(self, message: str, status_code: Optional[int] = None, response: Optional[Any] = None) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.response = response
+
+
+class OpenRouterAuthError(OpenRouterAIServiceError):
+    """Raised for authentication errors (HTTP 401) with the OpenRouter API."""
+    pass
+
+
+class OpenRouterRateLimitError(OpenRouterAIServiceError):
+    """Raised for rate limit errors (HTTP 429) with the OpenRouter API."""
+    pass
+
+
+class OpenRouterConnectionError(MindSwarmError):
+    """Raised for network connection errors when trying to reach the OpenRouter API.
+
+    Attributes:
+        original_exception: The original exception that caused this error.
+    """
+
+    def __init__(self, message: str, original_exception: Optional[Exception] = None) -> None:
+        super().__init__(message)
+        self.original_exception = original_exception
