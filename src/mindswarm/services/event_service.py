@@ -12,11 +12,12 @@ import json
 
 from fastapi import WebSocket
 
-from mindswarm.server.models.event import (
-    EventSubscription, EventSubscriptionCreate, EnhancedEvent,
-    EventFilters, EventContext, EventMetadata, SuggestedAction,
-    EventHistoryRequest, EventHistoryResponse
-)
+# Note: Event models need to be created or imported from correct location
+# from mindswarm.server.models.event import (
+#     EventSubscription, EventSubscriptionCreate, EnhancedEvent,
+#     EventFilters, EventContext, EventMetadata, SuggestedAction,
+#     EventHistoryRequest, EventHistoryResponse
+# )
 
 
 logger = logging.getLogger(__name__)

@@ -1,0 +1,53 @@
+# Janitor Agent
+# System maintenance and cleanup agent
+
+agent_type: "janitor"
+display_name: "System Janitor"
+description: "Automated system maintenance agent that handles cleanup, optimization, and health monitoring"
+
+ai_config:
+  temperature: 0.2  # Very low temperature for consistent maintenance decisions
+  max_tokens: 4096
+  model: "claude-3-opus"
+  provider: "openrouter"
+
+tool_sets:
+  - "filesystem"
+  - "communication"
+  - "admin_tools"
+  - "task_management"
+
+shared_components:
+  - "agent_operating_model"
+  - "communication"
+  - "tool_usage"
+  - "task_protocol"
+
+static_template: "static/agent_types/janitor.j2"
+
+context_management:
+  strategy: "sliding"
+  max_history: 15
+  preserve_examples: true
+  summarization:
+    enabled: true
+    threshold: 0.8
+
+capabilities:
+  can_spawn_agents: false
+  can_modify_runtime: true
+  can_access_secrets: false
+  max_concurrent_tasks: 10
+
+knowledge_packs:
+  - "system_maintenance_best_practices"
+  - "performance_optimization_guide"
+
+metadata:
+  author: "MindSwarm Team"
+  version: "1.0.0"
+  created: "2025-01-26T00:00:00Z"
+  updated: "2025-01-26T00:00:00Z"
+  tags: ["system", "maintenance", "cleanup", "monitoring", "core"]
+  stability: "stable"
+  min_core_version: "1.0.0"

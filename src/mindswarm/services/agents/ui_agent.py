@@ -10,7 +10,6 @@ That's it. No interception, no fast paths, no special handling.
 Everything is handled by the UI Agent AI.
 """
 
-import logging
 import json
 import os
 import tempfile
@@ -19,6 +18,7 @@ from datetime import datetime, timezone
 import asyncio
 from pathlib import Path
 
+from mindswarm.core.logging import get_logger
 from mindswarm.core.communication.mailbox import get_mailbox, Mail, MessagePriority, make_email_address
 from mindswarm.core.communication.mail_result import MailSuccess, MailError
 from mindswarm.core.communication.mail_utils import extract_message_id
@@ -27,7 +27,7 @@ from mindswarm.services.service_registry import get_service_registry
 from mindswarm.context.unified_provider import UnifiedContextProvider
 from mindswarm.services.ui_shortcuts import UIShortcutService
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class UIAgent:
@@ -342,7 +342,8 @@ class UIAgent:
                 ui_agent_email = make_email_address(agent_session.agent_id, self.ui_agent_project_id)
                 
                 # Register UI shortcuts for this agent
-                self._shortcuts_service.register_shortcuts_for_ui_agent(ui_agent_email)
+                # TODO: Implement shortcut registration when needed
+                # self._shortcuts_service.register_shortcuts_for_ui_agent(ui_agent_email)
                 
                 logger.info(f"Created UI Agent AI for user: {user_email}")
                 return ui_agent_email

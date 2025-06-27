@@ -1,9 +1,9 @@
 """Authentication service for MindSwarm."""
 
-import logging
 from datetime import datetime, timedelta
 from typing import Dict, Optional, Tuple
 
+from mindswarm.core.logging import get_logger
 from mindswarm.storage.user_storage import UserStorage
 
 from .models import AuthenticatedSession, SecurityLevel, User
@@ -11,7 +11,7 @@ from .password import PasswordManager
 from .permissions import PermissionChecker
 from .tokens import TokenManager
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class AuthService:

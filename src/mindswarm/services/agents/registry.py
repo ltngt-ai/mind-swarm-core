@@ -98,13 +98,15 @@ class AgentRegistry:
             temp_path_manager._app_path = pathlib.Path(__file__).parent.parent.parent.parent.parent.resolve()
             temp_path_manager._initialized = True
             
-            # Load from individual agent YAML files in config/agents/
-            agents_dir = temp_path_manager.app_path / 'config' / 'agents'
-            if not agents_dir.exists():
-                raise RuntimeError(
-                    f"Agent configuration directory not found at {agents_dir}. "
-                    "This indicates a corrupt or incomplete MindSwarm installation."
-                )
+            # Use the prompts_dir passed to the constructor
+            agents_dir = self.prompts_dir
+            if not agents_dir or not agents_dir.exists():
+                logger.warning(f"Agent configuration directory not found at {agents_dir}")
+                # Return empty agents instead of raising error
+                data = {'agents': {}}
+                self._agents = {}
+                self._build_name_mapping()
+                return
             
             # Load each agent YAML file
             data = {'agents': {}}

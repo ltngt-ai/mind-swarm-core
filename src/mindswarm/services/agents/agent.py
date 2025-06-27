@@ -53,11 +53,12 @@ class Agent:
     def get_template_engine(cls) -> UnifiedTemplateEngine:
         """Get or create the shared template engine."""
         if cls._template_engine is None:
-            # Find template directory
-            template_dir = Path(__file__).parent.parent.parent.parent / "templates"
+            # Use the templates directory from constants
+            from mindswarm.utils.constants import TEMPLATES_DIR
+            template_dir = TEMPLATES_DIR
             if not template_dir.exists():
                 logger.warning(f"Template directory not found: {template_dir}")
-                # Fall back to a default location
+                # Fall back to current working directory
                 template_dir = Path.cwd() / "templates"
                 
             cls._template_engine = UnifiedTemplateEngine(template_dir)
@@ -190,7 +191,7 @@ class Agent:
             # Track token usage if available
             if result.get('usage'):
                 try:
-                    from mindswarm.token_usage_tracker import get_usage_tracker
+                    from mindswarm.core.token_usage_tracker import get_usage_tracker
                     tracker = get_usage_tracker()
                     
                     usage_data = result['usage']
@@ -488,7 +489,7 @@ class Agent:
                 # Get token usage for status display
                 custom_info = {}
                 try:
-                    from mindswarm.token_usage_tracker import get_usage_tracker
+                    from mindswarm.core.token_usage_tracker import get_usage_tracker
                     tracker = get_usage_tracker()
                     agent_usage = tracker.get_agent_usage(self.agent_id)
                     if agent_usage and agent_usage.get('usage'):
@@ -543,8 +544,11 @@ class Agent:
             tool_registry = get_tool_registry()
             
             # Get filtered tools based on agent configuration
+            tool_sets = getattr(self.agent_registry_info, 'tool_sets', None)
+            logger.info(f"Agent {self.agent_id}: tool_sets from registry_info: {tool_sets}")
+            
             filtered_tools = tool_registry.get_tools_for_agent(
-                tool_sets=getattr(self.agent_registry_info, 'tool_sets', None),
+                tool_sets=tool_sets,
                 allow_tools=getattr(self.agent_registry_info, 'allow_tools', None),
                 deny_tools=getattr(self.agent_registry_info, 'deny_tools', None)
             )

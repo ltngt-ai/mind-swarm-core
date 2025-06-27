@@ -645,7 +645,7 @@ class AILoop:
                 # Record token usage if we have the necessary context
                 if usage and self.agent_context:
                     try:
-                        from mindswarm.token_usage_tracker import get_usage_tracker
+                        from mindswarm.core.token_usage_tracker import get_usage_tracker
                         tracker = get_usage_tracker()
                         
                         # Extract token counts from usage data
@@ -816,7 +816,7 @@ class AILoop:
                     )
                 
                 # Get tool instance
-                tool_instance = tool_registry.get_tool_by_name(tool_name)
+                tool_instance = tool_registry.get_tool(tool_name)
                 if not tool_instance:
                     logger.error(f"Tool {tool_name} not found in registry")
                     results.append({"error": f"Tool '{tool_name}' not found"})

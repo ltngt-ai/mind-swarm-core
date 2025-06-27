@@ -70,100 +70,6 @@ class RuntimeLoader:
         """Discover all runtime components using ComponentDiscovery."""
         return self.discovery.discover_all_components()
 
-    def _discover_components_in_dir(
-        self,
-        directory: Path,
-        component_type: str
-    ) -> list[dict[str, Any]]:
-        """Discover components in a directory."""
-        components = []
-
-        # Look for JSON definitions (recursively)
-        for json_file in directory.glob("**/*.json"):
-            try:
-                with open(json_file) as f:
-                    data = json.load(f)
-
-                # Add metadata
-                data["_source_path"] = str(json_file)
-                data["_component_type"] = component_type
-                components.append(data)
-
-            except Exception as e:
-                logger.warning(
-                    "Failed to load component file",
-                    file=str(json_file),
-                    error=str(e)
-                )
-
-        # Look for YAML definitions (recursively)
-        for yaml_file in directory.glob("**/*.yaml"):
-            # Skip schema files
-            if yaml_file.name == "schema.yaml":
-                continue
-
-            try:
-                with open(yaml_file) as f:
-                    data = yaml.safe_load(f)
-
-                # Add metadata
-                data["_source_path"] = str(yaml_file)
-                data["_component_type"] = component_type
-                components.append(data)
-
-            except Exception as e:
-                logger.warning(
-                    "Failed to load component file",
-                    file=str(yaml_file),
-                    error=str(e)
-                )
-
-        # Look for YML definitions (recursively)
-        for yml_file in directory.glob("**/*.yml"):
-            # Skip schema files
-            if yml_file.name == "schema.yml":
-                continue
-
-            try:
-                with open(yml_file) as f:
-                    data = yaml.safe_load(f)
-
-                # Add metadata
-                data["_source_path"] = str(yml_file)
-                data["_component_type"] = component_type
-                components.append(data)
-
-            except Exception as e:
-                logger.warning(
-                    "Failed to load component file",
-                    file=str(yml_file),
-                    error=str(e)
-                )
-
-        # Look for Python modules (recursively)
-        for py_file in directory.glob("**/*.py"):
-            if py_file.name.startswith("_"):
-                continue
-
-            try:
-                # Extract metadata from Python file
-                # This is simplified - real implementation would parse AST
-                metadata = {
-                    "name": py_file.stem,
-                    "_source_path": str(py_file),
-                    "_component_type": component_type,
-                    "_is_python": True
-                }
-                components.append(metadata)
-
-            except Exception as e:
-                logger.warning(
-                    "Failed to analyze Python component",
-                    file=str(py_file),
-                    error=str(e)
-                )
-
-        return components
 
     def load_agents(self) -> dict[str, LoadedComponent]:
         """Load agent definitions from runtime repository."""
@@ -234,7 +140,7 @@ class RuntimeLoader:
                 # Validate tool
                 validation = self.validator.validate_component(tool_data, "tool")
 
-                if validation.valid or tool_data.get("_is_python"):
+                if validation.valid or tool_data.get("_has_implementation"):
                     component = LoadedComponent(
                         id=tool_name,
                         name=tool_name,
@@ -245,8 +151,8 @@ class RuntimeLoader:
                     )
 
                     # Load Python module if applicable
-                    if tool_data.get("_is_python"):
-                        module = self._load_python_module(component.path)
+                    if tool_data.get("_has_implementation") and tool_data.get("_python_path"):
+                        module = self._load_python_module(Path(tool_data["_python_path"]))
                         component.module = module
 
                     loaded[tool_name] = component

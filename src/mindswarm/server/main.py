@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """
-MindSwarm Server - Core WebSocket Infrastructure
+MindSwarm Server - Full Agent-First Implementation
 
-This provides the core server infrastructure for MindSwarm:
+This provides the complete server infrastructure for MindSwarm:
 - WebSocket support for real-time RFC2822 mail communication
-- Authentication middleware integration
-- Basic health endpoints
-- Extensible handler system
+- Full agent lifecycle management
+- UI agent spawning and mail routing
+- Complete agent-first architecture
+- Authentication and authorization
+- Knowledge pack integration
 """
 
+import argparse
 import asyncio
 import json
 import logging
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Dict, Optional, Any
@@ -24,6 +28,12 @@ import uvicorn
 
 from mindswarm.core import setup_logging, get_logger
 from mindswarm.core.communication.mailbox import get_mailbox, Mail, MessagePriority
+from mindswarm.core.communication.mail_result import MailSuccess, MailError
+from mindswarm.services.agents.agent_manager import AgentManager
+from mindswarm.services.agents.ui_agent import UIAgent
+from mindswarm.services.service_registry import get_service_registry
+from mindswarm.services.project_service import ProjectService
+from mindswarm.services.event_service_simple import EventService
 from .auth_routes import router as auth_router
 from .auth_middleware import WebSocketAuthMiddleware
 
@@ -32,15 +42,38 @@ logger = get_logger(__name__)
 
 
 class MindSwarmServer:
-    """Core MindSwarm server infrastructure."""
+    """Full agent-first MindSwarm server."""
     
     def __init__(self, config: Optional[Dict[str, Any]] = None):
         self.config = config or {}
+        
+        # Set up runtime path - default to ../mindswarm-runtime
+        runtime_path = os.environ.get("MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime")
+        runtime_path = Path(runtime_path).resolve()
+        
+        # Add runtime paths to config for AgentManager
+        self.config["runtime_paths"] = [runtime_path]
+        
+        logger.info(f"Using runtime path: {runtime_path}")
+        
         self.app = FastAPI(
-            title="MindSwarm Core Server",
+            title="MindSwarm Server",
             version="0.1.0",
-            description="Core WebSocket infrastructure for MindSwarm"
+            description="Full agent-first infrastructure for MindSwarm"
         )
+        
+        # Core services
+        self.registry = get_service_registry()
+        self.agent_manager = AgentManager(config=self.config)
+        self.ui_agent = UIAgent(self.agent_manager)
+        self.event_service = EventService()
+        self.project_service = ProjectService()
+        
+        # Register services
+        self.registry.register(AgentManager, self.agent_manager)
+        self.registry.register(UIAgent, self.ui_agent)
+        self.registry.register(EventService, self.event_service)
+        self.registry.register(ProjectService, self.project_service)
         
         # WebSocket tracking
         self.websocket_connections: Dict[str, WebSocket] = {}
@@ -70,19 +103,31 @@ class MindSwarmServer:
         @self.app.get("/health")
         async def health_check():
             """Health check endpoint."""
+            # Get basic agent stats
+            agent_stats = {
+                "total_agents": len([s for sessions in self.agent_manager.sessions.values() for s in sessions.values()]),
+                "active_agents": len([s for sessions in self.agent_manager.sessions.values() for s in sessions.values() if s.state == "active"]),
+                "idle_agents": len([s for sessions in self.agent_manager.sessions.values() for s in sessions.values() if s.state == "idle"])
+            }
             return JSONResponse(content={
                 "status": "healthy",
-                "service": "mindswarm-core",
+                "service": "mindswarm-server",
                 "timestamp": datetime.now(timezone.utc).isoformat(),
-                "connections": len(self.websocket_connections)
+                "connections": len(self.websocket_connections),
+                "agents": {
+                    "total": agent_stats.get("total_agents", 0),
+                    "active": agent_stats.get("active_agents", 0),
+                    "idle": agent_stats.get("idle_agents", 0)
+                }
             })
         
         @self.app.get("/")
         async def root():
             """Root endpoint."""
             return JSONResponse(content={
-                "service": "MindSwarm Core Server",
+                "service": "MindSwarm Server",
                 "version": "0.1.0",
+                "architecture": "agent-first",
                 "endpoints": {
                     "websocket": "/ws",
                     "health": "/health",
@@ -92,11 +137,12 @@ class MindSwarmServer:
         
         @self.app.websocket("/ws")
         async def websocket_endpoint(websocket: WebSocket):
-            """WebSocket endpoint for mail communication."""
+            """WebSocket endpoint for mail communication with full agent support."""
             await websocket.accept()
             connection_id = str(uuid.uuid4())
             authenticated = False
             session = None
+            ui_agent_created = False
             
             try:
                 # Check for authenticated session
@@ -156,26 +202,8 @@ class MindSwarmServer:
                             self.email_to_connection[email_address] = connection_id
                             logger.info(f"WebSocket {connection_id} declared identity: {email_address}")
                             
-                            # Register user mailbox for authenticated users
-                            if authenticated and email_address:
-                                try:
-                                    mailbox = get_mailbox()
-                                    # Extract user ID from email or use the whole email
-                                    user_part = email_address.split('@')[0]
-                                    mailbox.register_mailbox(
-                                        email_address=email_address,
-                                        agent_id=user_part,
-                                        project_id="users",  # Use "users" project for authenticated users
-                                        metadata={
-                                            "type": "user",
-                                            "connection_id": connection_id,
-                                            "connected_at": datetime.now(timezone.utc).isoformat(),
-                                            "authenticated": True
-                                        }
-                                    )
-                                    logger.info(f"Registered authenticated user mailbox: {email_address}")
-                                except Exception as e:
-                                    logger.warning(f"Failed to register user mailbox {email_address}: {e}")
+                            # Register with UI agent service
+                            self.ui_agent.register_websocket(email_address, websocket)
                             
                             # Response differs based on authentication
                             if not authenticated:
@@ -187,15 +215,23 @@ class MindSwarmServer:
                                     "connection_id": connection_id,
                                     "authenticated": False
                                 }
+                                ui_agent_created = False
                             else:
-                                # For authenticated users, we'll create UI Agent later
-                                # For now, just confirm identity
+                                # For authenticated users, create UI Agent
+                                ui_agent_email = await self.ui_agent.create_ui_agent_for_session(user_id, email_address)
+                                if ui_agent_email:
+                                    logger.info(f"Created UI Agent for authenticated session with email: {email_address}")
+                                    ui_agent_created = True
+                                else:
+                                    logger.warning(f"Failed to create UI Agent for session: {user_id}")
+                                    ui_agent_created = False
+                                
                                 response = {
                                     "type": "identity_confirmed",
                                     "email_address": email_address,
+                                    "ui_agent_email": ui_agent_email,
                                     "connection_id": connection_id,
-                                    "authenticated": True,
-                                    "ui_agent_email": f"ui-agent-{user_id}@ui_agents.local.mindswarm.ltngt.ai"  # Placeholder
+                                    "authenticated": True
                                 }
                         else:
                             response = {
@@ -225,17 +261,91 @@ class MindSwarmServer:
                                 "error": "No identity set. Please send set_identity first or authenticate."
                             }
                         else:
-                            # For now, just echo back confirmation
-                            # In full implementation, this would:
-                            # 1. Create Mail object
-                            # 2. Send via mailbox
-                            # 3. UI agent would process and respond
-                            response = {
-                                "type": "mail_sent",
-                                "to": to_address,
-                                "from": email_address or f"connection-{connection_id}@temp.mindswarm",
-                                "timestamp": datetime.now(timezone.utc).isoformat()
-                            }
+                            # Extract mail from request
+                            mail_dict = message.get("mail", {})
+                            headers = mail_dict.get("headers", {})
+                            
+                            # For authenticated users, always use their registered email as from_address
+                            if email_address:
+                                from_address = email_address
+                            else:
+                                # No identity yet - use temporary connection-based address for auth
+                                from_address = f"connection-{connection_id}@temp.mindswarm"
+                            
+                            # Extract metadata
+                            metadata = mail_dict.get("metadata", {}).copy()
+                            
+                            # Move UI shortcut headers to metadata for processing
+                            if "X-UI-Shortcut" in headers:
+                                metadata["X-UI-Shortcut"] = headers["X-UI-Shortcut"]
+                            
+                            # Include other metadata headers that start with X-
+                            for header_name, header_value in headers.items():
+                                if header_name.startswith("X-") and header_name not in ["X-Priority"]:
+                                    if header_name not in metadata:  # Don't override explicit metadata
+                                        metadata[header_name] = header_value
+                            
+                            # Create Mail object
+                            mail = Mail(
+                                from_address=from_address,
+                                to_address=headers.get("To", "ui-agent@ui_agents.local.mindswarm.ltngt.ai"),
+                                subject=headers.get("Subject", ""),
+                                body=mail_dict.get("body", ""),
+                                priority=MessagePriority[headers.get("X-Priority", "normal").upper()],
+                                metadata=metadata,
+                                message_id=headers.get("Message-ID")
+                            )
+                            
+                            # Check authentication restrictions
+                            if not authenticated:
+                                # Only allow mail to AUTH agent
+                                if mail.to_address != auth_agent_address:
+                                    response = {
+                                        "type": "error",
+                                        "error": f"Authentication required. Please login first by sending mail to {auth_agent_address}"
+                                    }
+                                else:
+                                    # Send to AUTH agent via mailbox
+                                    mailbox = get_mailbox()
+                                    result = mailbox.send_mail(mail)
+                                    
+                                    if isinstance(result, MailSuccess):
+                                        response = {
+                                            "type": "mail_sent",
+                                            "message_id": result.message_id,
+                                            "timestamp": result.timestamp.isoformat()
+                                        }
+                                    else:
+                                        response = {
+                                            "type": "error",
+                                            "error": result.message if hasattr(result, 'message') else "Failed to send mail"
+                                        }
+                            else:
+                                # Authenticated users can send mail anywhere
+                                # Process through UI agent if it exists
+                                if ui_agent_created:
+                                    await self.ui_agent.handle_frontend_mail(mail)
+                                    response = {
+                                        "type": "mail_sent",
+                                        "message_id": mail.message_id,
+                                        "timestamp": mail.timestamp.isoformat()
+                                    }
+                                else:
+                                    # Direct mailbox send as fallback
+                                    mailbox = get_mailbox()
+                                    result = mailbox.send_mail(mail)
+                                    
+                                    if isinstance(result, MailSuccess):
+                                        response = {
+                                            "type": "mail_sent",
+                                            "message_id": result.message_id,
+                                            "timestamp": result.timestamp.isoformat()
+                                        }
+                                    else:
+                                        response = {
+                                            "type": "error",
+                                            "error": result.message if hasattr(result, 'message') else "Failed to send mail"
+                                        }
                     else:
                         # Echo for other message types
                         response = {
@@ -254,10 +364,11 @@ class MindSwarmServer:
                 # Cleanup
                 if connection_id in self.websocket_connections:
                     del self.websocket_connections[connection_id]
-                # Remove email mapping
+                # Remove email mapping and unregister from UI agent
                 for email, conn_id in list(self.email_to_connection.items()):
                     if conn_id == connection_id:
                         del self.email_to_connection[email]
+                        self.ui_agent.unregister_websocket(email)
     
     def _setup_events(self):
         """Setup startup/shutdown events."""
@@ -265,16 +376,31 @@ class MindSwarmServer:
         @self.app.on_event("startup")
         async def startup_event():
             """Handle server startup."""
-            logger.info("Starting MindSwarm Core server...")
-            # Initialize services here if needed
-            logger.info("MindSwarm Core server started")
+            logger.info("Starting MindSwarm server...")
+            
+            # Initialize services
+            try:
+                # Register all user mailboxes
+                from mindswarm.auth import AuthService
+                auth_service = AuthService()
+                auth_service.register_all_user_mailboxes()
+            except Exception as e:
+                logger.warning(f"Could not register user mailboxes: {e}")
+            
+            logger.info("MindSwarm server started")
         
         @self.app.on_event("shutdown")
         async def shutdown_event():
             """Handle server shutdown."""
-            logger.info("Shutting down MindSwarm Core server...")
-            # Cleanup here if needed
-            logger.info("MindSwarm Core server stopped")
+            logger.info("Shutting down MindSwarm server...")
+            
+            # Shutdown UI Agent to save sessions
+            await self.ui_agent.shutdown()
+            
+            # Stop agent manager
+            await self.agent_manager.stop_all_agents()
+            
+            logger.info("MindSwarm server stopped")
     
     def run(self, host: str = "0.0.0.0", port: int = 8000):
         """Run the server."""
@@ -289,15 +415,21 @@ def create_app(config: Optional[Dict[str, Any]] = None) -> FastAPI:
 
 def main():
     """Main entry point."""
-    import os
+    parser = argparse.ArgumentParser(description="MindSwarm Server")
+    parser.add_argument("--host", default="0.0.0.0", help="Host to bind to (default: 0.0.0.0)")
+    parser.add_argument("--port", type=int, default=8000, help="Port to bind to (default: 8000)")
+    parser.add_argument("--log-level", default="INFO", help="Log level (default: INFO)")
     
-    # Setup logging
-    log_level = os.environ.get("LOG_LEVEL", "INFO")
-    setup_logging(level=log_level)
+    args = parser.parse_args()
     
-    # Get configuration
-    host = os.environ.get("MINDSWARM_HOST", "0.0.0.0")
-    port = int(os.environ.get("MINDSWARM_PORT", "8000"))
+    # Setup logging only if not already configured (run_server.py sets it up early)
+    log_level = os.environ.get("LOG_LEVEL", args.log_level)
+    if not logging.getLogger().handlers:
+        setup_logging(level=log_level)
+    
+    # Override with environment variables if set
+    host = os.environ.get("MINDSWARM_HOST", args.host)
+    port = int(os.environ.get("MINDSWARM_PORT", args.port))
     
     # Create and run server
     server = MindSwarmServer()

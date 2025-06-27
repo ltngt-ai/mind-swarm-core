@@ -23,7 +23,7 @@ from mindswarm.context.agent_context import AgentContext
 from mindswarm.services.agents.prompts import PromptSystem, PromptConfiguration
 from mindswarm.tools.tool_registry import get_tool_registry
 from mindswarm.core.logging import get_narrative_logger
-from mindswarm.core.ai_models import has_quirk
+from mindswarm.core.model_capabilities import has_quirk
 
 logger = get_logger(__name__)
 
@@ -85,14 +85,23 @@ class AgentManager:
         # Path manager - will be set per project when agents are created
         self.path_manager = None
         
-        # Agent registry
-        from mindswarm.utils.path import PathManager
-        temp_path_manager = PathManager("temp")
-        temp_path_manager._app_path = pathlib.Path(__file__).parent.parent.parent.parent.parent.resolve()
-        temp_path_manager._initialized = True
-        prompts_dir = temp_path_manager.app_path / 'prompts' / 'agents'
-        self.agent_registry = AgentRegistry(prompts_dir)
-        logger.info(f"Loaded {len(self.agent_registry._agents)} agents from {prompts_dir}")
+        # Get runtime paths from config
+        runtime_paths = self.config.get("runtime_paths", []) if isinstance(self.config, dict) else []
+        
+        if runtime_paths:
+            # Use runtime path for agents
+            runtime_path = runtime_paths[0]
+            agents_dir = runtime_path / 'agent_types'
+        else:
+            # Fallback to core prompts/agents if no runtime path
+            from mindswarm.utils.path import PathManager
+            temp_path_manager = PathManager("temp")
+            temp_path_manager._app_path = pathlib.Path(__file__).parent.parent.parent.parent.parent.resolve()
+            temp_path_manager._initialized = True
+            agents_dir = temp_path_manager.app_path / 'prompts' / 'agents'
+            
+        self.agent_registry = AgentRegistry(agents_dir)
+        logger.info(f"Loaded {len(self.agent_registry._agents)} agents from {agents_dir}")
         
         # Template registry for MindSwarm pattern
         from mindswarm.services.agents.template_registry import AgentTemplateRegistry
@@ -672,10 +681,19 @@ class AgentManager:
             if hasattr(self.prompt_system, '_template_engine'):
                 template_engine = self.prompt_system._template_engine
             else:
-                # Create a new one
+                # Create a new one with both core and runtime template directories
                 from mindswarm.utils.constants import TEMPLATES_DIR
-                template_dir = TEMPLATES_DIR
-                template_engine = UnifiedTemplateEngine(template_dir)
+                template_dirs = [TEMPLATES_DIR]
+                
+                # Add runtime templates directory if available
+                runtime_paths = self.config.get("runtime_paths", []) if isinstance(self.config, dict) else []
+                if runtime_paths:
+                    runtime_templates = runtime_paths[0] / 'templates'
+                    if runtime_templates.exists():
+                        template_dirs.append(runtime_templates)
+                        logger.info(f"Added runtime templates directory: {runtime_templates}")
+                
+                template_engine = UnifiedTemplateEngine(template_dirs)
             
             # Add shared components to context
             complete_vars['shared_components'] = getattr(agent_info, 'shared_components', [])
@@ -716,8 +734,13 @@ class AgentManager:
             
             # Render the static template
             try:
+                # Don't add "static/" prefix if template already starts with it
+                template_name = agent_info.static_template
+                if not template_name.startswith("static/"):
+                    template_name = f"static/{template_name}"
+                    
                 prompt = template_engine.render_static_prompt(
-                    template_name=f"static/{agent_info.static_template}",
+                    template_name=template_name,
                     context=complete_vars
                 )
                 return prompt
@@ -1164,7 +1187,7 @@ class AgentManager:
         
         while iteration < max_iterations:
             iteration += 1
-            narrative_logger.log_agent_prompt(session.agent_id, wake_prompt)
+            narrative_logger.log_agent_thinking(session.agent_id, wake_prompt, session.agent_type)
             
             try:
                 # Process the wake prompt
@@ -1334,8 +1357,8 @@ class AgentManager:
     def _load_runtime_tools(self):
         """Load tools from the runtime system into the tool registry."""
         try:
-            # The config contains runtime_paths (list of Path objects)
-            runtime_paths = self.config if isinstance(self.config, list) else []
+            # Get runtime paths from config
+            runtime_paths = self.config.get("runtime_paths", []) if isinstance(self.config, dict) else []
             
             if not runtime_paths:
                 logger.warning("No runtime paths configured for tool loading")

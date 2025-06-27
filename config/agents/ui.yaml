@@ -1,0 +1,30 @@
+agent_type: ui
+display_name: UI Agent
+description: Interface agent that handles user interactions via email and routes requests
+  to appropriate agents
+color: '#6366F1'
+icon: 🖥️
+ai_config:
+  temperature: 0.2
+  model: google/gemini-2.0-flash-001
+tool_sets:
+- communication
+- agent_management
+shared_components:
+- agent_operating_model
+- tool_usage
+- communication
+- security_standards
+metadata:
+  author: "MindSwarm Team"
+  version: "1.0.0"
+  created: "2025-01-26T00:00:00Z"
+  updated: "2025-01-26T00:00:00Z"
+  tags: ["ui", "interface", "routing"]
+  stability: "stable"
+  min_core_version: "1.0.0"
+static_template: static/agent_types/ui.j2
+# dynamic_template: optional 
+context_management:
+  strategy: sliding
+  max_history: 5

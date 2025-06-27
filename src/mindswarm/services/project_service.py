@@ -10,7 +10,7 @@ import logging
 from pathlib import Path
 import uuid
 
-from mindswarm.core.structured_logging import get_logger
+from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 

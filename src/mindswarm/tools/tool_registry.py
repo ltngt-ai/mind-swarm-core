@@ -76,14 +76,59 @@ class ToolRegistry:
     
     def get_tools_by_category(self, category: str) -> List[BaseTool]:
         """Get all tools in a specific category."""
-        return [
+        tools = [
             tool for tool in self._registered_tools.values()
             if tool.category == category
         ]
+        logger.debug(f"Category '{category}' has {len(tools)} tools: {[t.name for t in tools]}")
+        return tools
     
     def get_tools_by_set(self, tool_set: str) -> List[BaseTool]:
         """Get all tools in a specific tool set (same as category for now)."""
         return self.get_tools_by_category(tool_set)
+    
+    def get_tools_for_agent(self, tool_sets: Optional[List[str]] = None,
+                           allow_tools: Optional[List[str]] = None,
+                           deny_tools: Optional[List[str]] = None) -> List[BaseTool]:
+        """Get tools for an agent based on tool sets and allow/deny lists.
+        
+        This implements the precedence: deny > allow > tool_sets
+        
+        Args:
+            tool_sets: List of tool set names
+            allow_tools: Explicit list of allowed tool names
+            deny_tools: Explicit list of denied tool names
+            
+        Returns:
+            List of BaseTool instances the agent can use
+        """
+        all_tools = set()
+        
+        logger.info(f"get_tools_for_agent called with tool_sets={tool_sets}")
+        
+        # Start with tool sets
+        if tool_sets:
+            for set_name in tool_sets:
+                set_tools = self.get_tools_by_set(set_name)
+                logger.info(f"Tool set '{set_name}' has {len(set_tools)} tools: {[t.name for t in set_tools]}")
+                all_tools.update(set_tools)
+        
+        logger.info(f"Total tools before filtering: {len(all_tools)}")
+        
+        # Apply allow list (if specified, only these tools are allowed)
+        if allow_tools:
+            allowed_names = set(allow_tools)
+            all_tools = {tool for tool in all_tools if tool.name in allowed_names}
+            logger.info(f"After allow list filter: {len(all_tools)} tools")
+        
+        # Apply deny list (always takes precedence)
+        if deny_tools:
+            denied_names = set(deny_tools)
+            all_tools = {tool for tool in all_tools if tool.name not in denied_names}
+            logger.info(f"After deny list filter: {len(all_tools)} tools")
+        
+        logger.info(f"Returning {len(all_tools)} tools: {[t.name for t in all_tools]}")
+        return list(all_tools)
     
     def search_tools(self, query: str) -> List[BaseTool]:
         """Search for tools by name or description."""
@@ -96,6 +141,31 @@ class ToolRegistry:
                 matching_tools.append(tool)
         
         return matching_tools
+    
+    def get_ai_prompt_instructions_for_agent(self, tool_sets: Optional[List[str]] = None,
+                                            allow_tools: Optional[List[str]] = None,
+                                            deny_tools: Optional[List[str]] = None) -> str:
+        """Get AI prompt instructions for tools available to a specific agent.
+        
+        Args:
+            tool_sets: List of tool set names
+            allow_tools: Explicit list of allowed tool names
+            deny_tools: Explicit list of denied tool names
+            
+        Returns:
+            Formatted instructions for AI agents
+        """
+        # Get the tools this agent can use
+        agent_tools = self.get_tools_for_agent(tool_sets, allow_tools, deny_tools)
+        
+        if not agent_tools:
+            logger.error(f"No tools available for agent with tool_sets={tool_sets}")
+            # Return empty string instead of raising to avoid breaking agents
+            return "No tools available."
+        
+        # Convert to tool names list and delegate to existing method
+        tool_names = [tool.name for tool in agent_tools]
+        return self.get_ai_prompt_instructions(tool_names)
     
     def get_ai_prompt_instructions(self, tool_names: Optional[List[str]] = None) -> str:
         """
@@ -153,6 +223,15 @@ class ToolRegistry:
                 sections.append("")
         
         return "\n".join(sections)
+    
+    def get_all_ai_prompt_instructions(self) -> str:
+        """
+        Get AI prompt instructions for all tools.
+        
+        Returns:
+            Formatted instructions for all registered tools
+        """
+        return self.get_ai_prompt_instructions()
     
     def get_all_tool_definitions(self) -> List[Dict[str, Any]]:
         """

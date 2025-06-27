@@ -529,9 +529,17 @@ class AgentNarrativeLogger:
         file_handle.write(f"{content}\n")
         file_handle.flush()
     
-    def log_agent_monologue(self, agent_id: str, monologue: str, agent_name: Optional[str] = None):
-        """Log the agent's internal monologue (what it's thinking)."""
+    def log_agent_monologue(self, agent_id: str, monologue: str, agent_name: Optional[str] = None, 
+                           token_usage: Optional[Dict[str, Any]] = None, reasoning: Optional[str] = None,
+                           reasoning_trace_id: Optional[str] = None):
+        """Log the agent's internal monologue (AI response)."""
         self._write_line(agent_id, f"💭 {monologue}", agent_name)
+        
+        # TODO: Add reasoning and token usage logging when those methods are implemented
+    
+    def log_agent_prompt(self, agent_id: str, prompt: str, agent_name: Optional[str] = None):
+        """Log prompts sent to agents."""
+        self._write_line(agent_id, f"📝 PROMPT: {prompt}", agent_name)
     
     def log_agent_awakening(self, agent_id: str, agent_name: str, reason: str):
         """Log when an agent wakes up."""
