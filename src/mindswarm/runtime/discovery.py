@@ -26,10 +26,10 @@ class ComponentDiscovery:
 
     def __init__(self, runtime_paths: List[Path]) -> None:
         """Initialize component discovery with runtime paths."""
-        self.runtime_paths = runtime_paths
+        self.runtime_paths = [Path(p) for p in runtime_paths]
         logger.info(
             "Component discovery initialized",
-            runtime_paths=[str(p) for p in runtime_paths]
+            runtime_paths=[str(p) for p in self.runtime_paths]
         )
 
     def discover_all_components(self) -> Dict[str, Any]:
