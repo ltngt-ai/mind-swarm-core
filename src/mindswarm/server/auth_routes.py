@@ -1,154 +1,218 @@
-"""Authentication routes for MindSwarm server."""
+"""
+Standard HTTP authentication routes for MindSwarm.
 
+This replaces the complex mail-based auth with simple, standard HTTP endpoints.
+"""
+
+from datetime import datetime, timezone
 from typing import Optional
 
 from fastapi import APIRouter, HTTPException, Depends, Response, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel
+from pydantic import BaseModel, EmailStr
 
-from mindswarm.auth import TokenManager, PasswordManager, User, SecurityLevel
+from mindswarm.auth import AuthService, SecurityLevel
+from mindswarm.schemas.user_session import UserSession
 from mindswarm.core import get_logger
 
-
 logger = get_logger(__name__)
+
+# Create router
 router = APIRouter(prefix="/api/auth", tags=["authentication"])
-security = HTTPBearer(auto_error=False)
 
+# Security scheme for bearer tokens
+bearer_scheme = HTTPBearer(auto_error=False)
 
+# Request/Response models
 class LoginRequest(BaseModel):
-    """Login request model."""
-    username: str
+    username: EmailStr
     password: str
 
-
 class LoginResponse(BaseModel):
-    """Login response model."""
-    access_token: str
+    auth_token: str
     refresh_token: str
-    token_type: str = "bearer"
-    expires_in: int = 900  # 15 minutes in seconds
     user: dict
-
+    expires_at: datetime
 
 class RefreshRequest(BaseModel):
-    """Token refresh request model."""
     refresh_token: str
 
-
 class RefreshResponse(BaseModel):
-    """Token refresh response model."""
-    access_token: str
-    token_type: str = "bearer"
-    expires_in: int = 900
+    auth_token: str
+    expires_at: datetime
+
+class UserInfoResponse(BaseModel):
+    user_id: str
+    username: str
+    system_email: str
+    security_level: str
 
 
+# Dependency to get current user from token
 async def get_current_user(
-    credentials: Optional[HTTPAuthorizationCredentials] = Depends(security)
-) -> Optional[dict]:
-    """Get current user from JWT token."""
+    credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme)
+) -> Optional[UserSession]:
+    """Extract and validate user from bearer token."""
     if not credentials:
         return None
     
-    try:
-        token_manager = TokenManager()
-        is_valid, payload = token_manager.verify_access_token(credentials.credentials)
-        
-        if is_valid and payload:
-            return {
-                "user_id": payload.get("user_id"),
-                "username": payload.get("username"),
-                "security_level": SecurityLevel(payload.get("security_level", SecurityLevel.USER.value))
-            }
-    except Exception as e:
-        logger.error(f"Failed to verify token: {e}")
+    auth_service = AuthService()
+    is_valid, user_info = auth_service.validate_token(credentials.credentials)
     
-    return None
+    if not is_valid:
+        return None
+    
+    # Create session object
+    return UserSession(
+        user_id=user_info["user_id"],
+        username=user_info["username"],
+        auth_token=credentials.credentials,
+        security_level=user_info["security_level"],
+        expires_at=None
+    )
 
 
+# Routes
 @router.post("/login", response_model=LoginResponse)
-async def login(request: LoginRequest, response: Response):
-    """Authenticate user and return tokens."""
-    # NOTE: This is a placeholder implementation
-    # In production, this would integrate with a user storage service
+async def login(request: LoginRequest):
+    """
+    Standard login endpoint.
     
-    # For now, create a mock user for testing
-    if request.username == "test@example.com" and request.password == "password":
-        # Create mock user
-        user = User(
-            user_id="test-user-123",
-            username=request.username,
-            password_hash="mock-hash",
-            system_email=f"user-test@external.local.mindswarm.ltngt.ai",
-            security_level=SecurityLevel.USER
-        )
-        
-        # Generate tokens
-        token_manager = TokenManager()
-        access_token = token_manager.generate_access_token(
-            user.user_id,
-            user.username,
-            user.security_level
-        )
-        refresh_token = token_manager.generate_refresh_token(user.user_id)
-        
-        # Set refresh token as httpOnly cookie
-        response.set_cookie(
-            key="refresh_token",
-            value=refresh_token,
-            httponly=True,
-            secure=True,
-            samesite="lax",
-            max_age=7 * 24 * 60 * 60  # 7 days
-        )
-        
-        return LoginResponse(
-            access_token=access_token,
-            refresh_token=refresh_token,
-            user=user.to_dict()
-        )
+    Returns auth token, refresh token, and user info.
+    """
+    logger.info(f"Login attempt for user: {request.username}")
     
-    raise HTTPException(status_code=401, detail="Invalid credentials")
+    auth_service = AuthService()
+    
+    # Validate credentials using login method
+    success, session, message = auth_service.login(
+        request.username,
+        request.password
+    )
+    
+    if not success or not session:
+        logger.warning(f"Failed login attempt for user: {request.username}")
+        raise HTTPException(status_code=401, detail=message or "Invalid credentials")
+    
+    # Get user from session
+    user = auth_service.user_storage.get_user_by_username(request.username)
+    if not user:
+        raise HTTPException(status_code=500, detail="User data not found")
+    
+    # Use tokens from session
+    access_token = session.auth_token
+    refresh_token = session.refresh_token
+    
+    # Calculate expiry from session
+    expires_at = session.expires_at
+    
+    logger.info(f"Successful login for user: {request.username}")
+    
+    return LoginResponse(
+        auth_token=access_token,
+        refresh_token=refresh_token,
+        user={
+            "user_id": str(user.user_id),
+            "username": user.username,
+            "system_email": user.system_email,
+            "security_level": user.security_level.name
+        },
+        expires_at=expires_at
+    )
 
 
 @router.post("/refresh", response_model=RefreshResponse)
 async def refresh_token(request: RefreshRequest):
-    """Refresh access token using refresh token."""
-    token_manager = TokenManager()
+    """
+    Refresh an access token using a refresh token.
     
-    # Verify refresh token
-    is_valid, payload = token_manager.verify_refresh_token(request.refresh_token)
-    if not is_valid:
-        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    Returns new auth token and expiry.
+    """
+    auth_service = AuthService()
     
-    # Generate new access token
-    # NOTE: In production, would look up full user details
-    user_id = payload["user_id"]
-    
-    # For now, use mock data
-    access_token = token_manager.generate_access_token(
-        user_id,
-        "test@example.com",  # Would be looked up
-        SecurityLevel.USER   # Would be looked up
+    # Validate and refresh
+    success, new_access_token, new_refresh_token = auth_service.refresh_token(
+        request.refresh_token
     )
     
-    return RefreshResponse(access_token=access_token)
+    if not success:
+        raise HTTPException(status_code=401, detail="Invalid refresh token")
+    
+    # Calculate expiry
+    expires_at = datetime.now(timezone.utc) + auth_service.token_manager.access_token_expiry
+    
+    # Note: We return the same refresh token, not the new one
+    # This is a design choice - refresh tokens are long-lived
+    return RefreshResponse(
+        auth_token=new_access_token,
+        expires_at=expires_at
+    )
+
+
+@router.get("/me", response_model=UserInfoResponse)
+async def get_current_user_info(
+    current_user: UserSession = Depends(get_current_user)
+):
+    """
+    Get current user information from token.
+    
+    Requires valid auth token.
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    # Get full user info
+    auth_service = AuthService()
+    user = auth_service.user_storage.get_user_by_id(current_user.user_id)
+    
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+    
+    return UserInfoResponse(
+        user_id=str(user.user_id),
+        username=user.username,
+        system_email=user.system_email,
+        security_level=user.security_level.name
+    )
 
 
 @router.post("/logout")
-async def logout(response: Response, current_user: Optional[dict] = Depends(get_current_user)):
-    """Logout user by clearing tokens."""
-    # Clear refresh token cookie
-    response.delete_cookie(key="refresh_token")
+async def logout(
+    current_user: UserSession = Depends(get_current_user)
+):
+    """
+    Logout endpoint.
     
-    # NOTE: In production, might also invalidate tokens server-side
+    In a stateless JWT system, this is mainly for client-side cleanup.
+    Could be extended to maintain a token blacklist if needed.
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    
+    logger.info(f"User logged out: {current_user.username}")
+    
+    # In a more complex system, we might:
+    # - Add the token to a blacklist
+    # - Clear server-side sessions
+    # - Log the logout event
     
     return {"message": "Logged out successfully"}
 
 
-@router.get("/me")
-async def get_me(current_user: Optional[dict] = Depends(get_current_user)):
-    """Get current user information."""
-    if not current_user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+@router.post("/validate")
+async def validate_token(
+    current_user: Optional[UserSession] = Depends(get_current_user)
+):
+    """
+    Validate an auth token.
     
-    return current_user
+    Returns 200 if valid, 401 if invalid.
+    """
+    if not current_user:
+        raise HTTPException(status_code=401, detail="Invalid token")
+    
+    return {
+        "valid": True,
+        "user_id": current_user.user_id,
+        "username": current_user.username
+    }
