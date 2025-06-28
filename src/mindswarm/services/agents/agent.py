@@ -49,7 +49,7 @@ class Agent:
     """
 
     # Class-level template engine (shared across all agents)
-    _template_engine = None
+    _template_engine: UnifiedTemplateEngine | None = None
 
     @classmethod
     def get_template_engine(cls) -> UnifiedTemplateEngine:
@@ -103,7 +103,11 @@ class Agent:
         self.agent_registry_info = agent_registry_info
 
         # Initialize mailbox service reference
-        self._mailbox_service = None
+        self._mailbox_service: Any = None
+        
+        # These will be initialized below, but may be None on error
+        self.prompt_context: PromptContext | None
+        self.template_engine: UnifiedTemplateEngine | None
 
         # Initialize unified template support
         try:
@@ -118,8 +122,8 @@ class Agent:
             self.prompt_context = PromptContext(
                 agent_id=self.agent_id,
                 project_id=(
-                    self.context.project_id
-                    if hasattr(self.context, "project_id")
+                    str(self.context.project_id)
+                    if hasattr(self.context, "project_id") and self.context.project_id
                     else "unknown"
                 ),
                 agent_type=(
