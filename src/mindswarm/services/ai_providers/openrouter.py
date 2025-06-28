@@ -1,11 +1,5 @@
 """OpenRouter AI Service implementation"""
 
-import json
-import logging
-import os
-import threading
-from collections.abc import AsyncIterator
-from typing import Any
 
 import requests
 

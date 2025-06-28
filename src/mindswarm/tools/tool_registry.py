@@ -81,6 +81,10 @@ class ToolRegistry:
             for tool in self._registered_tools.values()
             if tool.category == category
         ]
+        logger.debug(
+            f"Category '{category}' has {len(tools)} tools: {[t.name for t in tools]}"
+        )
+        return tools
 
     def get_tools_by_set(self, tool_set: str) -> list[BaseTool]:
         """Get all tools in a specific tool set (same as category for now)."""
@@ -161,6 +165,7 @@ class ToolRegistry:
 
         return "\n".join(sections)
 
+<<<<<<< HEAD
     def get_all_tool_definitions(self) -> list[dict[str, Any]]:
         """
         Returns a list of OpenAI-compatible JSON definitions for all tools.

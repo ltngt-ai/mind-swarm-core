@@ -1,5 +1,6 @@
 from typing import Any
 
+
 """
 Module: mindswarm/agents/config.py
 Purpose: AI agent implementation for specialized task handling

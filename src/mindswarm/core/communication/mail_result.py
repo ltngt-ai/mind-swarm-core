@@ -4,7 +4,9 @@ Mail operation result types for error handling without exceptions.
 
 from dataclasses import dataclass
 from enum import Enum
+
 from typing import Any, Union
+
 
 
 class MailErrorType(Enum):

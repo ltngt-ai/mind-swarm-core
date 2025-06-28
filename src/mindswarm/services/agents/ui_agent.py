@@ -17,7 +17,9 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
+
 from typing import Any
+
 
 from mindswarm.context.unified_provider import UnifiedContextProvider
 from mindswarm.core.communication.mail_result import MailError
@@ -28,11 +30,14 @@ from mindswarm.core.communication.mailbox import (
     get_mailbox,
     make_email_address,
 )
+
+from mindswarm.core.logging import get_logger
+
 from mindswarm.services.agents.agent_manager import AgentManager
 from mindswarm.services.service_registry import get_service_registry
 from mindswarm.services.ui_shortcuts import UIShortcutService
 
-logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class UIAgent:

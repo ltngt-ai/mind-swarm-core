@@ -9,6 +9,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
+
 from mindswarm.core.exceptions import MindSwarmError
 
 # Maximum length for directory names (leaving room for filesystem limits)

@@ -8,6 +8,9 @@ to avoid redundancy.
 
 from pathlib import Path
 
+from typing import Optional
+
+
 from mindswarm.core.logging import get_logger
 from mindswarm.services.agents.registry import AgentInfo, AgentRegistry
 

@@ -8,6 +8,7 @@ import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timezone
+
 from typing import Any
 
 from fastapi import WebSocket
@@ -23,6 +24,7 @@ from mindswarm.server.models.event import (
     EventSubscriptionCreate,
     SuggestedAction,
 )
+
 
 logger = logging.getLogger(__name__)
 

@@ -1,13 +1,14 @@
 """User storage implementation for MindSwarm authentication."""
 
 import json
-import logging
 import sqlite3
 from pathlib import Path
 
+
 from mindswarm.auth.models import SecurityLevel, User
 
-logger = logging.getLogger(__name__)
+
+logger = get_logger(__name__)
 
 
 class UserStorage:

@@ -3,12 +3,15 @@
 This module provides runtime override capabilities for AI configurations,
 allowing dynamic provider and model switching without restarting agents.
 """
-
 import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
+
 from typing import Any
+
+from typing import Any, Optional
+
 
 from mindswarm.core.logging import get_logger
 

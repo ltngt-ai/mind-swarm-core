@@ -7,6 +7,7 @@ for all prompt generation, providing a smooth migration path.
 
 from typing import Any
 
+
 import yaml
 
 from mindswarm.core.logging import get_logger

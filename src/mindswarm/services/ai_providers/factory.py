@@ -2,6 +2,9 @@
 
 import threading
 
+from typing import Optional, Union
+
+
 from mindswarm.core.exceptions import ConfigError
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig

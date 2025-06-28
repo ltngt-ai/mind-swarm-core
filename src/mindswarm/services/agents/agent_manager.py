@@ -10,10 +10,12 @@ import pathlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+
 from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.ai_models import has_quirk
+
 from mindswarm.core.communication.mail_result import MailError, MailSuccess
 from mindswarm.core.communication.mailbox import (
     Mail,
@@ -23,6 +25,9 @@ from mindswarm.core.communication.mailbox import (
     parse_email_address,
 )
 from mindswarm.core.logging import get_logger, get_narrative_logger
+
+from mindswarm.core.model_capabilities import has_quirk
+
 from mindswarm.services.agents.agent import Agent
 from mindswarm.services.agents.prompts import PromptConfiguration, PromptSystem
 from mindswarm.services.agents.registry import AgentRegistry
@@ -777,7 +782,7 @@ class AgentManager:
             if hasattr(self.prompt_system, "_template_engine"):
                 template_engine = self.prompt_system._template_engine
             else:
-                # Create a new one
+                # Create a new one with both core and runtime template directories
                 from mindswarm.utils.constants import TEMPLATES_DIR
 
                 template_dir = TEMPLATES_DIR
@@ -830,6 +835,11 @@ class AgentManager:
 
             # Render the static template
             try:
+                # Don't add "static/" prefix if template already starts with it
+                template_name = agent_info.static_template
+                if not template_name.startswith("static/"):
+                    template_name = f"static/{template_name}"
+
                 prompt = template_engine.render_static_prompt(
                     template_name=f"static/{agent_info.static_template}",
                     context=complete_vars,

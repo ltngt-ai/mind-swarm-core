@@ -7,6 +7,7 @@ Pydantic validation while maintaining backward compatibility.
 import logging
 from typing import Any
 
+
 from pydantic import ValidationError
 
 from mindswarm.schemas.ai_config_schema import AIConfigSchema, ReasoningConfig

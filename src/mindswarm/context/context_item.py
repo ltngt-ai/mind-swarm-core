@@ -1,10 +1,5 @@
 """Context item model for tracking files and content in agent context."""
 
-import hashlib
-import uuid
-from dataclasses import dataclass, field
-from datetime import datetime
-from typing import Any, Literal
 
 
 @dataclass

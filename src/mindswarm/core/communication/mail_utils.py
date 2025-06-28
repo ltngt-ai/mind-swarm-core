@@ -4,6 +4,7 @@ Utility functions for mail operations.
 
 from typing import Any
 
+
 from .mail_result import MailError, MailResult, MailSuccess
 
 

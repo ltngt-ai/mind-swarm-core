@@ -7,7 +7,9 @@ extending the static definitions in model_capabilities.py with live data.
 
 import time
 from datetime import datetime
+
 from typing import Any
+
 
 from mindswarm.core.structured_logging import get_logger
 from mindswarm.model_capabilities import get_model_capabilities

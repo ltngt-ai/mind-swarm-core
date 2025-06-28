@@ -7,7 +7,9 @@ A project is identified by a .mindswarm directory containing project configurati
 
 import json
 from pathlib import Path
+
 from typing import Any
+
 
 from mindswarm.core.exceptions import MindSwarmError
 from mindswarm.core.logging import get_logger

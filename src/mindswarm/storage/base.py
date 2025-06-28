@@ -6,7 +6,9 @@ Provides abstract interface for storage implementations.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
+
 from typing import Generic, TypeVar
+
 
 from ..schemas.base import BaseSchema
 

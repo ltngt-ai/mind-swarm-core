@@ -6,7 +6,9 @@ This module provides functions for validating data against JSON schemas.
 
 import json
 from pathlib import Path
+
 from typing import Any
+
 
 from jsonschema import ValidationError as JsonSchemaValidationError
 from jsonschema import validate

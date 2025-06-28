@@ -29,7 +29,9 @@ import asyncio
 import json
 import re
 from collections.abc import AsyncIterator, Callable
+
 from typing import Any
+
 
 from mindswarm.context.provider import ContextProvider
 from mindswarm.core.logging import get_logger, get_narrative_logger
@@ -944,7 +946,7 @@ class AILoop:
                     )
 
                 # Get tool instance
-                tool_instance = tool_registry.get_tool_by_name(tool_name)
+                tool_instance = tool_registry.get_tool(tool_name)
                 if not tool_instance:
                     logger.error(f"Tool {tool_name} not found in registry")
                     results.append({"error": f"Tool '{tool_name}' not found"})

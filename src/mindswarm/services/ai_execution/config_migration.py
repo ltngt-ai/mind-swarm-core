@@ -7,6 +7,7 @@ validated configuration system while maintaining backward compatibility.
 import logging
 from typing import Any
 
+
 from mindswarm.schemas.ai_config_schema import AIConfigSchema
 from mindswarm.services.ai_execution.ai_config import AIConfig
 from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig

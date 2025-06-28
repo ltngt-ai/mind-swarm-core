@@ -8,7 +8,9 @@ with core interfaces.
 import json
 from dataclasses import dataclass
 from pathlib import Path
+
 from typing import Any
+
 
 import jsonschema
 import yaml

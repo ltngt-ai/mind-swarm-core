@@ -6,7 +6,9 @@ to participate in the swarm.
 """
 
 from dataclasses import dataclass, field
+
 from typing import Any
+
 
 from mindswarm.core.logging import get_logger
 from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client

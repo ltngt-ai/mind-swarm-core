@@ -6,6 +6,7 @@ and the actual AI service execution.
 
 from typing import Any
 
+
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig
 from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig

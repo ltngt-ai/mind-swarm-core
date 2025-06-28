@@ -9,7 +9,9 @@ inline template rendering.
 import os
 from datetime import datetime
 from pathlib import Path
+
 from typing import Any
+
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound
 

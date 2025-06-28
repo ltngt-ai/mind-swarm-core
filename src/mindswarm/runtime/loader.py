@@ -6,13 +6,10 @@ for discovering and loading components from runtime repositories.
 """
 
 import importlib.util
-import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-
-import yaml
 
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.core.logging import get_logger
@@ -222,7 +219,7 @@ class RuntimeLoader:
                 # Validate tool
                 validation = self.validator.validate_component(tool_data, "tool")
 
-                if validation.valid or tool_data.get("_is_python"):
+                if validation.valid or tool_data.get("_has_implementation"):
                     component = LoadedComponent(
                         id=tool_name,
                         name=tool_name,
@@ -233,8 +230,12 @@ class RuntimeLoader:
                     )
 
                     # Load Python module if applicable
-                    if tool_data.get("_is_python"):
-                        module = self._load_python_module(component.path)
+                    if tool_data.get("_has_implementation") and tool_data.get(
+                        "_python_path"
+                    ):
+                        module = self._load_python_module(
+                            Path(tool_data["_python_path"])
+                        )
                         component.module = module
 
                     loaded[tool_name] = component

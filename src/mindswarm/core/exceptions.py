@@ -5,6 +5,7 @@ Core exception classes for MindSwarm engine.
 from typing import Any
 
 
+
 class MindSwarmError(Exception):
     """Base exception for all MindSwarm errors."""
 

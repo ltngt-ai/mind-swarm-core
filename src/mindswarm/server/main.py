@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
-MindSwarm Server - Core WebSocket Infrastructure
+MindSwarm Server - Full Agent-First Implementation
 
-This provides the core server infrastructure for MindSwarm:
+This provides the complete server infrastructure for MindSwarm:
 - WebSocket support for real-time RFC2822 mail communication
-- Authentication middleware integration
-- Basic health endpoints
-- Extensible handler system
+- Full agent lifecycle management
+- UI agent spawning and mail routing
+- Complete agent-first architecture
+- Authentication and authorization
+- Knowledge pack integration
 """
 
 import json
@@ -14,13 +16,16 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from mindswarm.core import get_logger, setup_logging
+
 from mindswarm.core.communication.mailbox import get_mailbox
+
 
 from .auth_middleware import WebSocketAuthMiddleware
 from .auth_routes import router as auth_router
@@ -33,8 +38,18 @@ class MindSwarmServer:
 
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
+
+        # Set up runtime path - default to ../mindswarm-runtime
+        runtime_path = os.environ.get("MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime")
+        runtime_path = Path(runtime_path).resolve()
+
+        # Add runtime paths to config for AgentManager
+        self.config["runtime_paths"] = [runtime_path]
+
+        logger.info(f"Using runtime path: {runtime_path}")
+
         self.app = FastAPI(
-            title="MindSwarm Core Server",
+            title="MindSwarm Server",
             version="0.1.0",
             description="Core WebSocket infrastructure for MindSwarm",
         )
@@ -93,11 +108,12 @@ class MindSwarmServer:
 
         @self.app.websocket("/ws")
         async def websocket_endpoint(websocket: WebSocket):
-            """WebSocket endpoint for mail communication."""
+            """WebSocket endpoint for mail communication with full agent support."""
             await websocket.accept()
             connection_id = str(uuid.uuid4())
             authenticated = False
             session = None
+            ui_agent_created = False
 
             try:
                 # Check for authenticated session

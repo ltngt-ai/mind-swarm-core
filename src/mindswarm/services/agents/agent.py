@@ -25,7 +25,9 @@ Related:
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+
 from typing import Any
+
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mailbox import get_mailbox
@@ -54,11 +56,13 @@ class Agent:
     def get_template_engine(cls) -> UnifiedTemplateEngine:
         """Get or create the shared template engine."""
         if cls._template_engine is None:
-            # Find template directory
-            template_dir = Path(__file__).parent.parent.parent.parent / "templates"
+            # Use the templates directory from constants
+            from mindswarm.utils.constants import TEMPLATES_DIR
+
+            template_dir = TEMPLATES_DIR
             if not template_dir.exists():
                 logger.warning(f"Template directory not found: {template_dir}")
-                # Fall back to a default location
+                # Fall back to current working directory
                 template_dir = Path.cwd() / "templates"
 
             cls._template_engine = UnifiedTemplateEngine(template_dir)

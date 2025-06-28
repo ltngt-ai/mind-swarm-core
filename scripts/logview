@@ -104,7 +104,11 @@ class LogViewer:
             level = entry.get("level", "?").ljust(8)
             timestamp = self.format_timestamp(entry.get("timestamp", ""))
             logger = entry.get("logger", "").split(".")[-1][:20].ljust(20)
+<<<<<<< HEAD
             message = entry.get("message", "")
+=======
+            message = entry.get("event", entry.get("message", ""))
+>>>>>>> origin/main
 
             # Color coding for levels
             level_colors = {
@@ -129,11 +133,15 @@ class LogViewer:
                 f"Time: {entry.get('timestamp', 'N/A')}",
                 f"Level: {entry.get('level', 'N/A')}",
                 f"Logger: {entry.get('logger', 'N/A')}",
+<<<<<<< HEAD
                 f"Message: {entry.get('message', 'N/A')}",
+=======
+                f"Message: {entry.get('event', entry.get('message', 'N/A'))}",
+>>>>>>> origin/main
             ]
 
             # Add extra fields
-            exclude_fields = {"timestamp", "level", "logger", "message"}
+            exclude_fields = {"timestamp", "level", "logger", "message", "event"}
             for key, value in entry.items():
                 if key not in exclude_fields:
                     lines.append(f"{key.title()}: {value}")
@@ -263,9 +271,29 @@ def find_latest_server_log() -> Optional[Path]:
 
     # Fallback to server.log in current directory (from manage_server.sh)
     if Path("server.log").exists():
+<<<<<<< HEAD
         print(
             "Note: Using server.log (raw output). Restart server for structured logs."
         )
+=======
+        # Check if it contains structured logs by reading first line
+        try:
+            with open("server.log") as f:
+                first_line = f.readline().strip()
+                if first_line:
+                    # Try to parse as JSON
+                    json.loads(first_line)
+                    # It's structured JSON, don't show the raw output message
+                else:
+                    # Empty file
+                    print("Note: server.log is empty.")
+        except (OSError, json.JSONDecodeError):
+            # Not JSON or couldn't read, show the raw output message
+            print(
+                "Note: Using server.log (raw output). Restart server for structured logs."
+            )
+
+>>>>>>> origin/main
         return Path("server.log")
 
     return None

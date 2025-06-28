@@ -6,7 +6,9 @@ supporting the per-agent AI loop architecture.
 """
 
 from dataclasses import dataclass, field
+
 from typing import TYPE_CHECKING, Any
+
 
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig
