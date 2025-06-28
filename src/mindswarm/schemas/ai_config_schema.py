@@ -3,108 +3,100 @@
 This module provides strict validation for AI configurations used across MindSwarm.
 It ensures all AI provider settings are valid before being used by agents.
 """
-from typing import Any, Dict, Literal, Optional
+from typing import Any, Literal, Optional
+
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic.types import SecretStr
 
 
 class ReasoningConfig(BaseModel):
     """Configuration for reasoning capabilities."""
-    
+
     strategy: Literal["auto", "force", "disable"] = Field(
         default="auto",
-        description="Strategy for enabling reasoning: auto (based on model), force (always), disable (never)"
+        description="Strategy for enabling reasoning: auto (based on model), force (always), disable (never)",
     )
     max_tokens: Optional[int] = Field(
         default=None,
         ge=0,
         le=100000,
-        description="Maximum reasoning tokens (0 = exclude reasoning from output)"
+        description="Maximum reasoning tokens (0 = exclude reasoning from output)",
     )
     store_traces: bool = Field(
-        default=True,
-        description="Whether to store reasoning traces for analysis"
+        default=True, description="Whether to store reasoning traces for analysis"
     )
     format_preference: Literal["text", "structured"] = Field(
-        default="text",
-        description="Preferred format for reasoning output"
+        default="text", description="Preferred format for reasoning output"
     )
 
 
 class AIConfigSchema(BaseModel):
     """Validated AI configuration schema.
-    
+
     This schema ensures all AI configurations are valid and consistent
     across different providers and use cases.
     """
-    
+
     # Core configuration
     provider: str = Field(
         default="openrouter",
-        description="AI service provider (e.g., openrouter, claude_max, anthropic)"
+        description="AI service provider (e.g., openrouter, claude_max, anthropic)",
     )
     model_id: str = Field(
         ...,
         min_length=1,
-        description="Model identifier (e.g., claude-3-5-sonnet-20241022)"
+        description="Model identifier (e.g., claude-3-5-sonnet-20241022)",
     )
     api_key: SecretStr = Field(
-        ...,
-        min_length=1,
-        description="API key for the provider (stored securely)"
+        ..., min_length=1, description="API key for the provider (stored securely)"
     )
-    
+
     # Generation parameters
     temperature: float = Field(
         default=0.7,
         ge=0.0,
         le=2.0,
-        description="Generation temperature (0.0 = deterministic, 2.0 = very creative)"
+        description="Generation temperature (0.0 = deterministic, 2.0 = very creative)",
     )
     max_tokens: Optional[int] = Field(
         default=None,
         ge=1,
         le=200000,
-        description="Maximum tokens to generate (provider-specific limits apply)"
+        description="Maximum tokens to generate (provider-specific limits apply)",
     )
-    
+
     # Reasoning configuration
     reasoning: ReasoningConfig = Field(
         default_factory=ReasoningConfig,
-        description="Configuration for reasoning capabilities"
+        description="Configuration for reasoning capabilities",
     )
-    
+
     # Provider-specific settings
-    provider_settings: Dict[str, Any] = Field(
+    provider_settings: dict[str, Any] = Field(
         default_factory=dict,
-        description="Provider-specific settings (e.g., custom endpoints, headers)"
+        description="Provider-specific settings (e.g., custom endpoints, headers)",
     )
-    
+
     # Additional parameters
     top_p: Optional[float] = Field(
-        default=None,
-        ge=0.0,
-        le=1.0,
-        description="Nucleus sampling parameter"
+        default=None, ge=0.0, le=1.0, description="Nucleus sampling parameter"
     )
     frequency_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
-        description="Frequency penalty for token repetition"
+        description="Frequency penalty for token repetition",
     )
     presence_penalty: Optional[float] = Field(
         default=None,
         ge=-2.0,
         le=2.0,
-        description="Presence penalty for token repetition"
+        description="Presence penalty for token repetition",
     )
     stop_sequences: Optional[list[str]] = Field(
-        default=None,
-        max_length=10,
-        description="Stop sequences for generation"
+        default=None, max_length=10, description="Stop sequences for generation"
     )
-    
+
     model_config = {
         "json_schema_extra": {
             "example": {
@@ -116,13 +108,13 @@ class AIConfigSchema(BaseModel):
                 "reasoning": {
                     "strategy": "auto",
                     "max_tokens": 10000,
-                    "store_traces": True
-                }
+                    "store_traces": True,
+                },
             }
         }
     }
-    
-    @field_validator('provider')
+
+    @field_validator("provider")
     @classmethod
     def validate_provider(cls, v: str) -> str:
         """Validate provider is supported."""
@@ -130,12 +122,13 @@ class AIConfigSchema(BaseModel):
         if v not in supported:
             # Allow unknown providers but log warning
             import logging
+
             logging.getLogger(__name__).warning(
                 f"Unknown AI provider '{v}'. Supported providers: {supported}"
             )
         return v
-    
-    @field_validator('model_id')
+
+    @field_validator("model_id")
     @classmethod
     def validate_model_id(cls, v: str) -> str:
         """Validate model ID format."""
@@ -145,21 +138,22 @@ class AIConfigSchema(BaseModel):
         if len(v) > 100:
             raise ValueError("Model ID too long (max 100 characters)")
         return v
-    
-    @model_validator(mode='after')
-    def validate_token_limits(self) -> 'AIConfigSchema':
+
+    @model_validator(mode="after")
+    def validate_token_limits(self) -> "AIConfigSchema":
         """Validate token limits are reasonable."""
         if self.max_tokens and self.reasoning.max_tokens:
             total = self.max_tokens + self.reasoning.max_tokens
             if total > 200000:
                 # Warning but don't fail - some models support very large contexts
                 import logging
+
                 logging.getLogger(__name__).warning(
                     f"Total token limit ({total}) exceeds typical limits. "
                     "Ensure your model and provider support this."
                 )
         return self
-    
+
     def to_legacy_config(self) -> dict[str, Any]:
         """Convert to legacy AIConfig format for backward compatibility."""
         return {
@@ -175,22 +169,30 @@ class AIConfigSchema(BaseModel):
             "provider_settings": self.provider_settings,
             # Include optional parameters if set
             **({"top_p": self.top_p} if self.top_p is not None else {}),
-            **({"frequency_penalty": self.frequency_penalty} if self.frequency_penalty is not None else {}),
-            **({"presence_penalty": self.presence_penalty} if self.presence_penalty is not None else {}),
+            **(
+                {"frequency_penalty": self.frequency_penalty}
+                if self.frequency_penalty is not None
+                else {}
+            ),
+            **(
+                {"presence_penalty": self.presence_penalty}
+                if self.presence_penalty is not None
+                else {}
+            ),
             **({"stop_sequences": self.stop_sequences} if self.stop_sequences else {}),
         }
-    
+
     @classmethod
-    def from_legacy_config(cls, config: dict[str, Any]) -> 'AIConfigSchema':
+    def from_legacy_config(cls, config: dict[str, Any]) -> "AIConfigSchema":
         """Create from legacy AIConfig format."""
         # Extract reasoning config
         reasoning = ReasoningConfig(
             strategy=config.get("reasoning_strategy", "auto"),
             max_tokens=config.get("max_reasoning_tokens"),
             store_traces=config.get("store_reasoning", True),
-            format_preference=config.get("reasoning_format", "text")
+            format_preference=config.get("reasoning_format", "text"),
         )
-        
+
         # Build new config
         return cls(
             provider=config.get("provider", "openrouter"),
@@ -203,9 +205,9 @@ class AIConfigSchema(BaseModel):
             top_p=config.get("top_p"),
             frequency_penalty=config.get("frequency_penalty"),
             presence_penalty=config.get("presence_penalty"),
-            stop_sequences=config.get("stop_sequences")
+            stop_sequences=config.get("stop_sequences"),
         )
-    
+
     def should_enable_reasoning(self, model_supports_reasoning: bool = False) -> bool:
         """Determine if reasoning should be enabled based on strategy and model support."""
         if self.reasoning.strategy == "disable":
@@ -215,15 +217,17 @@ class AIConfigSchema(BaseModel):
         elif self.reasoning.strategy == "auto":
             return model_supports_reasoning
         return model_supports_reasoning
-    
+
     def get_reasoning_config(self) -> dict[str, Any]:
         """Get reasoning-specific configuration for API requests."""
         config = {}
-        
+
         if self.reasoning.max_tokens is not None:
             if self.reasoning.max_tokens == 0:
                 config["reasoning"] = {"exclude": True}
             else:
-                config["reasoning"] = {"max_reasoning_tokens": self.reasoning.max_tokens}
-        
+                config["reasoning"] = {
+                    "max_reasoning_tokens": self.reasoning.max_tokens
+                }
+
         return config

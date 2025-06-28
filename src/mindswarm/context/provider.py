@@ -1,5 +1,6 @@
 from abc import ABC, abstractmethod
 
+
 class ContextProvider(ABC):
     """
     Abstract interface for unified context management.

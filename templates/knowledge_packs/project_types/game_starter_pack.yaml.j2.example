@@ -9,7 +9,7 @@ source: project
 created_at: {{ created_at }}
 
 summary: |
-  Initial project structure and overview for {{ project_name }}, a game development project. 
+  Initial project structure and overview for {{ project_name }}, a game development project.
   This pack documents the skeleton structure created by MindSwarm for game development.
 
 tags:

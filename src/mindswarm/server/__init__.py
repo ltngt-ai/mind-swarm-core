@@ -9,12 +9,12 @@ This module provides the core server components:
 """
 
 from .auth_middleware import WebSocketAuthMiddleware
-from .websocket import ConnectionManager, WebSocketHandler
 from .main import MindSwarmServer, create_app
+from .websocket import ConnectionManager, WebSocketHandler
 
 __all__ = [
     "WebSocketAuthMiddleware",
-    "ConnectionManager", 
+    "ConnectionManager",
     "WebSocketHandler",
     "MindSwarmServer",
     "create_app",

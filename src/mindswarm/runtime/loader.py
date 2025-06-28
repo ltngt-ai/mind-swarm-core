@@ -6,13 +6,10 @@ for discovering and loading components from runtime repositories.
 """
 
 import importlib.util
-import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Optional
-
-import yaml
 
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.core.logging import get_logger
@@ -26,6 +23,7 @@ logger = get_logger(__name__)
 @dataclass
 class LoadedComponent:
     """Represents a loaded runtime component."""
+
     id: str
     name: str
     type: str
@@ -53,14 +51,11 @@ class RuntimeLoader:
         # Ensure paths exist
         for path in self.runtime_paths:
             if not path.exists():
-                logger.warning(
-                    "Runtime path does not exist",
-                    path=str(path)
-                )
+                logger.warning("Runtime path does not exist", path=str(path))
 
         logger.info(
             "Runtime loader initialized",
-            runtime_paths=[str(p) for p in self.runtime_paths]
+            runtime_paths=[str(p) for p in self.runtime_paths],
         )
 
         # Hot reload system (lazy initialized)
@@ -69,7 +64,6 @@ class RuntimeLoader:
     def discover_runtime_data(self) -> dict[str, Any]:
         """Discover all runtime components using ComponentDiscovery."""
         return self.discovery.discover_all_components()
-
 
     def load_agents(self) -> dict[str, LoadedComponent]:
         """Load agent definitions from runtime repository."""
@@ -95,7 +89,7 @@ class RuntimeLoader:
                         type="agent",
                         data=agent_data,
                         path=Path(agent_data["_source_path"]),
-                        validation=validation
+                        validation=validation,
                     )
 
                     loaded[agent_id] = component
@@ -104,26 +98,24 @@ class RuntimeLoader:
                     logger.debug(
                         "Agent loaded successfully",
                         agent_id=agent_id,
-                        name=component.name
+                        name=component.name,
                     )
                 else:
                     logger.warning(
                         "Agent validation failed",
                         agent_id=agent_id,
-                        errors=validation.errors
+                        errors=validation.errors,
                     )
 
             except Exception as e:
                 logger.error(
-                    "Failed to load agent",
-                    agent_data=agent_data,
-                    error=str(e)
+                    "Failed to load agent", agent_data=agent_data, error=str(e)
                 )
 
         logger.info(
             "Agent loading complete",
             loaded=len(loaded),
-            total=len(discovered["agents"])
+            total=len(discovered["agents"]),
         )
 
         return loaded
@@ -147,39 +139,34 @@ class RuntimeLoader:
                         type="tool",
                         data=tool_data,
                         path=Path(tool_data["_source_path"]),
-                        validation=validation
+                        validation=validation,
                     )
 
                     # Load Python module if applicable
-                    if tool_data.get("_has_implementation") and tool_data.get("_python_path"):
-                        module = self._load_python_module(Path(tool_data["_python_path"]))
+                    if tool_data.get("_has_implementation") and tool_data.get(
+                        "_python_path"
+                    ):
+                        module = self._load_python_module(
+                            Path(tool_data["_python_path"])
+                        )
                         component.module = module
 
                     loaded[tool_name] = component
                     self.loaded_components[f"tool:{tool_name}"] = component
 
-                    logger.debug(
-                        "Tool loaded successfully",
-                        tool_name=tool_name
-                    )
+                    logger.debug("Tool loaded successfully", tool_name=tool_name)
                 else:
                     logger.warning(
                         "Tool validation failed",
                         tool_name=tool_name,
-                        errors=validation.errors
+                        errors=validation.errors,
                     )
 
             except Exception as e:
-                logger.error(
-                    "Failed to load tool",
-                    tool_data=tool_data,
-                    error=str(e)
-                )
+                logger.error("Failed to load tool", tool_data=tool_data, error=str(e))
 
         logger.info(
-            "Tool loading complete",
-            loaded=len(loaded),
-            total=len(discovered["tools"])
+            "Tool loading complete", loaded=len(loaded), total=len(discovered["tools"])
         )
 
         return loaded
@@ -191,10 +178,14 @@ class RuntimeLoader:
 
         for knowledge_data in discovered["knowledge"]:
             try:
-                knowledge_id = knowledge_data.get("id", knowledge_data.get("name", "unknown"))
+                knowledge_id = knowledge_data.get(
+                    "id", knowledge_data.get("name", "unknown")
+                )
 
                 # Validate knowledge pack
-                validation = self.validator.validate_component(knowledge_data, "knowledge")
+                validation = self.validator.validate_component(
+                    knowledge_data, "knowledge"
+                )
 
                 if validation.valid:
                     component = LoadedComponent(
@@ -203,7 +194,7 @@ class RuntimeLoader:
                         type="knowledge",
                         data=knowledge_data,
                         path=Path(knowledge_data["_source_path"]),
-                        validation=validation
+                        validation=validation,
                     )
 
                     loaded[knowledge_id] = component
@@ -212,26 +203,26 @@ class RuntimeLoader:
                     logger.debug(
                         "Knowledge pack loaded successfully",
                         knowledge_id=knowledge_id,
-                        name=component.name
+                        name=component.name,
                     )
                 else:
                     logger.warning(
                         "Knowledge pack validation failed",
                         knowledge_id=knowledge_id,
-                        errors=validation.errors
+                        errors=validation.errors,
                     )
 
             except Exception as e:
                 logger.error(
                     "Failed to load knowledge pack",
                     knowledge_data=knowledge_data,
-                    error=str(e)
+                    error=str(e),
                 )
 
         logger.info(
             "Knowledge loading complete",
             loaded=len(loaded),
-            total=len(discovered["knowledge"])
+            total=len(discovered["knowledge"]),
         )
 
         return loaded
@@ -243,10 +234,14 @@ class RuntimeLoader:
 
         for template_data in discovered["templates"]:
             try:
-                template_id = template_data.get("id", template_data.get("name", "unknown"))
+                template_id = template_data.get(
+                    "id", template_data.get("name", "unknown")
+                )
 
                 # Validate template
-                validation = self.validator.validate_component(template_data, "template")
+                validation = self.validator.validate_component(
+                    template_data, "template"
+                )
 
                 if validation.valid:
                     component = LoadedComponent(
@@ -255,7 +250,7 @@ class RuntimeLoader:
                         type="template",
                         data=template_data,
                         path=Path(template_data["_source_path"]),
-                        validation=validation
+                        validation=validation,
                     )
 
                     loaded[template_id] = component
@@ -264,26 +259,24 @@ class RuntimeLoader:
                     logger.debug(
                         "Template loaded successfully",
                         template_id=template_id,
-                        name=component.name
+                        name=component.name,
                     )
                 else:
                     logger.warning(
                         "Template validation failed",
                         template_id=template_id,
-                        errors=validation.errors
+                        errors=validation.errors,
                     )
 
             except Exception as e:
                 logger.error(
-                    "Failed to load template",
-                    template_data=template_data,
-                    error=str(e)
+                    "Failed to load template", template_data=template_data, error=str(e)
                 )
 
         logger.info(
             "Template loading complete",
             loaded=len(loaded),
-            total=len(discovered["templates"])
+            total=len(discovered["templates"]),
         )
 
         return loaded
@@ -304,16 +297,14 @@ class RuntimeLoader:
                 logger.debug(
                     "Python module loaded",
                     module_name=module_name,
-                    path=str(module_path)
+                    path=str(module_path),
                 )
 
                 return module
 
         except Exception as e:
             logger.error(
-                "Failed to load Python module",
-                path=str(module_path),
-                error=str(e)
+                "Failed to load Python module", path=str(module_path), error=str(e)
             )
 
         return None
@@ -324,11 +315,7 @@ class RuntimeLoader:
             "valid": True,
             "total_components": len(self.loaded_components),
             "validation_results": {},
-            "summary": {
-                "valid": 0,
-                "invalid": 0,
-                "warnings": 0
-            }
+            "summary": {"valid": 0, "invalid": 0, "warnings": 0},
         }
 
         for component_key, component in self.loaded_components.items():
@@ -336,7 +323,7 @@ class RuntimeLoader:
                 results["validation_results"][component_key] = {
                     "valid": component.validation.valid,
                     "errors": component.validation.errors,
-                    "warnings": component.validation.warnings
+                    "warnings": component.validation.warnings,
                 }
 
                 if component.validation.valid:
@@ -352,7 +339,7 @@ class RuntimeLoader:
             "Runtime validation complete",
             valid=results["summary"]["valid"],
             invalid=results["summary"]["invalid"],
-            warnings=results["summary"]["warnings"]
+            warnings=results["summary"]["warnings"],
         )
 
         return results
@@ -365,7 +352,7 @@ class RuntimeLoader:
             "agents": self.load_agents(),
             "tools": self.load_tools(),
             "knowledge": self.load_knowledge(),
-            "templates": self.load_templates()
+            "templates": self.load_templates(),
         }
 
         total = sum(len(components) for components in results.values())
@@ -376,7 +363,7 @@ class RuntimeLoader:
             agents=len(results["agents"]),
             tools=len(results["tools"]),
             knowledge=len(results["knowledge"]),
-            templates=len(results["templates"])
+            templates=len(results["templates"]),
         )
 
         return results
@@ -385,7 +372,7 @@ class RuntimeLoader:
         """Get a loaded component by its key (e.g., 'agent:assistant')."""
         return self.loaded_components.get(component_key)
 
-    def enable_hot_reload(self) -> 'HotReloader':
+    def enable_hot_reload(self) -> "HotReloader":
         """
         Enable hot reload for this runtime loader.
 
@@ -398,6 +385,7 @@ class RuntimeLoader:
 
         try:
             from .hot_reload import create_hot_reload_system
+
             self._hot_reloader = create_hot_reload_system(self)
             self._hot_reloader.start_watching()
             logger.info("Hot reload enabled for runtime loader")

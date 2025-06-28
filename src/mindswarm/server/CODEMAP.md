@@ -62,11 +62,11 @@ class MyHandler(WebSocketHandler):
     async def handle_message(self, websocket, connection_id, message):
         # Process message
         return {"type": "response", "data": "processed"}
-    
+
     async def on_connect(self, websocket, connection_id, authenticated, session):
         # Handle new connection
         pass
-    
+
     async def on_disconnect(self, websocket, connection_id):
         # Handle disconnection
         pass

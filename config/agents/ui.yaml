@@ -24,7 +24,7 @@ metadata:
   stability: "stable"
   min_core_version: "1.0.0"
 static_template: static/agent_types/ui.j2
-# dynamic_template: optional 
+# dynamic_template: optional
 context_management:
   strategy: sliding
   max_history: 5

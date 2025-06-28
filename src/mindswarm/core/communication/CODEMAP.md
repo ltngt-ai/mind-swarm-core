@@ -51,7 +51,7 @@ from mindswarm.core.communication import Mail, get_mailbox
 
 mail = Mail(
     from_address="agent-1@project.local.mindswarm.ltngt.ai",
-    to_address="agent-2@project.local.mindswarm.ltngt.ai", 
+    to_address="agent-2@project.local.mindswarm.ltngt.ai",
     subject="Task Request",
     body="Please analyze this file..."
 )

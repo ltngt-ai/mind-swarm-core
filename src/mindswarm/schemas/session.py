@@ -7,7 +7,7 @@ user authentication and context.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Dict, Any, Optional, List
+from typing import Any, Optional
 from uuid import uuid4
 
 from .base import BaseSchema
@@ -16,25 +16,25 @@ from .base import BaseSchema
 @dataclass
 class Session(BaseSchema):
     """Lightweight session model for user authentication and context."""
-    
+
     # Core identification
     session_id: str = field(default_factory=lambda: str(uuid4()))
     user_id: str = ""
     username: str = ""
-    
+
     # Authentication
     auth_token: Optional[str] = None
     expires_at: Optional[datetime] = None
-    
+
     # Context
     current_project_id: Optional[str] = None
-    metadata: Dict[str, Any] = field(default_factory=dict)
-    
+    metadata: dict[str, Any] = field(default_factory=dict)
+
     # Timestamps
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     last_activity: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    
-    def to_dict(self) -> Dict[str, Any]:
+
+    def to_dict(self) -> dict[str, Any]:
         """Convert session to dictionary."""
         return {
             "session_id": self.session_id,
@@ -47,9 +47,9 @@ class Session(BaseSchema):
             "created_at": self.created_at.isoformat(),
             "last_activity": self.last_activity.isoformat(),
         }
-    
+
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "Session":
+    def from_dict(cls, data: dict[str, Any]) -> "Session":
         """Create session from dictionary."""
         # Handle datetime conversion
         if data.get("expires_at"):
@@ -62,9 +62,9 @@ class Session(BaseSchema):
             data["last_activity"] = datetime.fromisoformat(data["last_activity"])
         else:
             data["last_activity"] = datetime.now(timezone.utc)
-            
+
         return cls(**data)
-    
+
     def is_valid(self) -> bool:
         """Check if session is still valid."""
         if not self.auth_token:
@@ -72,7 +72,7 @@ class Session(BaseSchema):
         if self.expires_at and datetime.now(timezone.utc) > self.expires_at:
             return False
         return True
-    
+
     def update_activity(self) -> None:
         """Update last activity timestamp."""
         self.last_activity = datetime.now(timezone.utc)

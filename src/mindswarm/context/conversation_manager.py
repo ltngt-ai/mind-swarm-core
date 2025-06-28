@@ -1,5 +1,6 @@
 # src/mindswarm/context_management.py
 
+
 class ContextManager:
     """
     Manages the conversation history for AI interactions.
@@ -7,6 +8,7 @@ class ContextManager:
     This class provides methods to add, retrieve, and clear conversation messages,
     centralizing message history management for reusable AI loop components.
     """
+
     def __init__(self):
         """
         Initializes a new instance of the ContextManager with per-agent conversation histories.
@@ -25,7 +27,7 @@ class ContextManager:
             # Optionally log a warning or raise an error for invalid message format
             pass
         if agent_id is None:
-            agent_id = 'default'
+            agent_id = "default"
         if agent_id not in self._agent_histories:
             self._agent_histories[agent_id] = []
         self._agent_histories[agent_id].append(message)
@@ -45,7 +47,7 @@ class ContextManager:
             Returns an empty list if the history is empty.
         """
         if agent_id is None:
-            agent_id = 'default'
+            agent_id = "default"
         history = self._agent_histories.get(agent_id, [])
         if limit is None or limit >= len(history):
             return history

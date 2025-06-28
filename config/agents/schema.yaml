@@ -13,27 +13,27 @@ definition:
     - agent_type
     - display_name
     - tool_sets
-  
+
   properties:
     id:
       type: string
       pattern: "^[a-zA-Z0-9][a-zA-Z0-9_-]{2,63}$"
       description: "Unique identifier for the agent (matches filename without extension)"
-    
+
     agent_type:
       type: string
       description: "Type identifier used in the template system"
-    
+
     display_name:
       type: string
       maxLength: 128
       description: "Human-readable name for the agent"
-    
+
     description:
       type: string
       maxLength: 1024
       description: "Brief description of agent's purpose and capabilities"
-    
+
     ai_config:
       type: object
       properties:
@@ -56,14 +56,14 @@ definition:
           type: string
           description: "AI provider to use"
       description: "AI model configuration"
-    
+
     tool_sets:
       type: array
       items:
         type: string
         enum: [
           "filesystem",
-          "communication", 
+          "communication",
           "project_info",
           "task_management",
           "agent_management",
@@ -74,7 +74,7 @@ definition:
           "admin_tools"
         ]
       description: "Categories of tools this agent can access"
-    
+
     shared_components:
       type: array
       items:
@@ -90,17 +90,17 @@ definition:
         ]
       description: "Shared prompt components to include"
       default: ["agent_operating_model", "communication", "tool_usage"]
-    
+
     static_template:
       type: string
       description: "Path to agent-specific static template (relative to templates/)"
       pattern: "^static/agent_types/[a-zA-Z0-9_-]+\\.j2$"
-    
+
     dynamic_template:
       type: string
       description: "Path to agent-specific dynamic template (optional)"
       pattern: "^dynamic/[a-zA-Z0-9_-]+\\.j2$"
-    
+
     context_management:
       type: object
       properties:
@@ -125,7 +125,7 @@ definition:
               type: number
               default: 0.8
       description: "Context window management configuration"
-    
+
     capabilities:
       type: object
       properties:
@@ -142,13 +142,13 @@ definition:
           type: integer
           default: 5
       description: "Agent capability flags"
-    
+
     knowledge_packs:
       type: array
       items:
         type: string
       description: "Knowledge pack IDs available to this agent"
-    
+
     metadata:
       type: object
       required:
@@ -187,31 +187,31 @@ example:
   agent_type: "project_manager"
   display_name: "Project Manager"
   description: "Manages project lifecycle, coordinates team members, and ensures project success"
-  
+
   ai_config:
     temperature: 0.7
     top_p: 0.9
     max_tokens: 8192
     model: "claude-3-opus"
     provider: "openrouter"
-  
+
   tool_sets:
     - "project_info"
     - "task_management"
     - "agent_management"
     - "communication"
     - "filesystem"
-  
+
   shared_components:
     - "agent_operating_model"
     - "communication"
     - "tool_usage"
     - "task_protocol"
     - "project_rules"
-  
+
   static_template: "static/agent_types/project_manager.j2"
   dynamic_template: "dynamic/project_manager_status.j2"
-  
+
   context_management:
     strategy: "sliding"
     max_history: 20
@@ -219,17 +219,17 @@ example:
     summarization:
       enabled: true
       threshold: 0.8
-  
+
   capabilities:
     can_spawn_agents: true
     can_modify_runtime: false
     can_access_secrets: false
     max_concurrent_tasks: 10
-  
+
   knowledge_packs:
     - "project_management_best_practices"
     - "agile_methodology"
-  
+
   metadata:
     author: "MindSwarm Team"
     version: "1.0.0"

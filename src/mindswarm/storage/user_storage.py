@@ -3,9 +3,9 @@
 import json
 import sqlite3
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Optional
 
-from mindswarm.auth.models import User, SecurityLevel
+from mindswarm.auth.models import SecurityLevel, User
 from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -13,26 +13,27 @@ logger = get_logger(__name__)
 
 class UserStorage:
     """Handles user data persistence in SQLite."""
-    
+
     def __init__(self, db_path: Optional[str] = None):
         """Initialize user storage.
-        
+
         Args:
             db_path: Path to SQLite database. If not provided, uses default.
         """
         if db_path is None:
             db_path = Path("data/users.db")
-        
+
         self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
-        
+
         self._init_database()
-    
+
     def _init_database(self):
         """Initialize the database schema."""
         try:
             with sqlite3.connect(self.db_path) as conn:
-                conn.execute("""
+                conn.execute(
+                    """
                     CREATE TABLE IF NOT EXISTS users (
                         user_id TEXT PRIMARY KEY,
                         username TEXT UNIQUE NOT NULL,
@@ -44,48 +45,56 @@ class UserStorage:
                         is_active INTEGER NOT NULL DEFAULT 1,
                         settings TEXT NOT NULL DEFAULT '{}'
                     )
-                """)
-                
+                """
+                )
+
                 # Create index on username for faster lookups
-                conn.execute("""
-                    CREATE INDEX IF NOT EXISTS idx_users_username 
+                conn.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_users_username
                     ON users(username)
-                """)
-                
-                
+                """
+                )
+
                 conn.commit()
                 logger.info(f"User storage initialized at {self.db_path}")
         except Exception as e:
-            logger.error(f"Failed to initialize user database at {self.db_path}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to initialize user database at {self.db_path}: {e}",
+                exc_info=True,
+            )
             raise
-    
+
     def create_user(self, user: User) -> bool:
         """Create a new user in the database.
-        
+
         Args:
             user: User object to create
-            
+
         Returns:
             True if created successfully, False otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                conn.execute("""
+                conn.execute(
+                    """
                     INSERT INTO users (
                         user_id, username, password_hash, system_email, security_level,
                         created_at, updated_at, is_active, settings
                     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (
-                    user.user_id,
-                    user.username,
-                    user.password_hash,
-                    user.system_email,
-                    user.security_level.value,
-                    user.created_at.isoformat(),
-                    user.updated_at.isoformat(),
-                    int(user.is_active),
-                    json.dumps(user.settings)
-                ))
+                """,
+                    (
+                        user.user_id,
+                        user.username,
+                        user.password_hash,
+                        user.system_email,
+                        user.security_level.value,
+                        user.created_at.isoformat(),
+                        user.updated_at.isoformat(),
+                        int(user.is_active),
+                        json.dumps(user.settings),
+                    ),
+                )
                 conn.commit()
                 return True
         except sqlite3.IntegrityError as e:
@@ -94,89 +103,102 @@ class UserStorage:
         except Exception as e:
             logger.error(f"Failed to create user {user.username}: {e}", exc_info=True)
             return False
-    
+
     def get_user_by_username(self, username: str) -> Optional[User]:
         """Get a user by username.
-        
+
         Args:
             username: Username to search for
-            
+
         Returns:
             User object if found, None otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     SELECT * FROM users WHERE username = ?
-                """, (username,))
-                
+                """,
+                    (username,),
+                )
+
                 row = cursor.fetchone()
                 if row:
                     return User(
                         user_id=row["user_id"],
                         username=row["username"],
                         password_hash=row["password_hash"],
-                        system_email=row["system_email"] if "system_email" in row.keys() else "",
+                        system_email=row["system_email"]
+                        if "system_email" in row.keys()
+                        else "",
                         security_level=SecurityLevel(row["security_level"]),
                         created_at=row["created_at"],
                         updated_at=row["updated_at"],
                         is_active=bool(row["is_active"]),
-                        settings=json.loads(row["settings"])
+                        settings=json.loads(row["settings"]),
                     )
-                
+
                 return None
         except Exception as e:
-            logger.error(f"Failed to get user by username {username}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to get user by username {username}: {e}", exc_info=True
+            )
             return None
-    
+
     def get_user_by_id(self, user_id: str) -> Optional[User]:
         """Get a user by ID.
-        
+
         Args:
             user_id: User ID to search for
-            
+
         Returns:
             User object if found, None otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     SELECT * FROM users WHERE user_id = ?
-                """, (user_id,))
-                
+                """,
+                    (user_id,),
+                )
+
                 row = cursor.fetchone()
                 if row:
                     return User(
                         user_id=row["user_id"],
                         username=row["username"],
                         password_hash=row["password_hash"],
-                        system_email=row["system_email"] if "system_email" in row.keys() else "",
+                        system_email=row["system_email"]
+                        if "system_email" in row.keys()
+                        else "",
                         security_level=SecurityLevel(row["security_level"]),
                         created_at=row["created_at"],
                         updated_at=row["updated_at"],
                         is_active=bool(row["is_active"]),
-                        settings=json.loads(row["settings"])
+                        settings=json.loads(row["settings"]),
                     )
-                
+
                 return None
         except Exception as e:
             logger.error(f"Failed to get user by ID {user_id}: {e}", exc_info=True)
             return None
-    
+
     def update_user(self, user: User) -> bool:
         """Update an existing user.
-        
+
         Args:
             user: User object with updated data
-            
+
         Returns:
             True if updated successfully, False otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     UPDATE users SET
                         username = ?,
                         password_hash = ?,
@@ -186,132 +208,154 @@ class UserStorage:
                         is_active = ?,
                         settings = ?
                     WHERE user_id = ?
-                """, (
-                    user.username,
-                    user.password_hash,
-                    user.system_email,
-                    user.security_level.value,
-                    user.updated_at.isoformat(),
-                    int(user.is_active),
-                    json.dumps(user.settings),
-                    user.user_id
-                ))
+                """,
+                    (
+                        user.username,
+                        user.password_hash,
+                        user.system_email,
+                        user.security_level.value,
+                        user.updated_at.isoformat(),
+                        int(user.is_active),
+                        json.dumps(user.settings),
+                        user.user_id,
+                    ),
+                )
                 conn.commit()
                 return cursor.rowcount > 0
         except Exception as e:
             logger.error(f"Failed to update user {user.user_id}: {e}", exc_info=True)
             return False
-    
+
     def delete_user(self, user_id: str) -> bool:
         """Delete a user from the database.
-        
+
         Args:
             user_id: ID of user to delete
-            
+
         Returns:
             True if deleted successfully, False otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     DELETE FROM users WHERE user_id = ?
-                """, (user_id,))
+                """,
+                    (user_id,),
+                )
                 conn.commit()
                 return cursor.rowcount > 0
         except Exception as e:
             logger.error(f"Failed to delete user {user_id}: {e}", exc_info=True)
             return False
-    
-    def list_users(self, 
-                   skip: int = 0, 
-                   limit: int = 100,
-                   security_level: Optional[SecurityLevel] = None) -> List[User]:
+
+    def list_users(
+        self,
+        skip: int = 0,
+        limit: int = 100,
+        security_level: Optional[SecurityLevel] = None,
+    ) -> list[User]:
         """List users with optional filtering.
-        
+
         Args:
             skip: Number of users to skip
             limit: Maximum number of users to return
             security_level: Optional security level filter
-            
+
         Returns:
             List of User objects
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
                 conn.row_factory = sqlite3.Row
-                
+
                 query = "SELECT * FROM users WHERE 1=1"
                 params = []
-                
+
                 if security_level is not None:
                     query += " AND security_level = ?"
                     params.append(security_level.value)
-                
+
                 query += " ORDER BY created_at DESC LIMIT ? OFFSET ?"
                 params.extend([limit, skip])
-                
+
                 cursor = conn.execute(query, params)
-                
+
                 users = []
                 for row in cursor:
-                    users.append(User(
-                        user_id=row["user_id"],
-                        username=row["username"],
-                        password_hash=row["password_hash"],
-                        system_email=row["system_email"] if "system_email" in row.keys() else "",
-                        security_level=SecurityLevel(row["security_level"]),
-                        created_at=row["created_at"],
-                        updated_at=row["updated_at"],
-                        is_active=bool(row["is_active"]),
-                        settings=json.loads(row["settings"])
-                    ))
-                
+                    users.append(
+                        User(
+                            user_id=row["user_id"],
+                            username=row["username"],
+                            password_hash=row["password_hash"],
+                            system_email=row["system_email"]
+                            if "system_email" in row.keys()
+                            else "",
+                            security_level=SecurityLevel(row["security_level"]),
+                            created_at=row["created_at"],
+                            updated_at=row["updated_at"],
+                            is_active=bool(row["is_active"]),
+                            settings=json.loads(row["settings"]),
+                        )
+                    )
+
                 return users
         except Exception as e:
             logger.error(f"Failed to list users: {e}", exc_info=True)
             return []
-    
-    def update_user_settings(self, user_id: str, settings: Dict) -> bool:
+
+    def update_user_settings(self, user_id: str, settings: dict) -> bool:
         """Update user settings.
-        
+
         Args:
             user_id: ID of user to update
             settings: New settings dictionary
-            
+
         Returns:
             True if updated successfully, False otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     UPDATE users SET
                         settings = ?,
                         updated_at = datetime('now')
                     WHERE user_id = ?
-                """, (json.dumps(settings), user_id))
+                """,
+                    (json.dumps(settings), user_id),
+                )
                 conn.commit()
                 return cursor.rowcount > 0
         except Exception as e:
-            logger.error(f"Failed to update user settings for {user_id}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to update user settings for {user_id}: {e}", exc_info=True
+            )
             return False
-    
+
     def user_exists(self, username: str) -> bool:
         """Check if a user exists by username.
-        
+
         Args:
             username: Username to check
-            
+
         Returns:
             True if user exists, False otherwise
         """
         try:
             with sqlite3.connect(self.db_path) as conn:
-                cursor = conn.execute("""
+                cursor = conn.execute(
+                    """
                     SELECT COUNT(*) FROM users WHERE username = ?
-                """, (username,))
-                
+                """,
+                    (username,),
+                )
+
                 count = cursor.fetchone()[0]
                 return count > 0
         except Exception as e:
-            logger.error(f"Failed to check if user exists with username {username}: {e}", exc_info=True)
+            logger.error(
+                f"Failed to check if user exists with username {username}: {e}",
+                exc_info=True,
+            )
             return False
