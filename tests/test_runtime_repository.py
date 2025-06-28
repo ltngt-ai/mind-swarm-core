@@ -24,7 +24,7 @@ class TestRepositoryManager:
         """Create a repository manager."""
         return RepositoryManager(temp_base_dir)
 
-    def create_test_repo(self, base_path: Path, name: str, init_git: bool = True):
+    def create_test_repo(self, base_path: Path, name: str, init_git: bool = True) -> Path:
         """Create a test repository."""
         repo_path = base_path / name
         repo_path.mkdir()

@@ -6,7 +6,7 @@ import asyncio
 from mindswarm.auth import AuthService, SecurityLevel
 
 
-async def test_auth():
+async def test_auth() -> None:
     """Test the authentication flow."""
     auth_service = AuthService()
 
@@ -54,10 +54,14 @@ async def test_auth():
 
     # 4. Refresh token
     print("\nRefreshing access token...")
-    success, new_access, new_refresh = auth_service.refresh_token(session.refresh_token)
+    if session.refresh_token:
+        success, new_access, new_refresh = auth_service.refresh_token(session.refresh_token)
+    else:
+        success, new_access, new_refresh = False, None, None
     if success:
         print("✓ Token refresh successful")
-        print(f"  New access token: {new_access[:20]}...")
+        if new_access:
+            print(f"  New access token: {new_access[:20]}...")
     else:
         print("✗ Token refresh failed")
 

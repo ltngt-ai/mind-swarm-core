@@ -139,7 +139,7 @@ class TestHotReloader:
         # Stop watching
         reloader.stop_watching()
         assert not reloader.is_watching
-        assert len(reloader.observers) == 0
+        assert len(reloader.observers) == 0  # type: ignore[unreachable]
         assert len(reloader.watchers) == 0
 
     def test_context_manager(self, temp_runtime):

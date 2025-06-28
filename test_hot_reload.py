@@ -73,7 +73,7 @@ metadata:
 """
 
 
-async def test_hot_reload_system():
+async def test_hot_reload_system() -> None:
     """Test the complete hot reload system."""
 
     print("🔥 Testing MindSwarm Hot Reload System")
@@ -123,7 +123,7 @@ definition:
         # Track reload events
         reload_events = []
 
-        def track_reloads(change: ComponentChange):
+        def track_reloads(change: ComponentChange) -> None:
             reload_events.append(change)
             print(
                 f"🔄 RELOAD EVENT: {change.change_type.value} {change.component_type}/{change.component_id}"
@@ -147,7 +147,7 @@ definition:
         await asyncio.sleep(1.0)
 
         # Check if agent was loaded
-        agents = loader.load_agents()
+        agents = loader.load_agent_types()
         if "test-agent" in agents:
             agent_data = agents["test-agent"].data
             print(f"✅ New agent detected and loaded: {agent_data['display_name']}")
@@ -164,7 +164,7 @@ definition:
         await asyncio.sleep(1.0)
 
         # Check if agent was reloaded
-        agents = loader.load_agents()
+        agents = loader.load_agent_types()
         if "test-agent" in agents:
             agent_data = agents["test-agent"].data
             print(f"✅ Agent modified and reloaded: {agent_data['display_name']}")
@@ -182,7 +182,7 @@ definition:
         await asyncio.sleep(1.0)
 
         # Check agents
-        agents = loader.load_agents()
+        agents = loader.load_agent_types()
         print(f"✅ Total agents loaded: {len(agents)}")
         for agent_id, agent_comp in agents.items():
             print(f"  • {agent_id}: {agent_comp.data['display_name']}")
@@ -195,7 +195,7 @@ definition:
         await asyncio.sleep(1.0)
 
         # Check agents
-        agents = loader.load_agents()
+        agents = loader.load_agent_types()
         print(f"✅ Agents after deletion: {len(agents)}")
         for agent_id, agent_comp in agents.items():
             print(f"  • {agent_id}: {agent_comp.data['display_name']}")
@@ -223,7 +223,7 @@ definition:
         print("\n📊 Hot Reload Event Summary:")
         print(f"Total reload events: {len(reload_events)}")
 
-        event_types = {}
+        event_types: dict[str, int] = {}
         for event in reload_events:
             key = f"{event.change_type.value}_{event.component_type}"
             event_types[key] = event_types.get(key, 0) + 1
@@ -233,13 +233,13 @@ definition:
 
         # Test final state
         print("\n📋 Final State:")
-        final_agents = loader.load_agents()
+        final_agents = loader.load_agent_types()
         print(f"Loaded agents: {len(final_agents)}")
         for agent_id, agent_comp in final_agents.items():
             validation = agent_comp.validation
             print(f"  • {agent_id}: {agent_comp.data['display_name']}")
             print(
-                f"    Validation: {'✅' if validation.valid else '❌'} ({len(validation.warnings)} warnings)"
+                f"    Validation: {'✅' if validation and validation.valid else '❌'} ({len(validation.warnings) if validation else 0} warnings)"
             )
 
         # Disable hot reload
@@ -249,10 +249,10 @@ definition:
 
         print("\n🎉 Hot reload test completed successfully!")
 
-        return True
+        # Success - no return needed for None function
 
 
-async def test_hot_reload_with_real_runtime():
+async def test_hot_reload_with_real_runtime() -> None:
     """Test hot reload with the actual mindswarm-runtime repository."""
 
     print("\n" + "=" * 60)
@@ -264,19 +264,19 @@ async def test_hot_reload_with_real_runtime():
 
     if not runtime_path.exists():
         print("❌ Real runtime repository not found, skipping test")
-        return False
+        return
 
     # Initialize runtime loader
     loader = RuntimeLoader([runtime_path])
 
     # Load initial state
-    initial_agents = loader.load_agents()
+    initial_agents = loader.load_agent_types()
     print(f"📊 Initial state: {len(initial_agents)} agents loaded")
 
     # Track changes
     changes = []
 
-    def track_changes(change: ComponentChange):
+    def track_changes(change: ComponentChange) -> None:
         changes.append(change)
         print(
             f"🔄 DETECTED: {change.change_type.value} {change.component_type}/{change.component_id}"
@@ -313,24 +313,19 @@ async def test_hot_reload_with_real_runtime():
             f"  • {change.change_type.value}: {change.component_type}/{change.component_id}"
         )
 
-    return True
+    # Success - test completed
 
 
 if __name__ == "__main__":
 
-    async def main():
+    async def main() -> None:
         # Test with temporary runtime
-        success1 = await test_hot_reload_system()
+        await test_hot_reload_system()
 
         # Test with real runtime (if available)
-        success2 = await test_hot_reload_with_real_runtime()
+        await test_hot_reload_with_real_runtime()
 
-        if success1 and success2:
-            print("\n🎉 All hot reload tests passed!")
-        else:
-            print("\n❌ Some tests failed")
-
-        return success1 and success2
+        print("\n🎉 All hot reload tests completed!")
 
     success = asyncio.run(main())
     exit(0 if success else 1)

@@ -227,7 +227,7 @@ class TestRuntimeIntegration:
 
         for comp in agent_type_components:
             assert comp.type == "agent_type"
-            assert comp.validation.valid is True
+            assert comp.validation is not None and comp.validation.valid is True
 
     def test_schema_validation_with_warnings(self, runtime_loader):
         """Test that validation produces expected warnings."""

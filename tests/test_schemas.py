@@ -220,4 +220,4 @@ class TestTask:
         task.update_status("completed")
 
         assert task.is_completed
-        assert task.is_assigned
+        assert task.is_assigned  # type: ignore[unreachable]

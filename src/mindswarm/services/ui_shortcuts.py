@@ -40,7 +40,7 @@ class UIShortcutService:
         """Fast path for listing projects."""
         # For now, delegate to the tool
         try:
-            from mindswarm.tools.ui.list_projects import ListProjectsTool
+            from mindswarm.tools.ui.list_projects import ListProjectsTool  # type: ignore[import-not-found]
 
             tool = ListProjectsTool()
             result = await tool.execute_async(**kwargs)

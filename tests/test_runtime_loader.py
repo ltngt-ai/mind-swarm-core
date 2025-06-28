@@ -3,6 +3,7 @@
 import json
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import pytest
 import yaml
@@ -32,7 +33,7 @@ class TestRuntimeLoader:
         """Create a loader instance with temp directory."""
         return RuntimeLoader([temp_runtime_dir])
 
-    def create_test_agent_type(self, runtime_path: Path, agent_type_id: str):
+    def create_test_agent_type(self, runtime_path: Path, agent_type_id: str) -> dict[str, Any]:
         """Create a test agent type file."""
         agent_type_data = {
             "agent_type": agent_type_id,
@@ -51,7 +52,7 @@ class TestRuntimeLoader:
 
         return agent_type_data
 
-    def create_test_tool(self, runtime_path: Path, tool_name: str):
+    def create_test_tool(self, runtime_path: Path, tool_name: str) -> dict[str, Any]:
         """Create a test tool file."""
         tool_data = {
             "name": tool_name,
@@ -131,7 +132,7 @@ class PythonTool:
         assert isinstance(assistant, LoadedComponent)
         assert assistant.id == "assistant"
         assert assistant.type == "agent_type"
-        assert assistant.validation.valid
+        assert assistant.validation is not None and assistant.validation.valid
 
     def test_load_invalid_agent_type(self, loader, temp_runtime_dir):
         """Test loading invalid agent type."""

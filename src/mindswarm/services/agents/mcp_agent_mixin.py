@@ -7,7 +7,7 @@ AI systems to discover and use agent capabilities.
 from typing import TYPE_CHECKING, Any, Protocol
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server
+from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server  # type: ignore[import-not-found]
 
 if TYPE_CHECKING:
 
