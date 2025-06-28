@@ -17,7 +17,6 @@ class TestAgentStateManager:
         context: AgentContext = {
             "project_id": "test-project",
             "agent_id": "test-agent",
-            "agent_name": "Test Agent",
             "agent_email": "agent@test.com",
             "user_email": "user@test.com",
             "task_id": "test-task",
@@ -161,7 +160,7 @@ class TestAgentStateManager:
         call_args = mock_narrative_logger._write_line.call_args[0]
         assert call_args[0] == "test-agent"  # agent_id
         assert "Agent wants to CONTINUE processing" in call_args[1]
-        assert call_args[2] == "Test Agent"  # agent_name
+        assert call_args[2] is None  # agent_name no longer exists
 
     def test_log_state_idle(self, manager, mock_narrative_logger):
         """Test narrative logging for IDLE state."""
