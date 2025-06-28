@@ -17,15 +17,22 @@ class EventNotificationService:
 
     def __init__(self) -> None:
         """Initialize the event notification service."""
-        self.subscriptions: dict[str, set[str]] = (
-            {}
-        )  # event_type -> set of subscriber_ids
-        self.subscribers: dict[str, dict[str, Any]] = (
-            {}
-        )  # subscriber_id -> subscriber info
-        self.callbacks: dict[str, Callable[..., Any]] = {}  # subscriber_id -> callback function
+        self.subscriptions: dict[
+            str, set[str]
+        ] = {}  # event_type -> set of subscriber_ids
+        self.subscribers: dict[
+            str, dict[str, Any]
+        ] = {}  # subscriber_id -> subscriber info
+        self.callbacks: dict[
+            str, Callable[..., Any]
+        ] = {}  # subscriber_id -> callback function
 
-    def subscribe(self, subscriber_id: str, event_types: str | Iterable[str], callback: Callable[..., Any] | None = None) -> None:
+    def subscribe(
+        self,
+        subscriber_id: str,
+        event_types: str | Iterable[str],
+        callback: Callable[..., Any] | None = None,
+    ) -> None:
         """Subscribe to event types."""
         # Handle both string and list inputs
         if isinstance(event_types, str):

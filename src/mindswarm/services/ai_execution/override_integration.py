@@ -4,7 +4,8 @@ This module provides the integration layer between the override system
 and the actual AI service execution.
 """
 
-from typing import Any, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig
@@ -97,7 +98,7 @@ class OverrideAwareAIService:
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-        **kwargs: Any
+        **kwargs: Any,
     ) -> AsyncIterator[AIStreamChunk]:
         """Stream chat completion with overrides applied."""
         config = self._get_effective_config()

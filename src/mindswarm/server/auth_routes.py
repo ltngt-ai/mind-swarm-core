@@ -77,7 +77,7 @@ async def get_current_user(
 
 
 # Routes
-@router.post("/login", response_model=LoginResponse)
+@router.post("/login", response_model=LoginResponse)  # type: ignore[misc]
 async def login(request: LoginRequest) -> LoginResponse:
     """
     Standard login endpoint.
@@ -122,7 +122,7 @@ async def login(request: LoginRequest) -> LoginResponse:
     )
 
 
-@router.post("/refresh", response_model=RefreshResponse)
+@router.post("/refresh", response_model=RefreshResponse)  # type: ignore[misc]
 async def refresh_token(request: RefreshRequest) -> RefreshResponse:
     """
     Refresh an access token using a refresh token.
@@ -149,7 +149,7 @@ async def refresh_token(request: RefreshRequest) -> RefreshResponse:
     return RefreshResponse(auth_token=new_access_token or "", expires_at=expires_at)
 
 
-@router.get("/me", response_model=UserInfoResponse)
+@router.get("/me", response_model=UserInfoResponse)  # type: ignore[misc]
 async def get_current_user_info(
     current_user: UserSession = Depends(get_current_user),
 ) -> UserInfoResponse:
@@ -176,7 +176,7 @@ async def get_current_user_info(
     )
 
 
-@router.post("/logout")
+@router.post("/logout")  # type: ignore[misc]
 async def logout(
     current_user: UserSession = Depends(get_current_user),
 ) -> dict[str, str]:
@@ -199,7 +199,7 @@ async def logout(
     return {"message": "Logged out successfully"}
 
 
-@router.post("/validate")
+@router.post("/validate")  # type: ignore[misc]
 async def validate_token(
     current_user: UserSession | None = Depends(get_current_user),
 ) -> dict[str, str | bool]:

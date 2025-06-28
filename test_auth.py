@@ -55,9 +55,11 @@ async def test_auth() -> None:
     # 4. Refresh token
     print("\nRefreshing access token...")
     if session.refresh_token:
-        success, new_access, new_refresh = auth_service.refresh_token(session.refresh_token)
+        success, new_access, new_refresh = auth_service.refresh_token(
+            session.refresh_token
+        )
     else:
-        success, new_access, new_refresh = False, None, None
+        success, new_access, _ = False, None, None
     if success:
         print("✓ Token refresh successful")
         if new_access:

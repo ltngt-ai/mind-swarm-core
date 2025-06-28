@@ -12,7 +12,7 @@ from typing import Any
 
 from fastapi import WebSocket
 
-from mindswarm.server.models.event import (  # type: ignore[import-not-found]
+from mindswarm.server.models.event import (
     EnhancedEvent,
     EventContext,
     EventFilters,

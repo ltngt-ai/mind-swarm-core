@@ -80,7 +80,7 @@ class MindSwarmServer:
         # Add auth routes
         self.app.include_router(auth_router)
 
-        @self.app.get("/health")
+        @self.app.get("/health")  # type: ignore[misc]
         async def health_check() -> JSONResponse:
             """Health check endpoint."""
             return JSONResponse(
@@ -92,7 +92,7 @@ class MindSwarmServer:
                 }
             )
 
-        @self.app.get("/")
+        @self.app.get("/")  # type: ignore[misc]
         async def root() -> JSONResponse:
             """Root endpoint."""
             return JSONResponse(
@@ -107,7 +107,7 @@ class MindSwarmServer:
                 }
             )
 
-        @self.app.websocket("/ws")
+        @self.app.websocket("/ws")  # type: ignore[misc]
         async def websocket_endpoint(websocket: WebSocket) -> None:
             """WebSocket endpoint for mail communication with full agent support."""
             await websocket.accept()
@@ -121,12 +121,12 @@ class MindSwarmServer:
                 (
                     authenticated,
                     session,
-                    message,
+                    auth_message,
                 ) = await auth_middleware.authenticate_websocket(websocket)
 
                 # Log authentication result
                 logger.debug(
-                    f"Auth result: authenticated={authenticated}, message={message}"
+                    f"Auth result: authenticated={authenticated}, message={auth_message}"
                 )
 
                 # Initialize user_id based on authentication status
@@ -138,7 +138,7 @@ class MindSwarmServer:
                 else:
                     user_id = f"user-{connection_id[:8]}"  # Anonymous user
                     logger.info(
-                        f"Anonymous WebSocket connection: {connection_id} - {message}"
+                        f"Anonymous WebSocket connection: {connection_id} - {auth_message}"
                     )
             except Exception as e:
                 logger.error(
@@ -154,7 +154,7 @@ class MindSwarmServer:
                 while True:
                     # Receive message
                     data = await websocket.receive_text()
-                    message = json.loads(data)
+                    message: dict[str, Any] = json.loads(data)
 
                     # Handle identity declaration
                     if message.get("type") == "set_identity":
@@ -307,14 +307,14 @@ class MindSwarmServer:
     def _setup_events(self) -> None:
         """Setup startup/shutdown events."""
 
-        @self.app.on_event("startup")
+        @self.app.on_event("startup")  # type: ignore[misc]
         async def startup_event() -> None:
             """Handle server startup."""
             logger.info("Starting MindSwarm Core server...")
             # Initialize services here if needed
             logger.info("MindSwarm Core server started")
 
-        @self.app.on_event("shutdown")
+        @self.app.on_event("shutdown")  # type: ignore[misc]
         async def shutdown_event() -> None:
             """Handle server shutdown."""
             logger.info("Shutting down MindSwarm Core server...")

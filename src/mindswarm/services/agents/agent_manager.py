@@ -684,9 +684,9 @@ class AgentManager:
             complete_vars.update(template_vars)
             # Special handling for user_email context
             if "user_email" in template_vars:
-                complete_vars["context_vars"] = (
-                    f"\n## Context\nUser email: {template_vars['user_email']}"
-                )
+                complete_vars[
+                    "context_vars"
+                ] = f"\n## Context\nUser email: {template_vars['user_email']}"
 
         # Ensure context_vars has a default
         if "context_vars" not in complete_vars:

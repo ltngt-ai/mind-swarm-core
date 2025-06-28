@@ -493,7 +493,7 @@ class AgentNarrativeLogger:
 
         # Track last timestamp shown for each agent
         self.last_timestamp: dict[str, datetime] = {}
-        
+
         # Track agent status information
         self.agent_status: dict[str, dict[str, Any]] = {}
 
@@ -701,14 +701,14 @@ class AgentNarrativeLogger:
         self._write_line(agent_id, "", agent_name)
 
     def update_agent_status(
-        self, 
-        agent_id: str, 
-        unread_messages: int = 0, 
-        custom_info: dict[str, Any] | None = None
+        self,
+        agent_id: str,
+        unread_messages: int = 0,
+        custom_info: dict[str, Any] | None = None,
     ) -> None:
         """
         Update the status information for an agent.
-        
+
         Args:
             agent_id: The agent's identifier
             unread_messages: Number of unread messages
@@ -716,51 +716,59 @@ class AgentNarrativeLogger:
         """
         if agent_id not in self.agent_status:
             self.agent_status[agent_id] = {}
-        
-        self.agent_status[agent_id]['unread_messages'] = unread_messages
-        if custom_info:
-            self.agent_status[agent_id]['custom_info'] = custom_info
 
-    def _write_status_if_needed(self, agent_id: str, agent_name: str | None = None) -> None:
+        self.agent_status[agent_id]["unread_messages"] = unread_messages
+        if custom_info:
+            self.agent_status[agent_id]["custom_info"] = custom_info
+
+    def _write_status_if_needed(
+        self, agent_id: str, agent_name: str | None = None
+    ) -> None:
         """Write status bar if agent has status info."""
         status_info = self.agent_status.get(agent_id, {})
         if not status_info:
             return
-            
-        unread = status_info.get('unread_messages', 0)
-        custom_info = status_info.get('custom_info', {})
-        
+
+        unread = status_info.get("unread_messages", 0)
+        custom_info = status_info.get("custom_info", {})
+
         # Only write status if there's something to show
         if unread > 0 or custom_info:
             status_parts = []
             if unread > 0:
                 status_parts.append(f"📬 {unread}")
-            
+
             # Add custom info parts
             if custom_info:
-                if 'tokens' in custom_info:
+                if "tokens" in custom_info:
                     status_parts.append(f"🎟️ {custom_info['tokens']}")
-                if 'cost' in custom_info:
+                if "cost" in custom_info:
                     status_parts.append(f"💰 {custom_info['cost']}")
-                    
+
             if status_parts:
                 status_line = " | ".join(status_parts)
                 self._write_line(agent_id, f"[{status_line}]", agent_name)
 
-    def log_agent_prompt(self, agent_id: str, prompt: str, agent_name: str | None = None) -> None:
+    def log_agent_prompt(
+        self, agent_id: str, prompt: str, agent_name: str | None = None
+    ) -> None:
         """Log the prompt sent to an agent."""
         self._write_status_if_needed(agent_id, agent_name)
         self._write_line(agent_id, f"📨 PROMPT: {prompt}", agent_name)
 
-    def log_hot_reload(self, agent_id: str, system_prompt: str, agent_name: str | None = None) -> None:
+    def log_hot_reload(
+        self, agent_id: str, system_prompt: str, agent_name: str | None = None
+    ) -> None:
         """Log a hot-reloaded system prompt update."""
         timestamp = datetime.now().strftime("%H:%M:%S")
-        self._write_line(agent_id, f"\n🔥 HOT RELOAD DETECTED at {timestamp}", agent_name)
+        self._write_line(
+            agent_id, f"\n🔥 HOT RELOAD DETECTED at {timestamp}", agent_name
+        )
         self._write_line(agent_id, f"{'═' * 60}", agent_name)
-        self._write_line(agent_id, f"📋 SYSTEM PROMPT UPDATED (hot-reload):", agent_name)
+        self._write_line(agent_id, "📋 SYSTEM PROMPT UPDATED (hot-reload):", agent_name)
         self._write_line(agent_id, f"{'─' * 60}", agent_name)
         # Log the full updated system prompt
-        for line in system_prompt.split('\n'):
+        for line in system_prompt.split("\n"):
             self._write_line(agent_id, f"{line}", agent_name)
         self._write_line(agent_id, f"{'═' * 60}", agent_name)
 

@@ -43,17 +43,17 @@ class AuthMiddleware:
         # Check Authorization header
         credentials = self.bearer_scheme(request)
         if credentials and isinstance(credentials, HTTPAuthorizationCredentials):
-            return credentials.credentials
+            return str(credentials.credentials)
 
         # Check cookie
         token = request.cookies.get("auth_token")
         if token:
-            return token
+            return str(token)
 
         # Check query parameter
         token = request.query_params.get("token")
         if token:
-            return token
+            return str(token)
 
         return None
 
@@ -74,17 +74,17 @@ class AuthMiddleware:
         # Check query parameter (most common for WebSocket)
         token = websocket.query_params.get("token")
         if token:
-            return token
+            return str(token)
 
         # Check cookie
         token = websocket.cookies.get("auth_token")
         if token:
-            return token
+            return str(token)
 
         # Check Authorization header (less common for WebSocket)
         auth_header = websocket.headers.get("Authorization")
         if auth_header and auth_header.startswith("Bearer "):
-            return auth_header[7:]
+            return str(auth_header[7:])
 
         return None
 

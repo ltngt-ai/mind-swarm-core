@@ -104,7 +104,7 @@ class Agent:
 
         # Initialize mailbox service reference
         self._mailbox_service: Any = None
-        
+
         # These will be initialized below, but may be None on error
         self.prompt_context: PromptContext | None
         self.template_engine: UnifiedTemplateEngine | None
@@ -156,7 +156,11 @@ class Agent:
         if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
         # Fallback to extracting from agent_registry_info if context doesn't have it
-        if self.agent_registry_info and hasattr(self.agent_registry_info, "agent_id") and self.agent_registry_info.agent_id:
+        if (
+            self.agent_registry_info
+            and hasattr(self.agent_registry_info, "agent_id")
+            and self.agent_registry_info.agent_id
+        ):
             return self.agent_registry_info.agent_id
         return "unknown"
 
@@ -637,11 +641,6 @@ class Agent:
             tool_registry = get_tool_registry()
 
             # Get filtered tools based on agent configuration
-            # Build criteria for filtering
-            tool_sets = getattr(self.agent_registry_info, "tool_sets", None)
-            allow_tools = getattr(self.agent_registry_info, "allow_tools", None)
-            deny_tools = getattr(self.agent_registry_info, "deny_tools", None)
-            
             # For now, get all tools if filtering is not implemented
             # TODO: Implement proper tool filtering based on tool_sets, allow_tools, deny_tools
             filtered_tools = list(tool_registry.get_all_tools().values())

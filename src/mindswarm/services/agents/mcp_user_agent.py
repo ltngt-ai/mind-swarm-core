@@ -7,8 +7,8 @@ to participate in the MindSwarm as if they were native agents.
 from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
+from mindswarm.core.communication.mail_result import MailError, MailSuccess
 from mindswarm.core.communication.mailbox import Mail, get_mailbox
-from mindswarm.core.communication.mail_result import MailSuccess, MailError
 from mindswarm.core.logging import get_logger
 from mindswarm.services.agents.agent import Agent
 from mindswarm.services.agents.config import AgentConfig
@@ -113,7 +113,9 @@ class MCPUserAgent(Agent):
                 response = await self._wait_for_tool_response(tool_name)
                 return response
             else:
-                return {"error": f"Failed to send request: {result.message if isinstance(result, MailError) else 'Unknown error'}"}
+                return {
+                    "error": f"Failed to send request: {result.message if isinstance(result, MailError) else 'Unknown error'}"
+                }
 
         except Exception as e:
             logger.error(f"Error processing MCP tool call: {e}")
@@ -144,7 +146,14 @@ class MCPUserAgent(Agent):
             if isinstance(result, MailSuccess):
                 return {"success": True, "message": f"Mail sent to {to_address}"}
             else:
-                return {"success": False, "error": result.message if isinstance(result, MailError) else "Unknown error"}
+                return {
+                    "success": False,
+                    "error": (
+                        result.message
+                        if isinstance(result, MailError)
+                        else "Unknown error"
+                    ),
+                }
 
         except Exception as e:
             return {"error": str(e)}
@@ -154,10 +163,10 @@ class MCPUserAgent(Agent):
         try:
             mailbox = get_mailbox()
             my_address = f"{self.agent_id}@{self.context.project_id}.local"
-            
+
             # Get all mail for this agent
             all_mail = mailbox.get_all_mail(my_address, include_read=False)
-            
+
             # Format unread mail
             unread_mail = [
                 {
@@ -235,7 +244,9 @@ class MCPUserAgent(Agent):
                         mailbox.archive_mail(mail.message_id)
 
                         # Extract response
-                        result = mail.metadata.get("tool_result", {"content": mail.body})
+                        result = mail.metadata.get(
+                            "tool_result", {"content": mail.body}
+                        )
                         return result  # type: ignore[no-any-return]
 
             # Wait a bit before checking again
