@@ -12,10 +12,11 @@ This provides the complete server infrastructure for MindSwarm:
 """
 
 import json
+import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
-
 
 import uvicorn
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -23,9 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from mindswarm.core import get_logger, setup_logging
-
 from mindswarm.core.communication.mailbox import get_mailbox
-
 
 from .auth_middleware import WebSocketAuthMiddleware
 from .auth_routes import router as auth_router

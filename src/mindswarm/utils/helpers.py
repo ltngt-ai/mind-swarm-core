@@ -5,6 +5,12 @@ This module provides various utility functions for file operations,
 directory tree generation, and hash calculations.
 """
 
+import fnmatch
+import hashlib
+import json
+import os
+from pathlib import Path
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
