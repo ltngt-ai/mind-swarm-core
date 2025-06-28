@@ -98,7 +98,7 @@ class AgentConfig:
         for param, (min_val, max_val) in self.GENERATION_PARAM_RANGES.items():
             if param in self.generation_params:
                 value = self.generation_params[param]
-                if not isinstance(value, (int, float)):
+                if not isinstance(value, int | float):
                     raise AgentConfigError(f"{param} must be a number")
                 if not (min_val <= value <= max_val):
                     raise AgentConfigError(

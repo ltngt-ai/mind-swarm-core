@@ -202,7 +202,7 @@ class PromptSystemUnified(PromptSystem):
 
             for key, value in kwargs.items():
                 pattern = r"{{{" + re.escape(key) + r"}}}"
-                content = re.sub(pattern, lambda m: str(value), content)
+                content = re.sub(pattern, lambda m, v=value: str(v), content)
 
         return content
 

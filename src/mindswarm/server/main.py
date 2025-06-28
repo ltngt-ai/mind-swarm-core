@@ -112,7 +112,6 @@ class MindSwarmServer:
             connection_id = str(uuid.uuid4())
             authenticated = False
             session = None
-            ui_agent_created = False
 
             try:
                 # Check for authenticated session

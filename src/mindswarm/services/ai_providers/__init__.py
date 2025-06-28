@@ -28,7 +28,7 @@ def register_with_model_registry():
     try:
         from mindswarm.model_registry import get_model_registry
 
-        registry = get_model_registry()
+        get_model_registry()
 
         # For now, we can't register a class, we need an instance
         # This will be done when providers are created

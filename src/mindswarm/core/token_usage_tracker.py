@@ -260,7 +260,7 @@ class TokenUsageTracker:
             if max_depth <= 0:
                 return 0.0
 
-            if isinstance(price_value, (int, float)):
+            if isinstance(price_value, int | float):
                 return float(price_value)
             elif isinstance(price_value, str):
                 try:

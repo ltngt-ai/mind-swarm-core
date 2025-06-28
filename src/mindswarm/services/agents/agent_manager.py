@@ -13,7 +13,6 @@ from enum import Enum
 from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
-from mindswarm.core.ai_models import has_quirk
 from mindswarm.core.communication.mail_result import MailError, MailSuccess
 from mindswarm.core.communication.mailbox import (
     Mail,
@@ -408,7 +407,6 @@ class AgentManager:
         # Get context size information
         context_limit = None
         current_context_size = None
-        context_usage_percentage = None
 
         # Always try to get the model's context limit, even without context
         if model_name:
@@ -448,7 +446,7 @@ class AgentManager:
                     if not context_limit:
                         context_limit = size_info.model_context_limit
                     current_context_size = size_info.estimated_tokens
-                    context_usage_percentage = size_info.usage_percentage
+                    # context_usage_percentage is available here: size_info.usage_percentage
                 # Fallback for older AgentContext
                 elif hasattr(context, "get_conversation_history"):
                     messages = context.get_conversation_history()
@@ -461,9 +459,8 @@ class AgentManager:
 
                     # Calculate percentage if we have both values
                     if context_limit and current_context_size:
-                        context_usage_percentage = (
-                            current_context_size / context_limit
-                        ) * 100
+                        # Context usage percentage could be logged here if needed
+                        pass
 
             except Exception as e:
                 logger.debug(f"Could not get context size info for model config: {e}")
@@ -634,7 +631,7 @@ class AgentManager:
                 for key, value in session.context._metadata.items():
                     # Skip keys that are already in agent_data or are complex objects
                     if key not in agent_data and isinstance(
-                        value, (str, int, float, bool, list)
+                        value, str | int | float | bool | list
                     ):
                         agent_data[key] = value
                         logger.debug(

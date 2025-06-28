@@ -230,7 +230,7 @@ class ToolDiscovery:
         self._tool_sets.clear()
 
         # Group tools by category
-        categories = set(tool.category for tool in self._discovered_tools.values())
+        categories = {tool.category for tool in self._discovered_tools.values()}
 
         for category in categories:
             tools_in_category = self.get_tools_by_category(category)
@@ -337,9 +337,9 @@ class ToolDiscovery:
             },
             "categories": {
                 category: self.create_legacy_tool_list(category)
-                for category in set(
+                for category in {
                     tool.category for tool in self._discovered_tools.values()
-                )
+                }
             },
             "tool_sets": {
                 name: {

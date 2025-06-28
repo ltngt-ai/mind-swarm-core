@@ -69,7 +69,7 @@ class ModelInfo:
         Returns:
             Float price value
         """
-        if isinstance(price_value, (int, float)):
+        if isinstance(price_value, int | float):
             return float(price_value)
         elif isinstance(price_value, str):
             try:

@@ -39,7 +39,7 @@ class OpenRouterAIService(AIService):
     ):
         """Initialize with AIConfig or ValidatedAIConfig."""
 
-        if not isinstance(config, (AIConfig, ValidatedAIConfig)):
+        if not isinstance(config, AIConfig | ValidatedAIConfig):
             raise ConfigError(
                 f"Invalid configuration: Expected AIConfig or ValidatedAIConfig, got {type(config)}"
             )

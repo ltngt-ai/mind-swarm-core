@@ -415,7 +415,7 @@ class MailboxSystem:
 
                 # Create a new event loop if needed for sync context
                 try:
-                    loop = asyncio.get_running_loop()
+                    asyncio.get_running_loop()
                     # We're in an async context, create a task
                     logger.info(f"[MAILBOX_WAKE] Creating wake task for '{recipient}'")
                     task = asyncio.create_task(self._agent_wake_handler(recipient))

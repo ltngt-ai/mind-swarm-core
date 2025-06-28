@@ -72,7 +72,7 @@ class AIProviderFactory:
                     f"Error converting config dictionary to ValidatedAIConfig: {e}"
                 )
                 raise ConfigError(f"Invalid configuration provided: {e}") from e
-        elif not isinstance(config, (AIConfig, ValidatedAIConfig)):
+        elif not isinstance(config, AIConfig | ValidatedAIConfig):
             raise ConfigError(f"Invalid config type: {type(config)}")
 
         provider_key = provider_name.lower()

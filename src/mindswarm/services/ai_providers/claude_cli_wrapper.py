@@ -10,8 +10,7 @@ from collections.abc import AsyncIterator
 from typing import Any
 
 try:
-    import claude_code_sdk
-    from claude_code_sdk import AssistantMessage, ClaudeCodeOptions, TextBlock, query
+    from claude_code_sdk import AssistantMessage, ClaudeCodeOptions, query
 
     CLAUDE_SDK_AVAILABLE = True
 except ImportError as e:

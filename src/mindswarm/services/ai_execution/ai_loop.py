@@ -992,7 +992,7 @@ class AILoop:
 
                 # Log the raw tool result for debugging
                 logger.info(
-                    f"🔧 TOOL RESULT for {tool_name}: {json.dumps(tool_result, indent=2) if isinstance(tool_result, (dict, list)) else tool_result}"
+                    f"🔧 TOOL RESULT for {tool_name}: {json.dumps(tool_result, indent=2) if isinstance(tool_result, dict | list) else tool_result}"
                 )
 
                 # Log tool result in narrative style if we have agent context

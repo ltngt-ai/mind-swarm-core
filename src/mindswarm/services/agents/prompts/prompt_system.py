@@ -101,7 +101,7 @@ class PromptSystem:
         self._loader = PromptLoader()  # Use the actual loader for integration
         self._tool_registry = tool_registry  # Store the optional ToolRegistry instance
         self._shared_components = {}
-        self._enabled_features = set(["core"])  # Core is always enabled
+        self._enabled_features = {"core"}  # Core is always enabled
         self._debug_options = set()  # Debug options for testing
         self._load_shared_components()
         self._register_shared_component_watchers()
@@ -532,7 +532,7 @@ class PromptSystem:
 
             for key, value in kwargs.items():
                 pattern = r"{{{" + re.escape(key) + r"}}}"
-                content = re.sub(pattern, lambda m: str(value), content)
+                content = re.sub(pattern, lambda m, v=value: str(v), content)
 
         return content
 
@@ -568,7 +568,7 @@ class PromptSystem:
                 available.append((cat, nm))
 
         # Remove duplicates and sort
-        available = sorted(list(set(available)))
+        available = sorted(set(available))
 
         return available
 

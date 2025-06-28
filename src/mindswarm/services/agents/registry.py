@@ -80,7 +80,6 @@ class AgentRegistry:
         # DISABLED: Prompt watcher is broken and caches stale data
         # See GitHub issue for hot-reload functionality
         # Try to use the prompt watcher if available for hot-reloading
-        watcher = None
         # try:
         #     from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
         #     watcher = get_prompt_watcher()

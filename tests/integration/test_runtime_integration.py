@@ -206,7 +206,7 @@ class TestRuntimeIntegration:
         """Test integration with RuntimeRegistry."""
         # Load components
         loader = RuntimeLoader([runtime_path])
-        result = loader.load_all()
+        loader.load_all()
 
         # Create registry
         registry = RuntimeRegistry()
