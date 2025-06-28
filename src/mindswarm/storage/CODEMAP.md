@@ -76,7 +76,7 @@ class MyStorage(BaseStorage[T]):
     async def save(self, item_id: str, item: T) -> None:
         # Custom save logic
         pass
-    
+
     # Implement other required methods...
 ```
 

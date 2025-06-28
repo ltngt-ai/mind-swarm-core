@@ -125,7 +125,9 @@ definition:
 
         def track_reloads(change: ComponentChange):
             reload_events.append(change)
-            print(f"🔄 RELOAD EVENT: {change.change_type.value} {change.component_type}/{change.component_id}")
+            print(
+                f"🔄 RELOAD EVENT: {change.change_type.value} {change.component_type}/{change.component_id}"
+            )
 
         # Enable hot reload
         print("\n🔥 Enabling hot reload...")
@@ -213,7 +215,9 @@ definition:
 
         reload_count_after = len(reload_events)
         debounced_events = reload_count_after - reload_count_before
-        print(f"✅ Rapid changes processed: {debounced_events} events (should be < 5 due to debouncing)")
+        print(
+            f"✅ Rapid changes processed: {debounced_events} events (should be < 5 due to debouncing)"
+        )
 
         # Show reload event summary
         print("\n📊 Hot Reload Event Summary:")
@@ -234,7 +238,9 @@ definition:
         for agent_id, agent_comp in final_agents.items():
             validation = agent_comp.validation
             print(f"  • {agent_id}: {agent_comp.data['display_name']}")
-            print(f"    Validation: {'✅' if validation.valid else '❌'} ({len(validation.warnings)} warnings)")
+            print(
+                f"    Validation: {'✅' if validation.valid else '❌'} ({len(validation.warnings)} warnings)"
+            )
 
         # Disable hot reload
         print("\n🔥 Disabling hot reload...")
@@ -272,7 +278,9 @@ async def test_hot_reload_with_real_runtime():
 
     def track_changes(change: ComponentChange):
         changes.append(change)
-        print(f"🔄 DETECTED: {change.change_type.value} {change.component_type}/{change.component_id}")
+        print(
+            f"🔄 DETECTED: {change.change_type.value} {change.component_type}/{change.component_id}"
+        )
 
     # Enable hot reload
     print("\n🔥 Enabling hot reload for real runtime...")
@@ -280,7 +288,9 @@ async def test_hot_reload_with_real_runtime():
     hot_reloader.add_reload_callback(track_changes)
 
     print(f"✅ Hot reload enabled. Watching: {runtime_path}")
-    print(f"💡 Try editing an agent file in {runtime_path}/agents/system/ to see hot reload in action!")
+    print(
+        f"💡 Try editing an agent file in {runtime_path}/agents/system/ to see hot reload in action!"
+    )
     print("📝 For example, change the display_name in auth-agent.yaml")
     print("⏱️  Watching for 10 seconds...")
 
@@ -299,12 +309,15 @@ async def test_hot_reload_with_real_runtime():
     print("\n📊 Hot reload test with real runtime complete:")
     print(f"Changes detected: {len(changes)}")
     for change in changes:
-        print(f"  • {change.change_type.value}: {change.component_type}/{change.component_id}")
+        print(
+            f"  • {change.change_type.value}: {change.component_type}/{change.component_id}"
+        )
 
     return True
 
 
 if __name__ == "__main__":
+
     async def main():
         # Test with temporary runtime
         success1 = await test_hot_reload_system()

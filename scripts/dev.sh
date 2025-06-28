@@ -14,7 +14,7 @@ echo "📦 mindswarm-core $(python -c 'import mindswarm; print(mindswarm.__versi
 echo ""
 echo "Available commands:"
 echo "  pytest                    # Run tests"
-echo "  pytest --cov             # Run tests with coverage" 
+echo "  pytest --cov             # Run tests with coverage"
 echo "  pre-commit run --all     # Run quality checks"
 echo "  black src/ tests/        # Format code"
 echo "  mypy src/                # Type checking"

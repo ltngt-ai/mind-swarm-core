@@ -152,14 +152,14 @@ MindSwarm Core uses a hierarchical configuration system:
 server:
   host: "localhost"
   port: 8000
-  
+
 runtime:
   repositories:
     - path: "/path/to/mindswarm-runtime"
       priority: 0
-    - path: "/path/to/custom-runtime"  
+    - path: "/path/to/custom-runtime"
       priority: 1
-      
+
 logging:
   level: "INFO"
   structured: true

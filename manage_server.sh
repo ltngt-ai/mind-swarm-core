@@ -37,29 +37,29 @@ start_server() {
         echo -e "${YELLOW}Server is already running with PID $(cat "$PID_FILE")${NC}"
         return 1
     fi
-    
+
     echo -e "${GREEN}🧠 Starting MindSwarm Server on port $PORT...${NC}"
     echo "================================"
-    
+
     # Set PYTHONPATH to include src directory
     export PYTHONPATH="$SCRIPT_DIR/src:$PYTHONPATH"
-    
+
     # Use venv python if available
     PYTHON_CMD="python3"
     if [ -f "$SCRIPT_DIR/.venv/bin/python3" ]; then
         PYTHON_CMD="$SCRIPT_DIR/.venv/bin/python3"
     fi
-    
+
     # Start the server in the background
     nohup $PYTHON_CMD -m mindswarm.server.main --port "$PORT" > server.log 2>&1 &
     SERVER_PID=$!
-    
+
     # Save PID
     echo $SERVER_PID > "$PID_FILE"
-    
+
     # Wait a moment to check if it started successfully
     sleep 2
-    
+
     if is_running; then
         echo -e "${GREEN}✓ Server started successfully with PID $SERVER_PID${NC}"
         echo -e "${GREEN}  WebSocket endpoint: ws://127.0.0.1:$PORT/ws${NC}"
@@ -79,13 +79,13 @@ stop_server() {
         echo -e "${YELLOW}Server is not running${NC}"
         return 1
     fi
-    
+
     PID=$(cat "$PID_FILE")
     echo -e "${YELLOW}Stopping MindSwarm Server (PID: $PID)...${NC}"
-    
+
     # Try graceful shutdown first
     kill "$PID" 2>/dev/null
-    
+
     # Wait up to 5 seconds for graceful shutdown
     for i in {1..5}; do
         if ! is_running; then
@@ -95,7 +95,7 @@ stop_server() {
         fi
         sleep 1
     done
-    
+
     # Force kill if still running
     echo -e "${YELLOW}Force stopping server...${NC}"
     kill -9 "$PID" 2>/dev/null
@@ -120,7 +120,7 @@ status_server() {
         echo "  PID: $PID"
         echo "  Port: $PORT"
         echo "  WebSocket: ws://127.0.0.1:$PORT/ws"
-        
+
         # Try to check health endpoint
         if command -v curl >/dev/null 2>&1; then
             if curl -s "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then

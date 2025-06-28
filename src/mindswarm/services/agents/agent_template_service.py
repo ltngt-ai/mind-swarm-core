@@ -6,8 +6,8 @@ Note: This manages templates/blueprints, NOT live agents. Live agents are manage
 
 import json
 from pathlib import Path
-from typing import List, Optional, Dict, Any
-from mindswarm.server.models.agent import Agent, AgentCreate, AgentUpdate, AgentTemplate
+
+from mindswarm.server.models.agent import Agent, AgentCreate, AgentTemplate, AgentUpdate
 
 
 class AgentTemplateService:
@@ -17,14 +17,14 @@ class AgentTemplateService:
         """Initialize the agent template service."""
         self.data_dir = Path(data_dir).expanduser()
         self.templates_file = self.data_dir / "agent_templates.json"
-        self.templates: Dict[str, Agent] = {}
+        self.templates: dict[str, Agent] = {}
         self._load_templates()
 
     def _load_templates(self) -> None:
         """Load agent templates from storage."""
         if self.templates_file.exists():
             try:
-                with open(self.templates_file, "r") as f:
+                with open(self.templates_file) as f:
                     data = json.load(f)
                     self.templates = {
                         template_id: Agent.model_validate(template_data)
@@ -44,7 +44,7 @@ class AgentTemplateService:
             }
             f.write(json.dumps(template_data, indent=2))
 
-    def list_templates(self) -> List[Agent]:
+    def list_templates(self) -> list[Agent]:
         """List all agent templates."""
         return list(self.templates.values())
 
@@ -55,13 +55,13 @@ class AgentTemplateService:
         self._save_templates()
         return template
 
-    def get_template(self, template_id: str) -> Optional[Agent]:
+    def get_template(self, template_id: str) -> Agent | None:
         """Get an agent template by ID."""
         return self.templates.get(template_id)
 
     def update_template(
         self, template_id: str, template_data: AgentUpdate
-    ) -> Optional[Agent]:
+    ) -> Agent | None:
         """Update an existing agent template."""
         template = self.templates.get(template_id)
         if not template:
@@ -80,7 +80,7 @@ class AgentTemplateService:
             return True
         return False
 
-    def get_agent_templates(self) -> List[AgentTemplate]:
+    def get_agent_templates(self) -> list[AgentTemplate]:
         """Get available agent templates."""
         # For now, return some built-in templates
         return [
