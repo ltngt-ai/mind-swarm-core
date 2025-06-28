@@ -13,6 +13,8 @@ from mindswarm.schemas.knowledge_pack import (
     IndexPack,
     KnowledgePack,
     KnowledgePackSource,
+    KnowledgeSection,
+    QuickRule,
 )
 
 logger = get_logger(__name__)
@@ -21,14 +23,14 @@ logger = get_logger(__name__)
 class KnowledgePackService:
     """Service for managing knowledge packs."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the knowledge pack service."""
         self.packs: dict[str, KnowledgePack] = {}
         self.index_packs: dict[str, IndexPack] = {}
         self.project_paths: set[Path] = set()
         self._load_system_packs()
 
-    def _load_system_packs(self):
+    def _load_system_packs(self) -> None:
         """Load system knowledge packs."""
         # For now, create some basic system packs
         basic_pack = KnowledgePack(
@@ -39,24 +41,24 @@ class KnowledgePackService:
             tags=["system", "basics", "agent-first"],
             categories=["system", "documentation"],
             sections=[
-                {
-                    "title": "Agent-First Architecture",
-                    "content": "MindSwarm follows an agent-first architecture where everything is driven by intelligent AI agents with their own loops and context. Agents sleep when idle and wake only when mail arrives.",
-                },
-                {
-                    "title": "Mail Communication",
-                    "content": "All agent communication happens via RFC2822-style mail protocol. Agents have mailboxes and send/receive mail explicitly.",
-                },
+                KnowledgeSection(
+                    title="Agent-First Architecture",
+                    content="MindSwarm follows an agent-first architecture where everything is driven by intelligent AI agents with their own loops and context. Agents sleep when idle and wake only when mail arrives.",
+                ),
+                KnowledgeSection(
+                    title="Mail Communication",
+                    content="All agent communication happens via RFC2822-style mail protocol. Agents have mailboxes and send/receive mail explicitly.",
+                ),
             ],
             quick_rules=[
-                {
-                    "name": "ONE Agent Pattern",
-                    "content": "Agents start IDLE, wake ONLY on mail, process, return to IDLE. No exceptions.",
-                },
-                {
-                    "name": "Mail-Only Communication",
-                    "content": "All communication uses mail protocol. No direct function calls between agents.",
-                },
+                QuickRule(
+                    name="ONE Agent Pattern",
+                    content="Agents start IDLE, wake ONLY on mail, process, return to IDLE. No exceptions.",
+                ),
+                QuickRule(
+                    name="Mail-Only Communication",
+                    content="All communication uses mail protocol. No direct function calls between agents.",
+                ),
             ],
         )
 
@@ -68,24 +70,24 @@ class KnowledgePackService:
             tags=["ui", "user-interaction", "websocket"],
             categories=["ui", "agents"],
             sections=[
-                {
-                    "title": "UI Agent Role",
-                    "content": "UI agents serve as bridges between WebSocket connections and the mail system. They handle user requests and coordinate with other agents.",
-                },
-                {
-                    "title": "WebSocket Communication",
-                    "content": "UI agents receive mail from the WebSocket layer and can send responses back through the same channel.",
-                },
+                KnowledgeSection(
+                    title="UI Agent Role",
+                    content="UI agents serve as bridges between WebSocket connections and the mail system. They handle user requests and coordinate with other agents.",
+                ),
+                KnowledgeSection(
+                    title="WebSocket Communication",
+                    content="UI agents receive mail from the WebSocket layer and can send responses back through the same channel.",
+                ),
             ],
             quick_rules=[
-                {
-                    "name": "User Request Handling",
-                    "content": "Process user requests through mail and coordinate with appropriate agents",
-                },
-                {
-                    "name": "Response Formatting",
-                    "content": "Format responses appropriately for the UI layer",
-                },
+                QuickRule(
+                    name="User Request Handling",
+                    content="Process user requests through mail and coordinate with appropriate agents",
+                ),
+                QuickRule(
+                    name="Response Formatting",
+                    content="Format responses appropriately for the UI layer",
+                ),
             ],
         )
 
@@ -127,10 +129,10 @@ class KnowledgePackService:
             available_knowledge=available_knowledge,
             tags=["index", agent_type],
             sections=[
-                {
-                    "title": "Available Knowledge",
-                    "content": f"Available knowledge packs: {', '.join(available_knowledge)}",
-                }
+                KnowledgeSection(
+                    title="Available Knowledge",
+                    content=f"Available knowledge packs: {', '.join(available_knowledge)}",
+                )
             ],
         )
 
@@ -138,12 +140,12 @@ class KnowledgePackService:
         logger.info(f"Created index pack for agent type: {agent_type}")
         return index_pack
 
-    def add_project_path(self, path: Path):
+    def add_project_path(self, path: Path) -> None:
         """Add a project path for discovering project-specific knowledge packs."""
         self.project_paths.add(path)
         self._load_project_packs(path)
 
-    def _load_project_packs(self, project_path: Path):
+    def _load_project_packs(self, project_path: Path) -> None:
         """Load knowledge packs from a project directory."""
         knowledge_dir = project_path / ".mindswarm" / "knowledge"
         if not knowledge_dir.exists():
@@ -206,7 +208,7 @@ class KnowledgePackService:
 
 
 # Global service instance
-_knowledge_pack_service = None
+_knowledge_pack_service: KnowledgePackService | None = None
 
 
 def get_knowledge_pack_service() -> KnowledgePackService:

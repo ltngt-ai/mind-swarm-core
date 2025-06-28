@@ -65,7 +65,7 @@ class TokenUsage:
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary"""
-        result = {
+        result: dict[str, Any] = {
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "reasoning_tokens": self.reasoning_tokens,
@@ -116,7 +116,7 @@ class TokenUsageTracker:
     reports for billing and monitoring purposes.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Current session usage by agent
         self._agent_usage: dict[str, TokenUsage] = defaultdict(TokenUsage)
 
@@ -228,7 +228,9 @@ class TokenUsageTracker:
             from mindswarm.core.model_registry import get_model_registry
 
             registry = get_model_registry()
-            model_info = registry.get_model_info(model, provider)
+            # Construct model_id from provider and model
+            model_id = f"{provider}/{model}" if provider and model else model
+            model_info = registry.get_model_info(model_id)
 
             if model_info:
                 return {
@@ -255,7 +257,7 @@ class TokenUsageTracker:
         pricing = get_model_pricing(model)
 
         # Helper to extract price from various formats
-        def extract_price(price_value, max_depth=5):
+        def extract_price(price_value: Any, max_depth: int = 5) -> float:
             """Extract price from various formats with protection against deep nesting."""
             if max_depth <= 0:
                 return 0.0
@@ -326,7 +328,7 @@ class TokenUsageTracker:
             Dictionary with usage and cost information
         """
         # Get agent breakdown for this project
-        agent_breakdown = {}
+        agent_breakdown: dict[str, dict[str, Any]] = {}
         for record in self._usage_history:
             if record.project_id == project_id:
                 if record.agent_id not in agent_breakdown:
@@ -414,10 +416,10 @@ class TokenUsageTracker:
         # Aggregate statistics
         total_usage = TokenUsage()
         total_cost = 0.0
-        model_breakdown = defaultdict(
+        model_breakdown: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"usage": TokenUsage(), "cost": 0.0, "count": 0}
         )
-        provider_breakdown = defaultdict(
+        provider_breakdown: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"usage": TokenUsage(), "cost": 0.0, "count": 0}
         )
 
@@ -465,7 +467,7 @@ class TokenUsageTracker:
             },
         }
 
-    def clear_session_data(self):
+    def clear_session_data(self) -> None:
         """Clear current session data (but keep history)"""
         self._agent_usage.clear()
         self._project_usage.clear()

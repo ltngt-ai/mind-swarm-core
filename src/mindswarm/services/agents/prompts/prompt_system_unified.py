@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 class PromptSystemUnified(PromptSystem):
     """Enhanced PromptSystem that uses UnifiedTemplateEngine for rendering."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize with template engine support."""
         super().__init__(*args, **kwargs)
 
@@ -37,7 +37,7 @@ class PromptSystemUnified(PromptSystem):
             # Add more mappings as we migrate components
         }
 
-    def _init_template_engine(self):
+    def _init_template_engine(self) -> None:
         """Initialize the unified template engine."""
         # Find template directory
         from mindswarm.utils.constants import TEMPLATES_DIR
@@ -65,7 +65,7 @@ class PromptSystemUnified(PromptSystem):
         name: str,
         model_name: str | None = None,
         agent_tool_sets: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """
         Enhanced version that uses Jinja2 templates when available.
@@ -117,7 +117,7 @@ class PromptSystemUnified(PromptSystem):
         name: str,
         model_name: str | None = None,
         agent_tool_sets: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Render a prompt using the unified template engine."""
         # Build context
@@ -141,7 +141,7 @@ class PromptSystemUnified(PromptSystem):
         name: str,
         model_name: str | None = None,
         agent_tool_sets: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """Render using a mix of legacy prompts and Jinja2 components."""
         # Get the main prompt content using legacy system
@@ -202,7 +202,12 @@ class PromptSystemUnified(PromptSystem):
 
             for key, value in kwargs.items():
                 pattern = r"{{{" + re.escape(key) + r"}}}"
-                content = re.sub(pattern, lambda m, v=value: str(v), content)
+
+                # Use a proper replacement function instead of lambda
+                def replace_func(m: Any, v: Any = value) -> str:
+                    return str(v)
+
+                content = re.sub(pattern, replace_func, content)
 
         return content
 
@@ -212,10 +217,10 @@ class PromptSystemUnified(PromptSystem):
         name: str,
         model_name: str | None = None,
         agent_tool_sets: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> dict[str, Any]:
         """Build context for template rendering."""
-        context = {
+        context: dict[str, Any] = {
             "category": category,
             "name": name,
             "model_name": model_name,
@@ -279,7 +284,7 @@ class PromptSystemUnified(PromptSystem):
 
         return context
 
-    def _extract_tool_parameters(self, tool) -> dict[str, Any]:
+    def _extract_tool_parameters(self, tool: Any) -> dict[str, Any]:
         """Extract parameter information from a tool."""
         if hasattr(tool, "parameters_schema"):
             schema = tool.parameters_schema
@@ -297,7 +302,7 @@ class PromptSystemUnified(PromptSystem):
         return {}
 
     def _get_shared_components_list(
-        self, category: str, name: str, prompt
+        self, category: str, name: str, prompt: Any
     ) -> list[str]:
         """Get the list of shared components to use."""
         # Try to read from agent YAML
@@ -305,8 +310,13 @@ class PromptSystemUnified(PromptSystem):
             try:
                 with open(prompt.path, encoding="utf-8") as f:
                     agent_data = yaml.safe_load(f)
-                    return agent_data.get(
+                    components = agent_data.get(
                         "shared_components", self._get_default_components()
+                    )
+                    return (
+                        components
+                        if isinstance(components, list)
+                        else self._get_default_components()
                     )
             except Exception as e:
                 logger.warning(f"Could not read shared_components from agent YAML: {e}")

@@ -75,7 +75,8 @@ class OpenRouterAIService(AIService):
             response = requests.get(MODELS_API_URL, headers=headers, timeout=30)
             response.raise_for_status()
             data = response.json()
-            return data.get("data", [])
+            models = data.get("data", [])
+            return models if isinstance(models, list) else []
         except requests.exceptions.RequestException as e:
             raise OpenRouterConnectionError(f"Failed to fetch models: {e}") from e
 
@@ -126,11 +127,11 @@ class OpenRouterAIService(AIService):
         except requests.exceptions.RequestException as e:
             raise OpenRouterConnectionError(f"Network error: {e}") from e
 
-    async def stream_chat_completion(
+    async def stream_chat_completion(  # type: ignore[override]
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> AsyncIterator[AIStreamChunk]:
         """
         Streaming chat completion.
@@ -169,7 +170,7 @@ class OpenRouterAIService(AIService):
         """Internal streaming implementation."""
         import asyncio
 
-        def sync_stream():
+        def sync_stream() -> Any:
             headers = {
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
@@ -230,9 +231,9 @@ class OpenRouterAIService(AIService):
 
         # Run sync generator in thread
         loop = asyncio.get_event_loop()
-        queue = asyncio.Queue()
+        queue: asyncio.Queue[Any] = asyncio.Queue()
 
-        def run_sync():
+        def run_sync() -> None:
             try:
                 for item in sync_stream():
                     if not loop.is_closed():
@@ -263,7 +264,7 @@ class OpenRouterAIService(AIService):
     ) -> dict[str, Any]:
         """Build the API payload."""
         model_name = model or self.model
-        payload = {
+        payload: dict[str, Any] = {
             "model": model_name,
             "messages": messages,
         }
@@ -311,7 +312,7 @@ class OpenRouterAIService(AIService):
 
         return payload
 
-    def _handle_error_response(self, response):
+    def _handle_error_response(self, response: Any) -> None:
         """Handle HTTP error responses."""
         status_code = response.status_code
         try:
