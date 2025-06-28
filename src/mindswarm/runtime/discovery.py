@@ -43,7 +43,7 @@ class ComponentDiscovery:
         total = len(agent_types) + len(tools) + len(knowledge) + len(templates)
 
         # Calculate by_repository breakdown
-        by_repository = {}
+        by_repository: dict[str, Any] = {}
         all_components = agent_types + tools + knowledge + templates
 
         for component in all_components:

@@ -65,7 +65,7 @@ class RuntimeLoader:
         )
 
         # Hot reload system (lazy initialized)
-        self._hot_reloader = None
+        self._hot_reloader: Any | None = None
 
     def discover_runtime_data(self) -> dict[str, Any]:
         """Discover all runtime components using ComponentDiscovery."""
@@ -410,7 +410,7 @@ class RuntimeLoader:
 
     def validate_runtime_data(self) -> dict[str, Any]:
         """Validate all loaded runtime data."""
-        results = {
+        results: dict[str, Any] = {
             "valid": True,
             "total_components": len(self.loaded_components),
             "validation_results": {},
@@ -493,7 +493,7 @@ class RuntimeLoader:
             logger.error(f"Failed to enable hot reload: {e}")
             raise MindSwarmRuntimeError("Hot reload system not available") from e
 
-    def disable_hot_reload(self):
+    def disable_hot_reload(self) -> None:
         """Disable hot reload for this runtime loader."""
         if self._hot_reloader is not None:
             self._hot_reloader.stop_watching()

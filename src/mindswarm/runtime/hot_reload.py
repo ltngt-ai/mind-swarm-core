@@ -14,6 +14,10 @@ from pathlib import Path
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from watchdog.observers import Observer as ObserverType
 
 from mindswarm.core.logging import get_logger
 
@@ -71,21 +75,24 @@ class RuntimeWatcher(FileSystemEventHandler):
         if event.is_directory:
             return
 
-        self._handle_change(Path(event.src_path), ChangeType.MODIFIED)
+        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        self._handle_change(Path(src_path), ChangeType.MODIFIED)
 
     def on_created(self, event: FileSystemEvent) -> None:
         """Handle file creation events."""
         if event.is_directory:
             return
 
-        self._handle_change(Path(event.src_path), ChangeType.CREATED)
+        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        self._handle_change(Path(src_path), ChangeType.CREATED)
 
     def on_deleted(self, event: FileSystemEvent) -> None:
         """Handle file deletion events."""
         if event.is_directory:
             return
 
-        self._handle_change(Path(event.src_path), ChangeType.DELETED)
+        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        self._handle_change(Path(src_path), ChangeType.DELETED)
 
     def _handle_change(self, file_path: Path, change_type: ChangeType) -> None:
         """Handle a file system change with debouncing."""
@@ -189,7 +196,7 @@ class HotReloader:
             runtime_paths: List of runtime repository paths to watch
         """
         self.runtime_paths = [Path(p) for p in runtime_paths]
-        self.observers: list[Observer] = []
+        self.observers: list["ObserverType"] = []
         self.watchers: list[RuntimeWatcher] = []
         self.reload_callbacks: list[Callable[[ComponentChange], None]] = []
         self.is_watching = False
@@ -233,7 +240,7 @@ class HotReloader:
         self.is_watching = True
         logger.info(f"Hot reload watching started for {len(self.observers)} paths")
 
-    def stop_watching(self):
+    def stop_watching(self) -> None:
         """Stop watching runtime paths."""
         if not self.is_watching:
             return
@@ -248,7 +255,7 @@ class HotReloader:
 
         logger.info("Hot reload watching stopped")
 
-    def _on_component_change(self, change: ComponentChange):
+    def _on_component_change(self, change: ComponentChange) -> None:
         """Handle component change by notifying all callbacks."""
         logger.info(
             f"Component {change.change_type.value}: {change.component_type}/{change.component_id}"
@@ -261,12 +268,12 @@ class HotReloader:
                 callback_name = getattr(callback, "__name__", str(callback))
                 logger.error(f"Error in reload callback {callback_name}: {e}")
 
-    def __enter__(self):
+    def __enter__(self) -> "HotReloader":
         """Context manager entry."""
         self.start_watching()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         """Context manager exit."""
         self.stop_watching()
 
@@ -278,7 +285,7 @@ class ComponentReloadManager:
     Works with RuntimeLoader to reload components when they change.
     """
 
-    def __init__(self, runtime_loader):
+    def __init__(self, runtime_loader: Any) -> None:
         """
         Initialize component reload manager.
 
@@ -295,7 +302,7 @@ class ComponentReloadManager:
 
         logger.info("Component reload manager initialized")
 
-    def reload_component(self, change: ComponentChange):
+    def reload_component(self, change: ComponentChange) -> None:
         """
         Reload a specific component based on the change.
 
@@ -321,7 +328,7 @@ class ComponentReloadManager:
                 f"Failed to reload {component_type} {change.component_id}: {e}"
             )
 
-    def _reload_agent(self, change: ComponentChange):
+    def _reload_agent(self, change: ComponentChange) -> None:
         """Reload a specific agent."""
         agent_id = change.component_id
 
@@ -354,7 +361,7 @@ class ComponentReloadManager:
         except Exception as e:
             logger.error(f"Failed to reload agent {agent_id}: {e}")
 
-    def _reload_tool(self, change: ComponentChange):
+    def _reload_tool(self, change: ComponentChange) -> None:
         """Reload a specific tool."""
         tool_id = change.component_id
         logger.info(f"Reloading tool: {tool_id}")
@@ -368,7 +375,7 @@ class ComponentReloadManager:
         self.runtime_loader.load_tools()
         logger.info(f"Tool {tool_id} reloaded")
 
-    def _reload_template(self, change: ComponentChange):
+    def _reload_template(self, change: ComponentChange) -> None:
         """Reload a specific template."""
         template_id = change.component_id
         logger.info(f"Reloading template: {template_id}")
@@ -382,7 +389,7 @@ class ComponentReloadManager:
         self.runtime_loader.load_templates()
         logger.info(f"Template {template_id} reloaded")
 
-    def _reload_knowledge_pack(self, change: ComponentChange):
+    def _reload_knowledge_pack(self, change: ComponentChange) -> None:
         """Reload a specific knowledge pack."""
         knowledge_id = change.component_id
         logger.info(f"Reloading knowledge pack: {knowledge_id}")
@@ -396,7 +403,7 @@ class ComponentReloadManager:
         self.runtime_loader.load_knowledge()
         logger.info(f"Knowledge pack {knowledge_id} reloaded")
 
-    def _unload_component(self, change: ComponentChange):
+    def _unload_component(self, change: ComponentChange) -> None:
         """Unload a deleted component."""
         component_key = f"{change.component_type}:{change.component_id}"
 

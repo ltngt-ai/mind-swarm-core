@@ -374,8 +374,8 @@ class RuntimeRegistry:
         """
         with self._lock:
             # Build dependency graph
-            graph = {}
-            in_degree = {}
+            graph: dict[str, list[str]] = {}
+            in_degree: dict[str, int] = {}
 
             # Initialize with requested components
             for comp_id in component_ids:

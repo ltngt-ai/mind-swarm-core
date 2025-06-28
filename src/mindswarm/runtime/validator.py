@@ -40,7 +40,7 @@ class ComponentValidator:
     def __init__(self, runtime_paths: list[Path] | None = None):
         """Initialize validator with runtime paths for schema loading."""
         self.runtime_paths = runtime_paths or []
-        self._schemas = {}
+        self._schemas: dict[str, Any] = {}
         self._load_schemas()
 
         logger.info("Component validator initialized")
@@ -168,8 +168,8 @@ class ComponentValidator:
         Returns:
             ValidationResult with validation status and any errors/warnings
         """
-        errors = []
-        warnings = []
+        errors: list[str] = []
+        warnings: list[str] = []
 
         # Get component ID for reporting
         component_id = component_data.get("id") or component_data.get("name", "unknown")

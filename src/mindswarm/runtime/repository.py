@@ -395,7 +395,7 @@ class RepositoryManager:
             return repo_info
         else:
             raise MindSwarmRuntimeError(
-                "Failed to analyze created repository", code="ANALYSIS_FAILED"
+                "Failed to analyze created repository", error_code="ANALYSIS_FAILED"
             )
 
     def remove_repository(self, name: str) -> bool:
