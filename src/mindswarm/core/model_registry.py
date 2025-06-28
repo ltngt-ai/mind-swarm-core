@@ -140,7 +140,7 @@ class ModelInfo:
         # First check if provider explicitly specifies reasoning type
         provider_reasoning_type = provider_data.get("reasoning_type")
         if provider_reasoning_type in ["exposed", "hidden", "chain-of-thought"]:
-            return provider_reasoning_type
+            return str(provider_reasoning_type)
 
         model_id = provider_data.get("id", "").lower()
 
@@ -189,7 +189,7 @@ class ModelRegistry:
     # Cache TTL in seconds (1 hour)
     CACHE_TTL = 3600
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._cache: dict[str, ModelInfo] = {}
         self._last_fetch: dict[str, float] = {}
         self._providers = {}

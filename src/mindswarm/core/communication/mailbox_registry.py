@@ -7,6 +7,7 @@ preventing lost messages to non-existent agents.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -21,7 +22,7 @@ class MailboxInfo:
     agent_id: str
     project_id: str
     registered_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    metadata: dict[str, any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class MailboxRegistry:
@@ -46,7 +47,7 @@ class MailboxRegistry:
         email_address: str,
         agent_id: str,
         project_id: str,
-        metadata: dict[str, any] | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """Register a new mailbox.
 
