@@ -9,7 +9,6 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-
 from mindswarm.runtime.hot_reload import (
     ChangeType,
     ComponentChange,
@@ -72,9 +71,9 @@ class TestRuntimeWatcher:
         watcher = RuntimeWatcher(temp_runtime, callback)
 
         # Test valid agent path
-        agent_path = temp_runtime / "agents" / "test-agent.yaml"
+        agent_path = temp_runtime / "agent_types" / "test-agent.yaml"
         result = watcher._get_component_info(agent_path)
-        assert result == ("agent", "test-agent")
+        assert result == ("agent_type", "test-agent")
 
         # Test valid tool path
         tool_path = temp_runtime / "tools" / "my-tool.yaml"
@@ -305,13 +304,13 @@ class TestHotReloadIntegration:
             runtime_path = Path(temp_dir) / "runtime"
             runtime_path.mkdir()
 
-            # Create agents directory and schema
-            agents_dir = runtime_path / "agents"
-            agents_dir.mkdir()
+            # Create agent_types directory and schema
+            agent_types_dir = runtime_path / "agent_types"
+            agent_types_dir.mkdir()
 
             schema_content = """
 schema_version: "1.0.0"
-component_type: "agent"
+component_type: "agent_type"
 definition:
   type: object
   required: ["id", "agent_type", "display_name", "tool_sets"]
@@ -322,7 +321,7 @@ definition:
     tool_sets: {type: array, items: {type: string}}
 """
 
-            with open(agents_dir / "schema.yaml", "w") as f:
+            with open(agent_types_dir / "schema.yaml", "w") as f:
                 f.write(schema_content)
 
             # Create runtime loader
@@ -346,7 +345,7 @@ display_name: "Test Agent"
 tool_sets: ["communication"]
 """
 
-            agent_path = agents_dir / "test-agent.yaml"
+            agent_path = agent_types_dir / "test-agent.yaml"
             with open(agent_path, "w") as f:
                 f.write(agent_content)
 
@@ -355,7 +354,7 @@ tool_sets: ["communication"]
 
             # Check that reload event was triggered
             assert len(reload_events) > 0
-            assert reload_events[-1].component_type == "agent"
+            assert reload_events[-1].component_type == "agent_type"
             assert reload_events[-1].component_id == "test-agent"
 
             # Clean up
