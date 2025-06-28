@@ -1,4 +1,5 @@
 import json
+from typing import Any
 
 from mindswarm.context.provider import ContextProvider
 from mindswarm.core.logging import get_logger
@@ -17,7 +18,12 @@ class AgentContext(ContextProvider):
     with model-aware handling for models that support multiple system messages.
     """
 
-    def __init__(self, agent_id=None, system_prompt=None, project_id=None):
+    def __init__(
+        self,
+        agent_id: str | None = None,
+        system_prompt: str | None = None,
+        project_id: str | None = None,
+    ) -> None:
         self.agent_id = agent_id
         self.project_id = project_id
         self._messages = []
@@ -33,7 +39,7 @@ class AgentContext(ContextProvider):
         # Dynamic prompt callback
         self._dynamic_prompt_callback = None
 
-    def store_message(self, message):
+    def store_message(self, message: str | dict[str, Any]) -> None:
         # Ensure message is a dict
         if isinstance(message, str):
             # Convert string messages to proper message dict
@@ -46,7 +52,7 @@ class AgentContext(ContextProvider):
             f"🔍 CONTEXT TRACE [{self.agent_id}]: Total stored messages now: {len(self._messages)}"
         )
 
-    async def retrieve_messages(self):
+    async def retrieve_messages(self) -> list[dict[str, Any]]:
         """
         Retrieve all messages including the system prompt(s).
 

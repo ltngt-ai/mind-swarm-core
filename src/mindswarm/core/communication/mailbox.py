@@ -30,6 +30,7 @@ Related:
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parseaddr
@@ -268,7 +269,7 @@ class MailboxSystem:
     NO OTHER system should change agent states or pump agents.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the mailbox system."""
         # Each agent has their own inbox - keyed by email address
         self._inboxes: dict[str, list[Mail]] = defaultdict(list)
@@ -644,7 +645,9 @@ class MailboxSystem:
 
     # Domain handlers removed - using standard email format now
 
-    def register_notification_handler(self, email_address: str, handler):
+    def register_notification_handler(
+        self, email_address: str, handler: Callable[[Mail], Any]
+    ) -> None:
         """Register a notification handler for new mail.
 
         Args:
@@ -657,8 +660,8 @@ class MailboxSystem:
         self._notification_handlers[email_address] = handler
 
     def register_consuming_handler(
-        self, email_address: str, handler, priority: int = 0
-    ):
+        self, email_address: str, handler: Callable[[Mail], Any], priority: int = 0
+    ) -> None:
         """Register a consuming notification handler for intercepting mail.
 
         Consuming handlers can intercept and process mail before it reaches
@@ -674,7 +677,9 @@ class MailboxSystem:
 
         self._consuming_handlers.register(email_address, handler, priority)
 
-    def unregister_consuming_handler(self, email_address: str, handler) -> bool:
+    def unregister_consuming_handler(
+        self, email_address: str, handler: Callable[[Mail], Any]
+    ) -> bool:
         """Unregister a consuming notification handler.
 
         Args:
@@ -689,7 +694,7 @@ class MailboxSystem:
 
         return self._consuming_handlers.unregister(email_address, handler)
 
-    def set_agent_wake_handler(self, handler):
+    def set_agent_wake_handler(self, handler: Callable[[str], Any]) -> None:
         """Set the handler for waking IDLE agents.
 
         AGENT PATTERN: This handler is called when mail arrives for an agent.
@@ -749,7 +754,7 @@ class MailboxSystem:
         thread = []
         visited = set()
 
-        def find_thread_messages(msg_id: str):
+        def find_thread_messages(msg_id: str) -> None:
             if msg_id in visited:
                 return
             visited.add(msg_id)
@@ -793,7 +798,7 @@ def get_mailbox() -> MailboxSystem:
     return _mailbox_system
 
 
-def reset_mailbox():
+def reset_mailbox() -> None:
     """Reset the mailbox system (mainly for testing)."""
     global _mailbox_system
     _mailbox_system = None

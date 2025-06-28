@@ -66,7 +66,7 @@ class ValidatedAIConfig:
         # Set attributes for compatibility
         self._update_attributes()
 
-    def _update_attributes(self):
+    def _update_attributes(self) -> None:
         """Update attributes from schema for backward compatibility."""
         self.provider = self._schema.provider
         self.api_key = self._schema.api_key.get_secret_value()

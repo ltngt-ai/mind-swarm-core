@@ -20,14 +20,14 @@ class UserStorage:
             db_path: Path to SQLite database. If not provided, uses default.
         """
         if db_path is None:
-            db_path = Path("data/users.db")
-
-        self.db_path = Path(db_path)
+            self.db_path = Path("data/users.db")
+        else:
+            self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         self._init_database()
 
-    def _init_database(self):
+    def _init_database(self) -> None:
         """Initialize the database schema."""
         try:
             with sqlite3.connect(self.db_path) as conn:
@@ -352,8 +352,9 @@ class UserStorage:
                     (username,),
                 )
 
-                count = cursor.fetchone()[0]
-                return count > 0
+                result = cursor.fetchone()
+                count = result[0] if result else 0
+                return bool(count > 0)
         except Exception as e:
             logger.error(
                 f"Failed to check if user exists with username {username}: {e}",

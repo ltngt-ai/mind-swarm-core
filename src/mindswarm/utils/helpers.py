@@ -84,7 +84,7 @@ def load_json_from_file(file_path: str | Path) -> dict[str, Any]:
     path = Path(file_path)
 
     with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     logger.debug(f"Loaded JSON from: {path}")
     return data
@@ -98,7 +98,7 @@ def _parse_gitignore(gitignore_path: str | Path) -> list[tuple[str, str]]:
         List of tuples: (pattern_string, base_directory_of_this_gitignore_file).
         These patterns are relative to the directory containing the .gitignore file.
     """
-    patterns = []
+    patterns: list[tuple[str, str]] = []
     gitignore_path = Path(gitignore_path)
 
     if not gitignore_path.is_file():

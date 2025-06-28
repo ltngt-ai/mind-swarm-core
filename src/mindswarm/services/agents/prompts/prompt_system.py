@@ -41,7 +41,7 @@ class Prompt:
         # In a real implementation, templating would happen here or in get_prompt_content
         return self._content
 
-    def set_loader(self, loader: "PromptLoader"):
+    def set_loader(self, loader: "PromptLoader") -> None:
         """Sets the loader for lazy content loading."""
         self._loader = loader
 
@@ -72,7 +72,7 @@ class PromptConfiguration:
 class PromptLoader:
     """Handles the actual reading of prompt content from a file."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the prompt loader."""
         # Hot reload is now handled at the agent manager level
         self._watcher = None
@@ -83,6 +83,7 @@ class PromptLoader:
             logger.info("PromptLoader using hot-reload watcher")
         except Exception as e:
             logger.debug(f"PromptLoader not using watcher: {e}")
+
 
 if TYPE_CHECKING:
     from mindswarm.tools.tool_registry import ToolRegistry
@@ -106,7 +107,7 @@ class PromptSystem:
         self._load_shared_components()
         self._register_shared_component_watchers()
 
-    def _load_shared_components(self):
+    def _load_shared_components(self) -> None:
         """Load shared prompt components from config/agents/shared/"""
         if SHARED_AGENTS_CONFIG_DIR.exists():
             for component_file in SHARED_AGENTS_CONFIG_DIR.glob("*.yaml"):
@@ -121,7 +122,7 @@ class PromptSystem:
                         f"Failed to load YAML shared component {component_name}: {e}"
                     )
 
-    def _load_yaml_component(self, yaml_file: Path, component_name: str):
+    def _load_yaml_component(self, yaml_file: Path, component_name: str) -> None:
         """Load a YAML prompt component file"""
         # Store the raw data for processing later with context
         with open(yaml_file, encoding="utf-8") as f:
@@ -157,7 +158,7 @@ class PromptSystem:
             f"Loaded shared component (YAML): {component_name} (type: {data.get('type', 'simple')})"
         )
 
-    def enable_feature(self, feature: str):
+    def enable_feature(self, feature: str) -> None:
         """Enable a shared feature for all agents"""
         if feature in self._shared_components:
             self._enabled_features.add(feature)
@@ -165,7 +166,7 @@ class PromptSystem:
         else:
             logger.warning(f"Feature {feature} not found in shared components")
 
-    def disable_feature(self, feature: str):
+    def disable_feature(self, feature: str) -> None:
         """Disable a shared feature"""
         if feature != "core":  # Can't disable core
             self._enabled_features.discard(feature)
@@ -179,7 +180,7 @@ class PromptSystem:
         """Get the list of available shared components"""
         return sorted(self._shared_components.keys())
 
-    def enable_debug_option(self, option: str):
+    def enable_debug_option(self, option: str) -> None:
         """Enable a debug option (e.g., 'single_tool', 'verbose_progress')"""
         self._debug_options.add(option)
         logger.info(f"Enabled debug option: {option}")
@@ -188,7 +189,7 @@ class PromptSystem:
         if self._debug_options and "debug_options" not in self._enabled_features:
             self.enable_feature("debug_options")
 
-    def disable_debug_option(self, option: str):
+    def disable_debug_option(self, option: str) -> None:
         """Disable a debug option"""
         self._debug_options.discard(option)
         logger.info(f"Disabled debug option: {option}")
@@ -208,7 +209,7 @@ class PromptSystem:
         force_sequential: bool = False,
         explicit_continuation: bool = False,
         force_mailbox_tool: bool = False,
-    ):
+    ) -> None:
         """Convenience method to set multiple debug options at once"""
         # Clear existing debug options
         self._debug_options.clear()
@@ -252,7 +253,7 @@ class PromptSystem:
         name: str,
         model_name: str | None = None,
         agent_tool_sets: list[str] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> str:
         """
         Retrieves the processed and formatted content of a prompt using hierarchical assembly.
@@ -706,7 +707,7 @@ class PromptSystem:
         except Exception as e:
             logger.error(f"Failed to update shared component {component_name}: {e}")
 
-    def _extract_tool_parameters_inline(self, tool) -> dict[str, Any]:
+    def _extract_tool_parameters_inline(self, tool: Any) -> dict[str, Any]:
         """Extract parameter information from a tool."""
         if hasattr(tool, "parameters_schema"):
             schema = tool.parameters_schema

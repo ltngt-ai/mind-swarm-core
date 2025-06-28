@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 class DateTimeEncoder(json.JSONEncoder):
     """JSON encoder that handles datetime objects."""
 
-    def default(self, obj):
+    def default(self, obj: Any) -> Any:
         if isinstance(obj, datetime):
             return obj.isoformat()
         return super().default(obj)
@@ -171,7 +171,7 @@ class TaskStorage:
         Returns:
             List of tasks sorted by creation date
         """
-        tasks = []
+        tasks: list[Task] = []
 
         if not self.tasks_dir.exists():
             return tasks
@@ -226,4 +226,8 @@ class TaskStorage:
             List of tasks managed by this agent
         """
         all_tasks = await self.list_project_tasks()
-        return [task for task in all_tasks if task.task_manager_id == task_manager_id]
+        return [
+            task
+            for task in all_tasks
+            if task.metadata.get("task_manager_id") == task_manager_id
+        ]

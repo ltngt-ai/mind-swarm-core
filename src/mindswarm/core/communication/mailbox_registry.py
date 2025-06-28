@@ -32,7 +32,7 @@ class MailboxRegistry:
     agents by validating recipients before delivery.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the mailbox registry."""
         # Map email address to mailbox info
         self._mailboxes: dict[str, MailboxInfo] = {}

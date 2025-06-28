@@ -9,8 +9,8 @@ import time
 from datetime import datetime
 from typing import Any
 
-from mindswarm.core.structured_logging import get_logger
-from mindswarm.model_capabilities import get_model_capabilities
+from mindswarm.core.logging import get_logger
+from mindswarm.core.model_capabilities import get_model_capabilities
 
 logger = get_logger(__name__)
 

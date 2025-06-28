@@ -142,7 +142,7 @@ class IndexPack(KnowledgePack):
         default_factory=list, description="List of available knowledge pack IDs"
     )
 
-    def __init__(self, **data):
+    def __init__(self, **data: Any) -> None:
         # Set default values for index packs
         data.setdefault("title", f"Index Pack for {data.get('agent_type', 'Unknown')}")
         data.setdefault(

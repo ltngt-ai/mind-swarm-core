@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from mindswarm.core.structured_logging import get_logger
-from mindswarm.model_capabilities import get_model_pricing
+from mindswarm.core.logging import get_logger
+from mindswarm.core.model_capabilities import get_model_pricing
 
 logger = get_logger(__name__)
 
@@ -225,7 +225,7 @@ class TokenUsageTracker:
             Dictionary with per-token pricing or None if not available
         """
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             registry = get_model_registry()
             model_info = registry.get_model_info(model, provider)

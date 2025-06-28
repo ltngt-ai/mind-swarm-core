@@ -75,7 +75,7 @@ class AgentRegistry:
         ] = {}  # Maps various names/aliases to agent IDs
         self._load_default_agents()
 
-    def _load_default_agents(self):
+    def _load_default_agents(self) -> None:
         """Load the default agent configurations, overridable from config."""
         # DISABLED: Prompt watcher is broken and caches stale data
         # See GitHub issue for hot-reload functionality
@@ -205,7 +205,7 @@ class AgentRegistry:
         """List all available agents"""
         return list(self._agents.values())
 
-    def _build_name_mapping(self):
+    def _build_name_mapping(self) -> None:
         """Build mapping from various agent names/aliases to agent IDs"""
         self._agent_name_to_id_map.clear()
 

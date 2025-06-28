@@ -172,8 +172,9 @@ class RuntimeWatcher:
             return
 
         for observer in self._observers:
-            observer.stop()
-            observer.join()
+            if observer is not None:
+                observer.stop()
+                observer.join()
 
         self._observers.clear()
         self._running = False
@@ -289,12 +290,17 @@ class RuntimeWatcher:
                 except Exception as e:
                     logger.error(f"Error in component listener callback: {e}")
 
-    def __enter__(self):
+    def __enter__(self) -> "RuntimeWatcher":
         """Context manager entry."""
         self.start()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: object | None,
+    ) -> None:
         """Context manager exit."""
         self.stop()
 

@@ -50,7 +50,7 @@ class UnifiedTemplateEngine:
 
         logger.info(f"Initialized template engine with paths: {template_paths}")
 
-    def _register_filters(self):
+    def _register_filters(self) -> None:
         """Register custom Jinja2 filters."""
 
         def number_format(value: int) -> str:
@@ -98,7 +98,7 @@ class UnifiedTemplateEngine:
 
         logger.debug("Registered custom filters")
 
-    def _register_functions(self):
+    def _register_functions(self) -> None:
         """Register custom Jinja2 functions."""
 
         def now() -> datetime:
@@ -115,7 +115,7 @@ class UnifiedTemplateEngine:
 
         logger.debug("Registered custom functions")
 
-    def _register_tests(self):
+    def _register_tests(self) -> None:
         """Register custom Jinja2 tests."""
 
         def external_email(email: str) -> bool:
@@ -298,11 +298,11 @@ class PromptContext:
                 agent_id, project_id
             )
 
-    def update_static(self, **kwargs):
+    def update_static(self, **kwargs: Any) -> None:
         """Update static context values."""
         self.static_context.update(kwargs)
 
-    def update_dynamic(self, **kwargs):
+    def update_dynamic(self, **kwargs: Any) -> None:
         """Update dynamic context values."""
         self.dynamic_context.update(kwargs)
 
@@ -311,6 +311,6 @@ class PromptContext:
         # Dynamic values override static ones
         return {**self.static_context, **self.dynamic_context}
 
-    def clear_dynamic(self):
+    def clear_dynamic(self) -> None:
         """Clear all dynamic context."""
         self.dynamic_context.clear()

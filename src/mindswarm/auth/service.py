@@ -245,7 +245,7 @@ class AuthService:
             return session
         return None
 
-    def update_session_activity(self, session_id: str):
+    def update_session_activity(self, session_id: str) -> None:
         """Update the last activity time for a session.
 
         Args:
@@ -313,7 +313,7 @@ class AuthService:
 
         return len(self._login_attempts[email]) >= self._max_attempts
 
-    def _record_failed_attempt(self, email: str):
+    def _record_failed_attempt(self, email: str) -> None:
         """Record a failed login attempt.
 
         Args:
@@ -324,7 +324,7 @@ class AuthService:
 
         self._login_attempts[email].append(datetime.utcnow())
 
-    def _clear_login_attempts(self, email: str):
+    def _clear_login_attempts(self, email: str) -> None:
         """Clear login attempts for an email.
 
         Args:
@@ -333,7 +333,7 @@ class AuthService:
         if email in self._login_attempts:
             del self._login_attempts[email]
 
-    def _invalidate_user_sessions(self, user_id: str):
+    def _invalidate_user_sessions(self, user_id: str) -> None:
         """Invalidate all sessions for a user.
 
         Args:
@@ -348,7 +348,7 @@ class AuthService:
         for session_id in sessions_to_remove:
             del self._sessions[session_id]
 
-    def register_all_user_mailboxes(self):
+    def register_all_user_mailboxes(self) -> None:
         """Register mailboxes for all existing users.
 
         This should be called on system startup to ensure all user
@@ -373,6 +373,8 @@ class AuthService:
                     )
                     registered_count += 1
                 except Exception as e:
-                    logger.warning(f"Failed to register mailbox for {user.email}: {e}")
+                    logger.warning(
+                        f"Failed to register mailbox for {user.system_email}: {e}"
+                    )
 
         logger.info(f"Registered {registered_count} user mailboxes on startup")

@@ -41,7 +41,7 @@ class BaseTool(ABC):
     This enables hot-reloading of tool configurations without code changes.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the tool."""
         self._context: ToolContext | None = None
         self._yaml_metadata: dict[str, Any] | None = None
@@ -230,9 +230,9 @@ class BaseTool(ABC):
                 return
 
             # Get the hot reload system from runtime
-            from mindswarm.runtime.hot_reload import get_hot_reload_system
+            from mindswarm.runtime.hot_reload import create_hot_reload_system
 
-            hot_reloader = get_hot_reload_system()
+            hot_reloader = create_hot_reload_system(None)
 
             if hot_reloader:
                 # Register for changes to our YAML file
@@ -303,7 +303,7 @@ class BaseTool(ABC):
             raise ValueError(
                 f"Tool {self.name} missing required YAML config with 'description' field"
             )
-        return self._yaml_metadata["description"]
+        return str(self._yaml_metadata["description"])
 
     @property
     @abstractmethod
@@ -356,7 +356,8 @@ class BaseTool(ABC):
     def tags(self) -> list[str]:
         """Get tags from YAML (optional, defaults to empty list)."""
         if self._yaml_metadata:
-            return self._yaml_metadata.get("tags", [])
+            tags = self._yaml_metadata.get("tags", [])
+            return list(tags) if isinstance(tags, list) else []
         return []
 
     @abstractmethod
@@ -381,7 +382,7 @@ class BaseTool(ABC):
         """
         pass
 
-    def validate_parameters(self, **kwargs) -> str | None:
+    def validate_parameters(self, **kwargs: Any) -> str | None:
         """
         Validate that all required parameters are present and valid.
 

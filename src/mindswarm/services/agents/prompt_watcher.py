@@ -459,12 +459,17 @@ class PromptWatcher:
 
         return self._agent_config_cache
 
-    def __enter__(self):
+    def __enter__(self) -> "PromptWatcher":
         """Context manager entry."""
         self.start()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: object | None,
+    ) -> None:
         """Context manager exit."""
         self.stop()
 

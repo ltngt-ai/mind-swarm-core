@@ -45,7 +45,7 @@ def load_schema(schema_path: Path) -> dict[str, Any]:
     """
     try:
         with open(schema_path, encoding="utf-8") as f:
-            schema = json.load(f)
+            schema: dict[str, Any] = json.load(f)
             logger.debug(f"Loaded schema from: {schema_path}")
             return schema
     except FileNotFoundError as e:

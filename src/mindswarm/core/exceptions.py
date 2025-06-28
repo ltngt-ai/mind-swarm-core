@@ -154,3 +154,42 @@ class OpenRouterConnectionError(MindSwarmError):
     ) -> None:
         super().__init__(message)
         self.original_exception = original_exception
+
+
+class ClaudeMaxAIServiceError(MindSwarmError):
+    """Base class for errors during interaction with the Claude Max service.
+
+    Attributes:
+        status_code: The HTTP status code associated with the error, if available.
+        response: The requests.Response object, if available.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        response: Any | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.response = response
+
+
+class ClaudeMaxAuthError(ClaudeMaxAIServiceError):
+    """Raised for authentication errors with the Claude Max service."""
+
+    pass
+
+
+class ClaudeMaxConnectionError(MindSwarmError):
+    """Raised for network connection errors when trying to reach the Claude Max service.
+
+    Attributes:
+        original_exception: The original exception that caused this error.
+    """
+
+    def __init__(
+        self, message: str, original_exception: Exception | None = None
+    ) -> None:
+        super().__init__(message)
+        self.original_exception = original_exception

@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
 
-from watchdog.events import FileSystemEventHandler
+from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from mindswarm.core.logging import get_logger
@@ -66,28 +66,28 @@ class RuntimeWatcher(FileSystemEventHandler):
 
         logger.info(f"Runtime watcher initialized for {runtime_path}")
 
-    def on_modified(self, event):
+    def on_modified(self, event: FileSystemEvent) -> None:
         """Handle file modification events."""
         if event.is_directory:
             return
 
         self._handle_change(Path(event.src_path), ChangeType.MODIFIED)
 
-    def on_created(self, event):
+    def on_created(self, event: FileSystemEvent) -> None:
         """Handle file creation events."""
         if event.is_directory:
             return
 
         self._handle_change(Path(event.src_path), ChangeType.CREATED)
 
-    def on_deleted(self, event):
+    def on_deleted(self, event: FileSystemEvent) -> None:
         """Handle file deletion events."""
         if event.is_directory:
             return
 
         self._handle_change(Path(event.src_path), ChangeType.DELETED)
 
-    def _handle_change(self, file_path: Path, change_type: ChangeType):
+    def _handle_change(self, file_path: Path, change_type: ChangeType) -> None:
         """Handle a file system change with debouncing."""
         # Only process YAML files
         if file_path.suffix not in [".yaml", ".yml"]:
@@ -157,7 +157,7 @@ class RuntimeWatcher(FileSystemEventHandler):
             # Path is not relative to runtime directory
             return None
 
-    def _process_pending_changes(self):
+    def _process_pending_changes(self) -> None:
         """Process all pending changes after debounce delay."""
         if not self.pending_changes:
             return
@@ -196,7 +196,7 @@ class HotReloader:
 
         logger.info(f"Hot reloader initialized for {len(runtime_paths)} paths")
 
-    def add_reload_callback(self, callback: Callable[[ComponentChange], None]):
+    def add_reload_callback(self, callback: Callable[[ComponentChange], None]) -> None:
         """
         Add a callback to be called when components change.
 
@@ -207,7 +207,7 @@ class HotReloader:
         callback_name = getattr(callback, "__name__", str(callback))
         logger.debug(f"Added reload callback: {callback_name}")
 
-    def start_watching(self):
+    def start_watching(self) -> None:
         """Start watching runtime paths for changes."""
         if self.is_watching:
             logger.warning("Hot reloader is already watching")

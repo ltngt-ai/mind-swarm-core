@@ -63,7 +63,7 @@ async def get_current_user(
     auth_service = AuthService()
     is_valid, user_info = auth_service.validate_token(credentials.credentials)
 
-    if not is_valid:
+    if not is_valid or not user_info:
         return None
 
     # Create session object
@@ -78,7 +78,7 @@ async def get_current_user(
 
 # Routes
 @router.post("/login", response_model=LoginResponse)
-async def login(request: LoginRequest):
+async def login(request: LoginRequest) -> LoginResponse:
     """
     Standard login endpoint.
 
@@ -111,19 +111,19 @@ async def login(request: LoginRequest):
 
     return LoginResponse(
         auth_token=access_token,
-        refresh_token=refresh_token,
+        refresh_token=refresh_token or "",
         user={
             "user_id": str(user.user_id),
             "username": user.username,
             "system_email": user.system_email,
             "security_level": user.security_level.name,
         },
-        expires_at=expires_at,
+        expires_at=expires_at or datetime.now(timezone.utc),
     )
 
 
 @router.post("/refresh", response_model=RefreshResponse)
-async def refresh_token(request: RefreshRequest):
+async def refresh_token(request: RefreshRequest) -> RefreshResponse:
     """
     Refresh an access token using a refresh token.
 
@@ -146,11 +146,13 @@ async def refresh_token(request: RefreshRequest):
 
     # Note: We return the same refresh token, not the new one
     # This is a design choice - refresh tokens are long-lived
-    return RefreshResponse(auth_token=new_access_token, expires_at=expires_at)
+    return RefreshResponse(auth_token=new_access_token or "", expires_at=expires_at)
 
 
 @router.get("/me", response_model=UserInfoResponse)
-async def get_current_user_info(current_user: UserSession = Depends(get_current_user)):
+async def get_current_user_info(
+    current_user: UserSession = Depends(get_current_user),
+) -> UserInfoResponse:
     """
     Get current user information from token.
 
@@ -175,7 +177,9 @@ async def get_current_user_info(current_user: UserSession = Depends(get_current_
 
 
 @router.post("/logout")
-async def logout(current_user: UserSession = Depends(get_current_user)):
+async def logout(
+    current_user: UserSession = Depends(get_current_user),
+) -> dict[str, str]:
     """
     Logout endpoint.
 
@@ -198,7 +202,7 @@ async def logout(current_user: UserSession = Depends(get_current_user)):
 @router.post("/validate")
 async def validate_token(
     current_user: UserSession | None = Depends(get_current_user),
-):
+) -> dict[str, str | bool]:
     """
     Validate an auth token.
 

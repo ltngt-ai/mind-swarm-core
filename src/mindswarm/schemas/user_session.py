@@ -98,6 +98,6 @@ class UserSession:
             return False
         return True
 
-    def update_activity(self):
+    def update_activity(self) -> None:
         """Update last activity timestamp."""
         self.last_activity = datetime.now(timezone.utc)

@@ -6,7 +6,6 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.runtime import RepositoryManager
 
@@ -115,7 +114,9 @@ class TestRepositoryManager:
 
         assert "already exists" in str(exc_info.value)
 
-    @pytest.mark.skip(reason="Git clone tests fail in CI environment - requires git configuration")
+    @pytest.mark.skip(
+        reason="Git clone tests fail in CI environment - requires git configuration"
+    )
     def test_clone_repository(self, manager, temp_base_dir):
         """Test cloning a repository."""
         # Create a source repo to clone from
@@ -141,7 +142,9 @@ class TestRepositoryManager:
 
         assert "already exists" in str(exc_info.value)
 
-    @pytest.mark.skip(reason="Git update tests fail in CI environment - requires git configuration")
+    @pytest.mark.skip(
+        reason="Git update tests fail in CI environment - requires git configuration"
+    )
     def test_update_repository(self, manager, temp_base_dir):
         """Test updating a repository."""
         # Create source and clone
@@ -178,7 +181,9 @@ class TestRepositoryManager:
         assert not success
         assert "not found" in message.lower()
 
-    @pytest.mark.skip(reason="Git status tests fail in CI environment - requires git configuration")
+    @pytest.mark.skip(
+        reason="Git status tests fail in CI environment - requires git configuration"
+    )
     def test_get_repository_status(self, manager, temp_base_dir):
         """Test getting repository status."""
         repo_path = self.create_test_repo(temp_base_dir, "status-test")

@@ -39,8 +39,10 @@ class MindSwarmServer:
         self.config = config or {}
 
         # Set up runtime path - default to ../mindswarm-runtime
-        runtime_path = os.environ.get("MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime")
-        runtime_path = Path(runtime_path).resolve()
+        runtime_path_str = os.environ.get(
+            "MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime"
+        )
+        runtime_path = Path(runtime_path_str).resolve()
 
         # Add runtime paths to config for AgentManager
         self.config["runtime_paths"] = [runtime_path]
@@ -62,7 +64,7 @@ class MindSwarmServer:
         self._setup_routes()
         self._setup_events()
 
-    def _setup_cors(self):
+    def _setup_cors(self) -> None:
         """Configure CORS middleware."""
         self.app.add_middleware(
             CORSMiddleware,
@@ -72,14 +74,14 @@ class MindSwarmServer:
             allow_headers=["*"],
         )
 
-    def _setup_routes(self):
+    def _setup_routes(self) -> None:
         """Setup HTTP and WebSocket routes."""
 
         # Add auth routes
         self.app.include_router(auth_router)
 
         @self.app.get("/health")
-        async def health_check():
+        async def health_check() -> JSONResponse:
             """Health check endpoint."""
             return JSONResponse(
                 content={
@@ -91,7 +93,7 @@ class MindSwarmServer:
             )
 
         @self.app.get("/")
-        async def root():
+        async def root() -> JSONResponse:
             """Root endpoint."""
             return JSONResponse(
                 content={
@@ -106,7 +108,7 @@ class MindSwarmServer:
             )
 
         @self.app.websocket("/ws")
-        async def websocket_endpoint(websocket: WebSocket):
+        async def websocket_endpoint(websocket: WebSocket) -> None:
             """WebSocket endpoint for mail communication with full agent support."""
             await websocket.accept()
             connection_id = str(uuid.uuid4())
@@ -302,24 +304,24 @@ class MindSwarmServer:
                     if conn_id == connection_id:
                         del self.email_to_connection[email]
 
-    def _setup_events(self):
+    def _setup_events(self) -> None:
         """Setup startup/shutdown events."""
 
         @self.app.on_event("startup")
-        async def startup_event():
+        async def startup_event() -> None:
             """Handle server startup."""
             logger.info("Starting MindSwarm Core server...")
             # Initialize services here if needed
             logger.info("MindSwarm Core server started")
 
         @self.app.on_event("shutdown")
-        async def shutdown_event():
+        async def shutdown_event() -> None:
             """Handle server shutdown."""
             logger.info("Shutting down MindSwarm Core server...")
             # Cleanup here if needed
             logger.info("MindSwarm Core server stopped")
 
-    def run(self, host: str = "0.0.0.0", port: int = 8000):
+    def run(self, host: str = "0.0.0.0", port: int = 8000) -> None:
         """Run the server."""
         uvicorn.run(self.app, host=host, port=port)
 
@@ -330,7 +332,7 @@ def create_app(config: dict[str, Any] | None = None) -> FastAPI:
     return server.app
 
 
-def main():
+def main() -> None:
     """Main entry point."""
     import os
 

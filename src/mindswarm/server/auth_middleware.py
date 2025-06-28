@@ -5,8 +5,6 @@ This module provides middleware for authenticating WebSocket connections
 and HTTP requests using JWT tokens.
 """
 
-
-
 from fastapi import HTTPException, Request, WebSocket, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -101,7 +99,7 @@ class AuthMiddleware:
         """
         is_valid, payload = self.token_manager.verify_access_token(token)
 
-        if not is_valid:
+        if not is_valid or not payload:
             return False, None
 
         # Create authenticated session

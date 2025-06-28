@@ -96,7 +96,7 @@ class AIConfig:
 
     def get_reasoning_config(self) -> dict[str, Any]:
         """Get reasoning-specific configuration for API requests."""
-        config = {}
+        config: dict[str, Any] = {}
 
         if self.max_reasoning_tokens is not None:
             if self.max_reasoning_tokens == 0:

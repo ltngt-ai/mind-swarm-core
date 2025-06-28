@@ -101,7 +101,7 @@ def load_project_config(project_path: Path) -> dict[str, Any] | None:
 
     try:
         with open(config_path, encoding="utf-8") as f:
-            config = json.load(f)
+            config: dict[str, Any] = json.load(f)
             logger.info(f"Loaded project configuration from: {config_path}")
             return config
     except json.JSONDecodeError as e:
@@ -110,7 +110,7 @@ def load_project_config(project_path: Path) -> dict[str, Any] | None:
         raise ProjectError(f"Error loading project configuration: {e}") from e
 
 
-def create_project(path: Path, project_name: str, **config) -> Path:
+def create_project(path: Path, project_name: str, **config: Any) -> Path:
     """
     Create a new MindSwarm project.
 

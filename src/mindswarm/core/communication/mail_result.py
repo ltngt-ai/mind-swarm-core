@@ -27,12 +27,14 @@ class MailError:
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
-        result = {
+        result: dict[str, Any] = {
             "error": {"type": self.error_type.value, "message": self.message},
             "status": "failed",
         }
         if self.details:
-            result["error"]["details"] = self.details
+            error_dict = result["error"]
+            assert isinstance(error_dict, dict)
+            error_dict["details"] = self.details
         return result
 
 

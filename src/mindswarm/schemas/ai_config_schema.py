@@ -215,20 +215,20 @@ class AIConfigSchema(BaseModel):
             return False
         elif self.reasoning.strategy == "force":
             return True
-        elif self.reasoning.strategy == "auto":
+        else:  # self.reasoning.strategy == "auto"
             return model_supports_reasoning
-        return model_supports_reasoning
 
     def get_reasoning_config(self) -> dict[str, Any]:
         """Get reasoning-specific configuration for API requests."""
-        config = {}
+        config: dict[str, Any] = {}
 
         if self.reasoning.max_tokens is not None:
             if self.reasoning.max_tokens == 0:
                 config["reasoning"] = {"exclude": True}
             else:
                 config["reasoning"] = {
-                    "max_reasoning_tokens": self.reasoning.max_tokens
+                    "max_reasoning_tokens": self.reasoning.max_tokens,
+                    "exclude": False,
                 }
 
         return config

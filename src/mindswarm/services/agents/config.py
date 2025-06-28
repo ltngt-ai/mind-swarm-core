@@ -68,7 +68,7 @@ class AgentConfig:
 
         self._validate()
 
-    def _validate(self):
+    def _validate(self) -> None:
         # Required fields
         for field in self.REQUIRED_FIELDS:
             if getattr(self, field, None) is None:

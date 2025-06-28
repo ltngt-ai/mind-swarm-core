@@ -20,18 +20,18 @@ class ToolRegistry:
 
     _instance: Optional["ToolRegistry"] = None
 
-    def __new__(cls):
+    def __new__(cls) -> "ToolRegistry":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
+            cls._instance._initialized: bool = False
         return cls._instance
 
-    def __init__(self):
-        if self._initialized:
+    def __init__(self) -> None:
+        if getattr(self, "_initialized", False):
             return
 
         self._registered_tools: dict[str, BaseTool] = {}
-        self._initialized = True
+        self._initialized: bool = True
 
         logger.info("Initialized tool registry")
 
@@ -124,8 +124,10 @@ class ToolRegistry:
             return "No tools are currently available."
 
         # Group tools by category
-        tools_by_category = {}
+        tools_by_category: dict[str, list[BaseTool]] = {}
         for tool in tools:
+            if tool is None:
+                continue
             category = tool.category or "Other"
             if category not in tools_by_category:
                 tools_by_category[category] = []
@@ -208,13 +210,13 @@ class ToolRegistry:
 
         return filtered_list
 
-    def reset_tools(self):
+    def reset_tools(self) -> None:
         """Clear all registered tools."""
         self._registered_tools.clear()
         logger.info("All registered tools have been cleared.")
 
     @classmethod
-    def reset_instance(cls):
+    def reset_instance(cls) -> None:
         """Reset the singleton instance for testing."""
         if cls._instance is not None:
             cls._instance._registered_tools.clear()

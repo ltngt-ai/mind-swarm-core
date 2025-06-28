@@ -90,7 +90,7 @@ class PathManager:
     # Worktree base directory within projects
     WORKTREE_BASE = ".mindswarm/worktrees"
 
-    def __init__(self, project_id: str, context=None):
+    def __init__(self, project_id: str, context: Any = None) -> None:
         """
         Initialize PathManager for a specific project.
 
@@ -189,6 +189,7 @@ class PathManager:
         """Get the application root path."""
         if not self._initialized:
             raise PathError("PathManager not initialized")
+        assert self._app_path is not None
         return self._app_path
 
     @property
@@ -196,6 +197,7 @@ class PathManager:
         """Get the project path (base project, not worktree)."""
         if not self._initialized:
             raise PathError("PathManager not initialized")
+        assert self._project_path is not None
         return self._project_path
 
     @property
@@ -207,12 +209,16 @@ class PathManager:
         # Check if we have a worktree context
         if self._context and hasattr(self._context, "metadata"):
             worktree_name = self._context.metadata.get("worktree_name")
-            if worktree_name:
-                worktree_path = self._project_path / self.WORKTREE_BASE / worktree_name
+            if worktree_name and isinstance(worktree_name, str):
+                assert self._project_path is not None
+                worktree_path: Path = (
+                    self._project_path / self.WORKTREE_BASE / worktree_name
+                )
                 if worktree_path.exists():
                     return worktree_path
 
         # Default to project path
+        assert self._project_path is not None
         return self._project_path
 
     @property
@@ -220,6 +226,7 @@ class PathManager:
         """Get the workspace path."""
         if not self._initialized:
             raise PathError("PathManager not initialized")
+        assert self._workspace_path is not None
         return self._workspace_path
 
     def resolve_path(self, template_string: str) -> str:
@@ -300,8 +307,11 @@ class PathManager:
                 # Handle absolute path
                 resolved_path = path_obj.resolve()
                 # Check against both project path and effective root
+                project_path = self._project_path
+                if project_path is None:
+                    return False
                 return resolved_path.is_relative_to(
-                    self._project_path
+                    project_path
                 ) or resolved_path.is_relative_to(self.effective_root)
             else:
                 # Handle relative path
@@ -351,7 +361,12 @@ class PathManager:
         except ValueError:
             # Try project path if not in effective root
             try:
-                return str(path_obj.relative_to(self._project_path))
+                project_path = self._project_path
+                if project_path is None:
+                    raise ValueError(
+                        f"PathManager project path not set: {absolute_path}"
+                    )
+                return str(path_obj.relative_to(project_path))
             except ValueError as e:
                 raise ValueError(f"Path is outside project: {absolute_path}") from e
 
@@ -364,6 +379,8 @@ class PathManager:
         """
         if not self._initialized:
             raise PathError("PathManager not initialized")
+        if self._project_path is None:
+            raise PathError("PathManager project path not set")
 
         worktree_path = self._project_path / self.WORKTREE_BASE / worktree_name
         if not worktree_path.exists():

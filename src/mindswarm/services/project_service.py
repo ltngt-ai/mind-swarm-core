@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mindswarm.core.structured_logging import get_logger
+from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -17,7 +17,7 @@ logger = get_logger(__name__)
 class Project:
     """Project model with agent persistence."""
 
-    def __init__(self, **kwargs):
+    def __init__(self, **kwargs: Any) -> None:
         self.id = kwargs.get("id") or str(uuid.uuid4())
         self.name = kwargs.get("name", "")
         self.path = kwargs.get("path", "")
@@ -66,7 +66,7 @@ class ProjectService:
         self._load_projects()
         self._ensure_system_project()
 
-    def _load_projects(self):
+    def _load_projects(self) -> None:
         """Load projects from storage."""
         if self.projects_file.exists():
             try:
@@ -79,7 +79,7 @@ class ProjectService:
                 logger.error(f"Failed to load projects from {self.projects_file}: {e}")
                 self._projects = {}
 
-    def _save_projects(self):
+    def _save_projects(self) -> None:
         """Save projects to storage."""
         try:
             data = {}
@@ -91,7 +91,7 @@ class ProjectService:
         except Exception as e:
             logger.error(f"Failed to save projects: {e}")
 
-    def _ensure_system_project(self):
+    def _ensure_system_project(self) -> None:
         """Ensure the system project exists for infrastructure agents."""
         if self.SYSTEM_PROJECT_ID not in self._projects:
             system_project = Project(
@@ -202,7 +202,7 @@ class ProjectService:
             logger.error(f"Failed to import project from {path}: {e}")
             return None
 
-    def update_project(self, project_id: str, **kwargs) -> Project | None:
+    def update_project(self, project_id: str, **kwargs: Any) -> Project | None:
         """Update project fields.
 
         Args:
@@ -256,7 +256,7 @@ class ProjectService:
 
     def update_agent_registry(
         self, project_id: str, agent_type: str, agent_data: dict[str, Any]
-    ):
+    ) -> None:
         """Update the agent registry for a project - stores in PROJECT'S .mindswarm folder.
 
         Args:
@@ -332,14 +332,15 @@ class ProjectService:
 
             if agents_file.exists():
                 with open(agents_file) as f:
-                    return json.load(f)
+                    data = json.load(f)
+                    return data if isinstance(data, dict) else {}
             else:
                 return {}
         except Exception as e:
             logger.warning(f"Failed to load agents data for project {project_id}: {e}")
             return {}
 
-    def _initialize_project_directory(self, project: Project):
+    def _initialize_project_directory(self, project: Project) -> None:
         """Initialize .mindswarm directory structure for a project."""
         project_path = Path(project.path)
         # Ensure the project directory itself exists
@@ -356,7 +357,7 @@ class ProjectService:
         # Write project.json
         self._update_project_json(project)
 
-    def _update_project_json(self, project: Project):
+    def _update_project_json(self, project: Project) -> None:
         """Update the project.json file in the project directory."""
         project_json_path = Path(project.path) / ".mindswarm" / "project.json"
 
@@ -380,7 +381,7 @@ class ProjectService:
         except Exception as e:
             logger.error(f"Failed to update project.json for {project.id}: {e}")
 
-    def migrate_from_workspaces(self, workspaces_file: Path):
+    def migrate_from_workspaces(self, workspaces_file: Path) -> None:
         """Migrate projects from old workspace system.
 
         Args:

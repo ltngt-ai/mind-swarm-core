@@ -41,7 +41,7 @@ ConsumingHandler = Callable[[Any], ConsumeResult]
 class ConsumingHandlerRegistry:
     """Registry for consuming notification handlers."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Maps email address to list of (priority, handler) tuples (in priority order)
         self._handlers: dict[str, list[tuple[int, ConsumingHandler]]] = {}
 

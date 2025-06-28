@@ -45,7 +45,7 @@ class ComponentValidator:
 
         logger.info("Component validator initialized")
 
-    def _load_schemas(self):
+    def _load_schemas(self) -> None:
         """Load schemas from runtime repositories."""
         # Try to load schemas from runtime paths
         for runtime_path in self.runtime_paths:
@@ -55,7 +55,7 @@ class ComponentValidator:
         if not self._schemas:
             self._set_fallback_schemas()
 
-    def _load_schemas_from_runtime(self, runtime_path: Path):
+    def _load_schemas_from_runtime(self, runtime_path: Path) -> None:
         """Load schemas from a runtime repository."""
         # Map directory names to schema keys
         component_mappings = {
@@ -82,7 +82,7 @@ class ComponentValidator:
                 except Exception as e:
                     logger.warning(f"Failed to load schema from {schema_path}: {e}")
 
-    def _set_fallback_schemas(self):
+    def _set_fallback_schemas(self) -> None:
         """Set fallback schemas if none were loaded from runtime."""
         logger.info("Using fallback schemas")
 

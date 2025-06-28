@@ -39,7 +39,7 @@ class AIModelCapabilityRegistry:
     AI models and their capabilities.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._providers: dict[str, AIModelCapabilityProvider] = {}
         self._capability_cache: dict[str, dict[str, Any]] = {}
 
@@ -84,16 +84,19 @@ class AIModelCapabilityRegistry:
 
     def supports_multi_tool(self, model_id: str) -> bool:
         """Check if AI model supports multiple tool calls."""
-        return self.get_ai_model_capabilities(model_id).get("multi_tool", False)
+        caps = self.get_ai_model_capabilities(model_id)
+        return bool(caps.get("multi_tool", False))
 
     def supports_structured_output(self, model_id: str) -> bool:
         """Check if AI model supports structured output."""
-        return self.get_ai_model_capabilities(model_id).get("structured_output", False)
+        caps = self.get_ai_model_capabilities(model_id)
+        return bool(caps.get("structured_output", False))
 
     def has_quirk(self, model_id: str, quirk_name: str) -> bool:
         """Check if AI model has a specific quirk."""
         caps = self.get_ai_model_capabilities(model_id)
-        return caps.get("quirks", {}).get(quirk_name, False)
+        quirks = caps.get("quirks", {})
+        return bool(quirks.get(quirk_name, False))
 
 
 # Global registry instance

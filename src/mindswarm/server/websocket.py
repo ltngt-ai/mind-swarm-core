@@ -71,7 +71,7 @@ class WebSocketHandler(ABC):
 class WebSocketManager:
     """Manages WebSocket connections and message routing."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the WebSocket manager."""
         self.connections: dict[str, WebSocket] = {}
         self.connection_info: dict[str, ConnectionInfo] = {}

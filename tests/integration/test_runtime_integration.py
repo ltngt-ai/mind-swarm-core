@@ -9,7 +9,6 @@ import asyncio
 from pathlib import Path
 
 import pytest
-
 from mindswarm.runtime.loader import RuntimeLoader
 from mindswarm.runtime.registry import RuntimeRegistry
 from mindswarm.runtime.validator import ComponentValidator
@@ -220,11 +219,12 @@ class TestRuntimeIntegration:
 
         # Check that agent type components have proper structure
         agent_type_components = [
-            comp for comp in loader.loaded_components.values()
+            comp
+            for comp in loader.loaded_components.values()
             if comp.type == "agent_type"
         ]
         assert len(agent_type_components) >= 3
-        
+
         for comp in agent_type_components:
             assert comp.type == "agent_type"
             assert comp.validation.valid is True

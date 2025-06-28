@@ -17,20 +17,20 @@ T = TypeVar("T")
 class ServiceRegistry:
     """Registry for managing service instances."""
 
-    _instance = None
+    _instance: "ServiceRegistry | None" = None
 
-    def __new__(cls):
+    def __new__(cls) -> "ServiceRegistry":
         if cls._instance is None:
             cls._instance = super().__new__(cls)
             cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if self._initialized:
             return
 
         self._services: dict[type, Any] = {}
-        self._initialized = True
+        self._initialized: bool = True
         logger.debug("Initialized service registry")
 
     def register(self, service_type: type[T], instance: T) -> None:

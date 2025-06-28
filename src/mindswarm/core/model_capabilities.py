@@ -364,7 +364,7 @@ def get_model_capabilities(
     # Check model registry first if enabled
     if use_registry:
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             registry = get_model_registry()
             enhanced_caps = registry.get_enhanced_capabilities(model_name)

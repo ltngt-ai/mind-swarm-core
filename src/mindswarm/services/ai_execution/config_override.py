@@ -3,7 +3,9 @@
 This module provides runtime override capabilities for AI configurations,
 allowing dynamic provider and model switching without restarting agents.
 """
+
 import threading
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
@@ -108,7 +110,7 @@ class ConfigOverrideManager:
     _instance = None
     _lock = threading.Lock()
 
-    def __new__(cls):
+    def __new__(cls) -> "ConfigOverrideManager":
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
@@ -116,7 +118,7 @@ class ConfigOverrideManager:
                     cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
+    def __init__(self) -> None:
         if self._initialized:
             return
 
@@ -205,7 +207,7 @@ class ConfigOverrideManager:
         return result
 
     @contextmanager
-    def request_override(self, override: OverrideConfig):
+    def request_override(self, override: OverrideConfig) -> Generator[None, None, None]:
         """Context manager for request-scoped overrides.
 
         Usage:
@@ -260,7 +262,7 @@ def get_override_manager() -> ConfigOverrideManager:
 
 # Convenience functions
 def set_global_override(
-    provider: str | None = None, model_id: str | None = None, **kwargs
+    provider: str | None = None, model_id: str | None = None, **kwargs: Any
 ) -> None:
     """Set a global override affecting all agents.
 
@@ -277,7 +279,7 @@ def set_project_override(
     project_id: str,
     provider: str | None = None,
     model_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> None:
     """Set an override for all agents in a project.
 
@@ -295,7 +297,7 @@ def set_agent_override(
     agent_id: str,
     provider: str | None = None,
     model_id: str | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> None:
     """Set an override for a specific agent.
 
@@ -311,8 +313,8 @@ def set_agent_override(
 
 @contextmanager
 def temporary_override(
-    provider: str | None = None, model_id: str | None = None, **kwargs
-):
+    provider: str | None = None, model_id: str | None = None, **kwargs: Any
+) -> Generator[None, None, None]:
     """Temporarily override configuration for the current context.
 
     Usage:

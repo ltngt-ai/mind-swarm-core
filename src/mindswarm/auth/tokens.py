@@ -24,7 +24,8 @@ class TokenManager:
         Args:
             secret_key: Secret key for signing tokens. If not provided, uses environment variable.
         """
-        self.secret_key = secret_key or os.environ.get("MINDSWARM_JWT_SECRET", "")
+        env_secret = os.environ.get("MINDSWARM_JWT_SECRET", "")
+        self.secret_key: str = secret_key or env_secret
 
         if not self.secret_key:
             raise ValueError(
@@ -57,7 +58,9 @@ class TokenManager:
             "exp": datetime.now(timezone.utc) + self.access_token_expiry,
         }
 
-        return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        result = jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        assert isinstance(result, str)
+        return result
 
     def generate_refresh_token(self, user_id: str) -> str:
         """Generate a JWT refresh token.
@@ -75,7 +78,9 @@ class TokenManager:
             "exp": datetime.now(timezone.utc) + self.refresh_token_expiry,
         }
 
-        return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        result = jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        assert isinstance(result, str)
+        return result
 
     def verify_access_token(self, token: str) -> tuple[bool, dict | None]:
         """Verify and decode a JWT access token.

@@ -26,7 +26,6 @@ Related:
 
 """
 
-
 from mindswarm.core.communication.mailbox import get_mailbox
 from mindswarm.core.logging import get_logger
 

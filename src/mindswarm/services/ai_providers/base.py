@@ -19,7 +19,7 @@ class AIStreamChunk:
         self.usage = usage  # Token usage data (usually sent with the final chunk)
         # May need chunk index or ID if multiple tool calls can be streamed interleaved.
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, AIStreamChunk):
             return False
         return (
@@ -29,7 +29,7 @@ class AIStreamChunk:
             and self.finish_reason == other.finish_reason
         )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         parts = []
         if self.delta_content:
             parts.append(f"content={self.delta_content!r}")
@@ -48,6 +48,6 @@ class AIService(ABC):
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
-        **kwargs,  # For model-specific params like temperature, max_tokens
+        **kwargs: Any,  # For model-specific params like temperature, max_tokens
     ) -> AsyncIterator[AIStreamChunk]:
         pass

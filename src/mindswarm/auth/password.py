@@ -14,7 +14,7 @@ except ImportError as err:
 class PasswordManager:
     """Handles password hashing and validation using Argon2."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize password hasher with secure defaults."""
         self.hasher = argon2.PasswordHasher(
             time_cost=2,  # Number of iterations

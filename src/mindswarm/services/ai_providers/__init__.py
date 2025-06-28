@@ -26,7 +26,7 @@ except ImportError:
 def register_with_model_registry():
     """Register providers with the model registry for dynamic capability discovery"""
     try:
-        from mindswarm.model_registry import get_model_registry
+        from mindswarm.core.model_registry import get_model_registry
 
         get_model_registry()
 

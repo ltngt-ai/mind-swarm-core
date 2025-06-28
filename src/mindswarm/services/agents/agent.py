@@ -35,6 +35,7 @@ from mindswarm.services.agents.prompts.unified_template_engine import (
     PromptContext,
     UnifiedTemplateEngine,
 )
+from mindswarm.services.agents.registry import AgentInfo
 from mindswarm.services.ai_execution.ai_loop import AILoop
 
 logger = get_logger(__name__)
@@ -75,8 +76,8 @@ class Agent:
         config: AgentConfig,
         context: AgentContext,
         ai_loop: AILoop,
-        agent_registry_info=None,
-    ):
+        agent_registry_info: AgentInfo | None = None,
+    ) -> None:
         """
         Initialize an agent.
 
@@ -159,7 +160,7 @@ class Agent:
         self,
         message: str,
         on_stream_chunk: Callable[[str], Any] | None = None,
-        **kwargs,
+        **kwargs: Any,
     ) -> Any:
         """
         Process a message through the AI loop.
@@ -295,7 +296,7 @@ class Agent:
         """
         return await self.context.retrieve_messages()
 
-    async def clear_context(self):
+    async def clear_context(self) -> None:
         """Clear the conversation history."""
         # Clear by retrieving and not storing
         messages = await self.context.retrieve_messages()
@@ -316,7 +317,7 @@ class Agent:
         """Get the system prompt."""
         return self.config.system_prompt
 
-    def set_mailbox_service(self, mailbox_service):
+    def set_mailbox_service(self, mailbox_service: Any) -> None:
         """
         Set the mailbox service for dynamic prompt updates.
 

@@ -16,9 +16,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal, TextIO
 
 import structlog
+from structlog.types import Processor
 
 
 class LogLevel(Enum):
@@ -153,7 +154,7 @@ def setup_logging(
         logging.root.removeHandler(handler)
 
     # Configure processors for structured logging
-    processors = []
+    processors: list[Processor] = []
 
     if add_timestamp:
         processors.append(structlog.processors.TimeStamper(fmt="iso"))
@@ -269,11 +270,13 @@ def _setup_file_logging(log_dir: str, port: int | None, level: str) -> dict[str,
 
         if component != "debug":
             # Component-specific handlers filter by logger name
-            handler.addFilter(
-                lambda record, comp=component: record.name.startswith(
-                    f"mindswarm.{comp}"
-                )
-            )
+            def make_filter(comp: str) -> Any:
+                def filter_func(record: logging.LogRecord) -> bool:
+                    return record.name.startswith(f"mindswarm.{comp}")
+
+                return filter_func
+
+            handler.addFilter(make_filter(component))
 
         root_logger.addHandler(handler)
         log_paths[component] = str(filepath.absolute())
@@ -291,7 +294,7 @@ def _setup_file_logging(log_dir: str, port: int | None, level: str) -> dict[str,
     return log_paths
 
 
-def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
+def get_logger(name: str, **context: Any) -> Any:
     """
     Get a logger instance with optional context.
 
@@ -310,9 +313,7 @@ def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
     return logger
 
 
-def get_component_logger(
-    component_type: str, component_id: str, **context: Any
-) -> structlog.BoundLogger:
+def get_component_logger(component_type: str, component_id: str, **context: Any) -> Any:
     """
     Get a logger for a specific component with component context.
 
@@ -410,10 +411,10 @@ class OperationLogger:
         self.operation = operation
         self.component_type = component_type
         self.context = context
-        self.start_time = None
+        self.start_time: datetime | None = None
         self.success = False
 
-    def __enter__(self):
+    def __enter__(self) -> "OperationLogger":
         self.start_time = datetime.now(timezone.utc)
         log_context = {"operation": self.operation, **self.context}
         if self.component_type:
@@ -422,7 +423,7 @@ class OperationLogger:
         self.logger.debug(f"Starting {self.operation}", **log_context)
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> Literal[False]:
         duration_ms = None
         if self.start_time:
             duration = datetime.now(timezone.utc) - self.start_time
@@ -485,7 +486,7 @@ class AgentNarrativeLogger:
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
         # Store file handles for each agent
-        self.agent_files: dict[str, Any] = {}
+        self.agent_files: dict[str, TextIO] = {}
 
         # Session timestamp for this run
         self.session_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -493,7 +494,7 @@ class AgentNarrativeLogger:
         # Track last timestamp shown for each agent
         self.last_timestamp: dict[str, datetime] = {}
 
-    def _get_agent_file(self, agent_id: str, agent_name: str | None = None):
+    def _get_agent_file(self, agent_id: str, agent_name: str | None = None) -> TextIO:
         """Get or create the file handle for an agent."""
         if agent_id in self.agent_files:
             return self.agent_files[agent_id]
@@ -530,7 +531,9 @@ class AgentNarrativeLogger:
 
         return False
 
-    def _write_line(self, agent_id: str, content: str, agent_name: str | None = None):
+    def _write_line(
+        self, agent_id: str, content: str, agent_name: str | None = None
+    ) -> None:
         """Write a line to the agent's log."""
         file_handle = self._get_agent_file(agent_id, agent_name)
 
@@ -544,11 +547,11 @@ class AgentNarrativeLogger:
 
     def log_agent_monologue(
         self, agent_id: str, monologue: str, agent_name: str | None = None
-    ):
+    ) -> None:
         """Log the agent's internal monologue (what it's thinking)."""
         self._write_line(agent_id, f"💭 {monologue}", agent_name)
 
-    def log_agent_awakening(self, agent_id: str, agent_name: str, reason: str):
+    def log_agent_awakening(self, agent_id: str, agent_name: str, reason: str) -> None:
         """Log when an agent wakes up."""
         self._write_line(agent_id, f"💡 I'm awake! {reason}", agent_name)
 
@@ -559,7 +562,7 @@ class AgentNarrativeLogger:
         subject: str,
         content: str,
         agent_name: str | None = None,
-    ):
+    ) -> None:
         """Log when an agent receives mail."""
         self._write_line(agent_id, f"\n📬 Received mail from {from_entity}", agent_name)
         if subject:
@@ -568,7 +571,7 @@ class AgentNarrativeLogger:
 
     def log_agent_thinking(
         self, agent_id: str, thought: str, agent_name: str | None = None
-    ):
+    ) -> None:
         """Log what the agent is thinking."""
         self._write_line(agent_id, f"\n🤔 {thought}", agent_name)
 
@@ -579,7 +582,7 @@ class AgentNarrativeLogger:
         purpose: str,
         args: dict[str, Any],
         agent_name: str | None = None,
-    ):
+    ) -> None:
         """Log when an agent uses a tool."""
         # Format tool use in a narrative way
         tool_descriptions = {
@@ -618,7 +621,7 @@ class AgentNarrativeLogger:
         success: bool,
         result: Any,
         agent_name: str | None = None,
-    ):
+    ) -> None:
         """Log the result of a tool use."""
         if success:
             result_str = (
@@ -631,7 +634,7 @@ class AgentNarrativeLogger:
 
     def log_agent_sleeping(
         self, agent_id: str, reason: str, agent_name: str | None = None
-    ):
+    ) -> None:
         """Log when an agent goes to sleep."""
         self._write_line(agent_id, f"\n😴 Going to sleep. {reason}", agent_name)
 
@@ -642,7 +645,7 @@ class AgentNarrativeLogger:
         new_state: str,
         reason: str,
         agent_name: str | None = None,
-    ):
+    ) -> None:
         """Log when an agent changes state."""
         state_icons = {"IDLE": "💤", "ACTIVE": "⚡", "STOPPED": "🛑"}
         old_icon = state_icons.get(old_state, "❓")
@@ -653,13 +656,15 @@ class AgentNarrativeLogger:
             agent_name,
         )
 
-    def log_error(self, agent_id: str, error: str, agent_name: str | None = None):
+    def log_error(
+        self, agent_id: str, error: str, agent_name: str | None = None
+    ) -> None:
         """Log an error."""
         self._write_line(agent_id, f"\n❌ Error: {error}", agent_name)
 
     def log_system_prompt(
         self, agent_id: str, system_prompt: str, agent_name: str | None = None
-    ):
+    ) -> None:
         """Log the agent's system prompt for transparency."""
         self._write_line(agent_id, "📋 SYSTEM PROMPT:", agent_name)
         self._write_line(agent_id, f"{'─' * 50}", agent_name)
@@ -678,7 +683,7 @@ class AgentNarrativeLogger:
         capabilities: str | None = None,
         context_limit: int | None = None,
         agent_name: str | None = None,
-    ):
+    ) -> None:
         """Log the agent's AI model configuration."""
         self._write_line(agent_id, "🤖 MODEL CONFIGURATION:", agent_name)
         self._write_line(agent_id, f"   Model: {model_name}", agent_name)
@@ -692,14 +697,14 @@ class AgentNarrativeLogger:
             self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
         self._write_line(agent_id, "", agent_name)
 
-    def close(self):
+    def close(self) -> None:
         """Close all open file handles."""
         for file_handle in self.agent_files.values():
             if not file_handle.closed:
                 file_handle.close()
         self.agent_files.clear()
 
-    def __del__(self):
+    def __del__(self) -> None:
         """Ensure files are closed on deletion."""
         self.close()
 
