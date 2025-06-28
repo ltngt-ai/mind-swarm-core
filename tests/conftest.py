@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from mindswarm.core.logging import setup_logging
 from mindswarm.runtime import RuntimeLoader, RuntimeRegistry
 

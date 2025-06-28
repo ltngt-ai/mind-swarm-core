@@ -127,7 +127,7 @@ class OpenRouterAIService(AIService):
         except requests.exceptions.RequestException as e:
             raise OpenRouterConnectionError(f"Network error: {e}") from e
 
-    async def stream_chat_completion(  # type: ignore[override]
+    async def stream_chat_completion(  # type: ignore[override,misc]
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,

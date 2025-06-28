@@ -33,7 +33,9 @@ class TestRuntimeLoader:
         """Create a loader instance with temp directory."""
         return RuntimeLoader([temp_runtime_dir])
 
-    def create_test_agent_type(self, runtime_path: Path, agent_type_id: str) -> dict[str, Any]:
+    def create_test_agent_type(
+        self, runtime_path: Path, agent_type_id: str
+    ) -> dict[str, Any]:
         """Create a test agent type file."""
         agent_type_data = {
             "agent_type": agent_type_id,

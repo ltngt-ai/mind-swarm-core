@@ -115,7 +115,7 @@ class AIConfigSchema(BaseModel):
         }
     }
 
-    @field_validator("provider")
+    @field_validator("provider")  # type: ignore[misc]
     @classmethod
     def validate_provider(cls, v: str) -> str:
         """Validate provider is supported."""
@@ -129,7 +129,7 @@ class AIConfigSchema(BaseModel):
             )
         return v
 
-    @field_validator("model_id")
+    @field_validator("model_id")  # type: ignore[misc]
     @classmethod
     def validate_model_id(cls, v: str) -> str:
         """Validate model ID format."""
@@ -140,7 +140,7 @@ class AIConfigSchema(BaseModel):
             raise ValueError("Model ID too long (max 100 characters)")
         return v
 
-    @model_validator(mode="after")
+    @model_validator(mode="after")  # type: ignore[misc]
     def validate_token_limits(self) -> "AIConfigSchema":
         """Validate token limits are reasonable."""
         if self.max_tokens and self.reasoning.max_tokens:

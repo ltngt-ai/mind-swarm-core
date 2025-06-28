@@ -379,9 +379,7 @@ class MailboxSystem:
 
         # Trace message flow
         try:
-            from mindswarm.core.message_flow_tracer import (
-                trace_mail_sent,
-            )
+            from mindswarm.core.message_flow_tracer import trace_mail_sent
 
             trace_mail_sent(
                 mail_id=mail.message_id,
