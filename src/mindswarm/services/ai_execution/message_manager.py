@@ -127,7 +127,7 @@ class MessageManager:
         # Validate message structure
         for i, msg in enumerate(messages):
             if not isinstance(msg, dict):
-                return False, f"Message {i} is not a dictionary"
+                return False, f"Message {i} is not a dictionary"  # type: ignore[unreachable]
             if "role" not in msg:
                 return False, f"Message {i} missing 'role' field"
             if "content" not in msg:

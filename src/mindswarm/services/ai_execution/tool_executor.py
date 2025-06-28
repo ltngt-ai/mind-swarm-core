@@ -123,16 +123,17 @@ class ToolExecutor:
         results = await asyncio.gather(*tasks, return_exceptions=True)
 
         # Convert exceptions to error results
-        processed_results = []
+        processed_results: list[dict[str, Any]] = []
         for i, result in enumerate(results):
             if isinstance(result, Exception):
-                error_result = {
+                error_result: dict[str, Any] = {
                     "tool_call_id": tool_calls[i].get("id"),
                     "error": str(result),
                 }
                 processed_results.append(error_result)
             else:
-                processed_results.append(result)
+                # Result is already a proper dict from _execute_single_tool
+                processed_results.append(result)  # type: ignore[arg-type]
 
         return processed_results
 
