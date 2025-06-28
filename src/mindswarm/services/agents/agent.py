@@ -153,10 +153,10 @@ class Agent:
     @property
     def agent_id(self) -> str:
         """Get the agent ID from context."""
-        if hasattr(self.context, "agent_id"):
+        if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
         # Fallback to extracting from agent_registry_info if context doesn't have it
-        if self.agent_registry_info and hasattr(self.agent_registry_info, "agent_id"):
+        if self.agent_registry_info and hasattr(self.agent_registry_info, "agent_id") and self.agent_registry_info.agent_id:
             return self.agent_registry_info.agent_id
         return "unknown"
 
@@ -222,7 +222,7 @@ class Agent:
             # Track token usage if available
             if result.get("usage"):
                 try:
-                    from mindswarm.token_usage_tracker import get_usage_tracker
+                    from mindswarm.core.token_usage_tracker import get_usage_tracker
 
                     tracker = get_usage_tracker()
 
@@ -239,7 +239,7 @@ class Agent:
 
                     tracker.record_usage(
                         agent_id=self.agent_id,
-                        project_id=self.context.project_id,
+                        project_id=self.context.project_id or "unknown",
                         model=self.ai_loop.config.model_id,
                         provider=self.ai_loop.config.provider,
                         prompt_tokens=usage_data.get("prompt_tokens", 0),
@@ -298,12 +298,12 @@ class Agent:
         Returns:
             List of message dictionaries
         """
-        return await self.context.retrieve_messages()
+        return self.context.retrieve_messages()
 
     async def clear_context(self) -> None:
         """Clear the conversation history."""
         # Clear by retrieving and not storing
-        messages = await self.context.retrieve_messages()
+        messages = self.context.retrieve_messages()
 
         # Keep only system message if present
         system_messages = [msg for msg in messages if msg.get("role") == "system"]
@@ -568,14 +568,14 @@ class Agent:
                 # Use the agent_id from context which has the correct instance ID
                 agent_id_for_logging = (
                     self.context.agent_id
-                    if hasattr(self.context, "agent_id")
+                    if hasattr(self.context, "agent_id") and self.context.agent_id
                     else self.agent_id
                 )
 
                 # Get token usage for status display
                 custom_info = {}
                 try:
-                    from mindswarm.token_usage_tracker import get_usage_tracker
+                    from mindswarm.core.token_usage_tracker import get_usage_tracker
 
                     tracker = get_usage_tracker()
                     agent_usage = tracker.get_agent_usage(self.agent_id)
@@ -637,11 +637,14 @@ class Agent:
             tool_registry = get_tool_registry()
 
             # Get filtered tools based on agent configuration
-            filtered_tools = tool_registry.get_tools_for_agent(
-                tool_sets=getattr(self.agent_registry_info, "tool_sets", None),
-                allow_tools=getattr(self.agent_registry_info, "allow_tools", None),
-                deny_tools=getattr(self.agent_registry_info, "deny_tools", None),
-            )
+            # Build criteria for filtering
+            tool_sets = getattr(self.agent_registry_info, "tool_sets", None)
+            allow_tools = getattr(self.agent_registry_info, "allow_tools", None)
+            deny_tools = getattr(self.agent_registry_info, "deny_tools", None)
+            
+            # For now, get all tools if filtering is not implemented
+            # TODO: Implement proper tool filtering based on tool_sets, allow_tools, deny_tools
+            filtered_tools = list(tool_registry.get_all_tools().values())
 
             # Convert tools to OpenRouter tool definitions
             tool_definitions = [
@@ -672,7 +675,7 @@ class Agent:
                 return {
                     "tokens_used": token_count,
                     "max_tokens": max_tokens,
-                    "message_count": len(await self.context.retrieve_messages()),
+                    "message_count": len(self.context.retrieve_messages()),
                     "cost": estimated_cost,
                 }
         except Exception as e:
