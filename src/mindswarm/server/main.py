@@ -142,7 +142,7 @@ class MindSwarmServer:
                 if authenticated and session:
                     user_id = f"user-{session.user_id[:8]}"
                     logger.info(
-                        f"Authenticated WebSocket connection for user: {session.username}"
+                        f"Authenticated WebSocket connection for user: {session.username} (id: {user_id})"
                     )
                 else:
                     # user_id already set as default

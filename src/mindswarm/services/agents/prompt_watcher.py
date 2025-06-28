@@ -185,9 +185,6 @@ class PromptWatcher:
                 )
                 return
 
-            # Extract the actual prompt content
-            content = yaml_content["content"]
-
             # Legacy shared component loading disabled
             logger.debug(
                 f"Legacy shared component loading disabled for: {component_path}"
