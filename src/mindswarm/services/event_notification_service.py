@@ -4,7 +4,7 @@ Event Notification Service for MindSwarm.
 Handles event subscriptions and notifications for agents and UI components.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 from mindswarm.core.logging import get_logger
@@ -15,7 +15,7 @@ logger = get_logger(__name__)
 class EventNotificationService:
     """Service for managing event subscriptions and notifications."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the event notification service."""
         self.subscriptions: dict[str, set[str]] = (
             {}
@@ -23,32 +23,34 @@ class EventNotificationService:
         self.subscribers: dict[str, dict[str, Any]] = (
             {}
         )  # subscriber_id -> subscriber info
-        self.callbacks: dict[str, Callable] = {}  # subscriber_id -> callback function
+        self.callbacks: dict[str, Callable[..., Any]] = {}  # subscriber_id -> callback function
 
-    def subscribe(self, subscriber_id: str, event_types, callback: Callable = None):
+    def subscribe(self, subscriber_id: str, event_types: str | Iterable[str], callback: Callable[..., Any] | None = None) -> None:
         """Subscribe to event types."""
         # Handle both string and list inputs
         if isinstance(event_types, str):
-            event_types = [event_types]
+            event_types_list = [event_types]
         elif not isinstance(event_types, list):
-            event_types = list(event_types)
+            event_types_list = list(event_types)
+        else:
+            event_types_list = event_types
 
         self.subscribers[subscriber_id] = {
-            "event_types": event_types,
+            "event_types": event_types_list,
             "callback": callback,
         }
 
-        if callback:
+        if callback is not None:
             self.callbacks[subscriber_id] = callback
 
-        for event_type in event_types:
+        for event_type in event_types_list:
             if event_type not in self.subscriptions:
                 self.subscriptions[event_type] = set()
             self.subscriptions[event_type].add(subscriber_id)
 
-        logger.info(f"Subscribed {subscriber_id} to events: {event_types}")
+        logger.info(f"Subscribed {subscriber_id} to events: {event_types_list}")
 
-    def unsubscribe(self, subscriber_id: str):
+    def unsubscribe(self, subscriber_id: str) -> int:
         """Unsubscribe from all events."""
         if subscriber_id not in self.subscribers:
             return 0
@@ -75,7 +77,7 @@ class EventNotificationService:
         logger.info(f"Unsubscribed {subscriber_id} from all events")
         return removed_count
 
-    def notify(self, event_type: str, event_data: dict[str, Any]):
+    def notify(self, event_type: str, event_data: dict[str, Any]) -> None:
         """Notify all subscribers of an event."""
         if event_type not in self.subscriptions:
             return

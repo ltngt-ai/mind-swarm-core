@@ -6,20 +6,8 @@ from .factory import AIProviderFactory
 # Import providers to register them
 from .openrouter import OpenRouterAIService
 
-# from .claude_max import ClaudeMaxAIService  # Disabled - failed experiment
-
 # Register default providers
 AIProviderFactory.register_provider("openrouter", OpenRouterAIService)
-# AIProviderFactory.register_provider("claude_max", ClaudeMaxAIService)  # Disabled
-
-# Register Claude CLI wrapper provider (fallback) if SDK is available
-try:
-    from .claude_cli_wrapper import ClaudeCliWrapperAIService
-
-    AIProviderFactory.register_provider("claude_cli", ClaudeCliWrapperAIService)
-except ImportError:
-    # claude-code-sdk not installed
-    pass
 
 
 # Register with model registry when available
@@ -43,13 +31,4 @@ __all__ = [
     "AIStreamChunk",
     "AIProviderFactory",
     "OpenRouterAIService",
-    # "ClaudeMaxAIService",  # Disabled - failed experiment
 ]
-
-# Add ClaudeCliWrapperAIService to __all__ if available
-try:
-    from .claude_cli_wrapper import ClaudeCliWrapperAIService
-
-    __all__.append("ClaudeCliWrapperAIService")
-except ImportError:
-    pass

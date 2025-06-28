@@ -5,9 +5,9 @@ Pydantic validation while maintaining backward compatibility.
 """
 
 import logging
-from typing import Any
+from typing import Any, Literal, cast
 
-from pydantic import ValidationError
+from pydantic import SecretStr, ValidationError
 
 from mindswarm.schemas.ai_config_schema import AIConfigSchema, ReasoningConfig
 
@@ -39,19 +39,19 @@ class ValidatedAIConfig:
 
         Maintains the same signature as AIConfig for compatibility.
         """
-        # Build reasoning config
+        # Build reasoning config with proper typing
         reasoning = ReasoningConfig(
-            strategy=reasoning_strategy,
+            strategy=cast(Literal["auto", "force", "disable"], reasoning_strategy),
             max_tokens=max_reasoning_tokens,
             store_traces=store_reasoning,
-            format_preference=reasoning_format,
+            format_preference=cast(Literal["text", "structured"], reasoning_format),
         )
 
         # Create validated schema
         try:
             self._schema = AIConfigSchema(
                 provider=provider,
-                api_key=api_key,
+                api_key=SecretStr(api_key),
                 model_id=model_id,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -118,11 +118,11 @@ class ValidatedAIConfig:
         """Convert to dictionary format."""
         return self._schema.to_legacy_config()
 
-    def update(self, **kwargs) -> "ValidatedAIConfig":
+    def update(self, **kwargs: Any) -> "ValidatedAIConfig":
         """Update configuration with validation.
 
         Returns:
-            Self for chaining
+            New ValidatedAIConfig instance with updated values
         """
         # Get current values
         current = self.to_dict()
@@ -130,9 +130,8 @@ class ValidatedAIConfig:
         # Update with new values
         current.update(kwargs)
 
-        # Recreate with validation
-        self.__init__(**current)
-        return self
+        # Create new instance with validation
+        return ValidatedAIConfig(**current)
 
     def __repr__(self) -> str:
         return f"ValidatedAIConfig(provider='{self.provider}', model_id='{self.model_id}', reasoning='{self.reasoning_strategy}', ...)"

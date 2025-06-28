@@ -28,7 +28,7 @@ class AIProviderFactory:
         Register a new AI provider.
 
         Args:
-            name: Provider identifier (e.g., "openrouter", "claude_max")
+            name: Provider identifier (e.g., "openrouter", "anthropic")
             provider_class: Class implementing AIService interface
         """
         if not issubclass(provider_class, AIService):

@@ -119,7 +119,7 @@ class AIConfigSchema(BaseModel):
     @classmethod
     def validate_provider(cls, v: str) -> str:
         """Validate provider is supported."""
-        supported = ["openrouter", "claude_max", "claude_cli", "anthropic", "openai"]
+        supported = ["openrouter", "anthropic", "openai"]
         if v not in supported:
             # Allow unknown providers but log warning
             import logging
