@@ -5,6 +5,46 @@ Provides a singleton registry for all core services, ensuring tools and other
 components can access properly initialized service instances.
 """
 
+from typing import Any, TypeVar
+
+from mindswarm.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+T = TypeVar("T")
+
+
+class ServiceRegistry:
+    """Registry for managing service instances."""
+
+    _instance = None
+
+    def __new__(cls):
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
+        return cls._instance
+
+    def __init__(self):
+        if self._initialized:
+            return
+
+        self._services: dict[type, Any] = {}
+        self._initialized = True
+        logger.debug("Initialized service registry")
+
+    def register(self, service_type: type[T], instance: T) -> None:
+        """
+        Register a service instance.
+
+        Args:
+            service_type: The type/class of the service
+            instance: The service instance
+        """
+        self._services[service_type] = instance
+        logger.debug(f"Registered service: {service_type.__name__}")
+
+    def get(self, service_type: type[T]) -> T | None:
         """
         Get a service instance by type.
 

@@ -22,7 +22,7 @@ class ToolRegistry:
 
     def __new__(cls):
         if cls._instance is None:
-            cls._instance = super(ToolRegistry, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             cls._instance._initialized = False
         return cls._instance
 
@@ -76,7 +76,7 @@ class ToolRegistry:
 
     def get_tools_by_category(self, category: str) -> list[BaseTool]:
         """Get all tools in a specific category."""
-        return [
+        tools = [
             tool
             for tool in self._registered_tools.values()
             if tool.category == category
@@ -165,7 +165,6 @@ class ToolRegistry:
 
         return "\n".join(sections)
 
-<<<<<<< HEAD
     def get_all_tool_definitions(self) -> list[dict[str, Any]]:
         """
         Returns a list of OpenAI-compatible JSON definitions for all tools.
