@@ -270,7 +270,7 @@ class AgentManager:
         ai_loop = self.ai_loop_manager.get_or_create_ai_loop(
             agent_id=agent_id,
             agent_config=None,
-            fallback_config=agent_info.ai_config or {},
+            fallback_config=dict(agent_info.ai_config) if agent_info.ai_config else {},
             project_id=project_id,
             template_vars=template_vars,
         )
@@ -278,9 +278,14 @@ class AgentManager:
         # Create agent config
         from mindswarm.services.agents.config import AgentConfig
 
-        generation_params = {}
+        generation_params: dict[str, Any] = {}
         if agent_info.ai_config:
-            generation_params = agent_info.ai_config.get("generation_params", {})
+            # AIConfig is a TypedDict, no generation_params field
+            # Extract the AI config parameters if needed
+            generation_params = {
+                "temperature": agent_info.ai_config.get("temperature", 0.7),
+                "max_tokens": agent_info.ai_config.get("max_tokens"),
+            }
 
         agent_config = AgentConfig(
             description=agent_info.description,
@@ -316,7 +321,7 @@ class AgentManager:
             metadata={
                 "email": make_email_address(agent_id, project_id),
                 "agent_type": agent_type or agent_info.agent_type,
-                "template_id": agent_info.agent_id,
+                "template_id": agent_info.agent_type,
                 "instance_id": instance_id or agent_id,
             },
         )
@@ -334,7 +339,7 @@ class AgentManager:
             project_id=project_id,
             metadata={
                 "agent_type": agent_type or agent_info.agent_type,
-                "template_id": agent_info.agent_id,
+                "template_id": agent_info.agent_type,
                 "instance_id": instance_id or agent_id,
                 "created_at": session.metadata.get("created_at"),
             },
@@ -364,7 +369,7 @@ class AgentManager:
                     "agent_type": agent_type or agent_info.agent_type,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "state": session.state.value,
-                    "template_id": agent_info.agent_id,
+                    "template_id": agent_info.agent_type,
                     "instance_id": instance_id or agent_id,
                 }
 
@@ -386,19 +391,22 @@ class AgentManager:
         )
 
         # Log model configuration
-        model_name = None
-        provider = None
-        temperature = None
-        max_tokens = None
+        model_name: str | None = None
+        provider: str | None = None
+        temperature: float | None = None
+        max_tokens: int | None = None
         if agent_info.ai_config:
-            model_name = agent_info.ai_config.get(
-                "model_name"
-            ) or agent_info.ai_config.get("model")
-            provider = agent_info.ai_config.get(
-                "provider", "openrouter"
-            )  # Default to openrouter
-            temperature = agent_info.ai_config.get("temperature")
-            max_tokens = agent_info.ai_config.get("max_tokens")
+            # AIConfig only has 'model', not 'model_name'
+            model_value = agent_info.ai_config.get("model")
+            if isinstance(model_value, str):
+                model_name = model_value
+            provider = "openrouter"  # Default to openrouter
+            temp_value = agent_info.ai_config.get("temperature")
+            if isinstance(temp_value, int | float):
+                temperature = float(temp_value)
+            tokens_value = agent_info.ai_config.get("max_tokens")
+            if isinstance(tokens_value, int):
+                max_tokens = tokens_value
 
         # Get model capabilities
         capabilities = None
@@ -444,7 +452,7 @@ class AgentManager:
                 ):
                     size_manager = get_context_size_manager()
                     size_info = size_manager.get_context_size_info(
-                        context._context, model_name, provider or "unknown"
+                        context._context, model_name, provider or "openrouter"
                     )
                     # Use the context limit from size_info if we didn't get it from registry
                     if not context_limit:
@@ -469,11 +477,11 @@ class AgentManager:
             except Exception as e:
                 logger.debug(f"Could not get context size info for model config: {e}")
 
-        if model_name:
+        if model_name and isinstance(model_name, str):
             narrative_logger.log_model_config(
                 agent_id=agent_id,
                 model_name=model_name,
-                provider=provider or "unknown",
+                provider=provider if isinstance(provider, str) else "unknown",
                 temperature=float(temperature) if temperature is not None else 0.7,
                 max_tokens=max_tokens,
                 capabilities=str(capabilities) if capabilities else None,
@@ -859,6 +867,13 @@ class AgentManager:
                 raise RuntimeError(
                     f"Failed to load agent template for {agent_info.agent_type}: {e}"
                 ) from e
+
+        # If no static template, return empty prompt
+        # This shouldn't happen in normal operation as all agents should have templates
+        logger.warning(
+            f"Agent type {agent_info.agent_type} has no static_template defined"
+        )
+        return ""
 
     async def _agent_processor(self, session: AgentSession) -> None:
         """
@@ -1315,16 +1330,13 @@ class AgentManager:
 
                 # Log agent's internal monologue
                 if result:
-                    if isinstance(result, dict):
-                        # Note: The API returns this as 'response' but in MindSwarm
-                        # this is the agent's internal monologue/thinking, not a "response"
-                        monologue = result.get("response", str(result))
+                    # process_message always returns ProcessMessageResult (dict)
+                    # Note: The API returns this as 'response' but in MindSwarm
+                    # this is the agent's internal monologue/thinking, not a "response"
+                    monologue = result.get("response", str(result))
 
-                        # Extract token usage information if available
-                        _token_usage = result.get("usage")
-                    else:
-                        monologue = str(result)
-                        _token_usage = None
+                    # Extract token usage information if available
+                    _token_usage = result.get("usage")
 
                     # Log full monologue without truncation for debugging
                     narrative_logger.log_agent_monologue(

@@ -103,7 +103,7 @@ class AILoopFactory:
 
         # Register provider instance with model registry for dynamic capability discovery
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             model_registry = get_model_registry()
 

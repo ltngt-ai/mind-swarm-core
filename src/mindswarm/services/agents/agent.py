@@ -192,13 +192,6 @@ class Agent:
         """Get the agent ID from context."""
         if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
-        # Fallback to extracting from agent_registry_info if context doesn't have it
-        if (
-            self.agent_registry_info
-            and hasattr(self.agent_registry_info, "agent_id")
-            and self.agent_registry_info.agent_id
-        ):
-            return self.agent_registry_info.agent_id
         return "unknown"
 
     async def process_message(
@@ -299,7 +292,7 @@ class Agent:
             if result.get("error"):
                 # Return error information
                 return {
-                    "response": result.get("response"),
+                    "response": result.get("response", ""),
                     "error": result["error"],
                     "finish_reason": result.get("finish_reason", "error"),
                     "agent_state": result.get("agent_state", "IDLE"),
@@ -311,7 +304,7 @@ class Agent:
                     "tool_calls": result["tool_calls"],
                     "finish_reason": result["finish_reason"],
                     "agent_state": result.get("agent_state", "IDLE"),
-                    "usage": result.get("usage"),  # Include usage data
+                    "usage": result.get("usage") or {},  # Include usage data
                 }
             else:
                 # Return full result for consistency
@@ -319,15 +312,15 @@ class Agent:
                     "response": result["response"],
                     "finish_reason": result.get("finish_reason", "stop"),
                     "agent_state": result.get("agent_state", "IDLE"),
-                    "usage": result.get("usage"),  # Include usage data
+                    "usage": result.get("usage") or {},  # Include usage data
                 }
 
         except Exception as e:
             logger.error(f"Error processing message: {e}")
             # Return error information
             return {
-                "response": None,
-                "error": e,
+                "response": "",
+                "error": str(e),
                 "finish_reason": "error",
                 "agent_state": "IDLE",
             }
@@ -777,18 +770,17 @@ class Agent:
             return []
 
         # Convert to list format expected by templates
-        team = []
+        team: list[TeamMember] = []
         for member_id, member_info in team_members_dict.items():
-            team.append(
-                {
-                    "agent_id": member_id,
-                    "email": member_info.get("email", ""),
-                    "role": member_info.get("role", "Unknown"),
-                    "specialty": member_info.get("specialty", ""),
-                    "status": member_info.get("status", "unknown"),
-                    "joined_at": member_info.get("joined_at", ""),
-                }
-            )
+            member: TeamMember = {
+                "agent_id": member_id,
+                "email": member_info.get("email", ""),
+                "role": member_info.get("role", "Unknown"),
+                "specialty": member_info.get("specialty", ""),
+                "status": member_info.get("status", "unknown"),
+                "joined_at": member_info.get("joined_at", ""),
+            }
+            team.append(member)
 
         return team
 

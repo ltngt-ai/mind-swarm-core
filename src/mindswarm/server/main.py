@@ -242,6 +242,12 @@ class MindSwarmServer:
                                 }
                             else:
                                 # For authenticated users, create UI Agent
+                                if not session:
+                                    logger.error(
+                                        "Authenticated but no session - this shouldn't happen"
+                                    )
+                                    continue
+
                                 try:
                                     ui_agent_email = await self.ui_agent_service.create_ui_agent_for_session(
                                         user_id=session.user_id,
@@ -319,8 +325,6 @@ class MindSwarmServer:
                                     to_address=to_address,
                                     subject=mail_data.get("subject", ""),
                                     body=mail_data.get("body", ""),
-                                    headers=mail_data.get("headers", {}),
-                                    raw_content=mail_data.get("raw_content", ""),
                                 )
 
                                 # Send through UI agent service
