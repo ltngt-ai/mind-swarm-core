@@ -35,7 +35,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from enum import Enum
-from typing import Any
+from typing import Any, Callable, Awaitable
 
 from mindswarm.core.logging import get_logger
 
@@ -281,7 +281,7 @@ class MailboxSystem:
         self._notification_handlers: dict[str, Any] = {}
 
         # Agent wake handler - set by agent manager
-        self._agent_wake_handler = None
+        self._agent_wake_handler: Callable[[str], Awaitable[None]] | None = None
 
         # Mailbox registry for validation
         self._registry = MailboxRegistry()
@@ -379,7 +379,7 @@ class MailboxSystem:
 
         # Trace message flow
         try:
-            from mindswarm.core.message_flow_tracer import trace_mail_sent
+            from mindswarm.core.message_flow_tracer import trace_mail_sent  # type: ignore[import-not-found]
 
             trace_mail_sent(
                 mail_id=mail.message_id,
@@ -407,7 +407,7 @@ class MailboxSystem:
 
         # AGENT PATTERN: Wake IDLE agents when mail arrives
         # This is the ONLY place agents are woken up
-        if self._agent_wake_handler and not is_external_address(recipient):
+        if self._agent_wake_handler is not None and not is_external_address(recipient):
             logger.info(
                 f"[MAILBOX_WAKE] Agent wake handler exists for '{recipient}', checking if wake needed"
             )
@@ -419,7 +419,9 @@ class MailboxSystem:
                     asyncio.get_running_loop()
                     # We're in an async context, create a task
                     logger.info(f"[MAILBOX_WAKE] Creating wake task for '{recipient}'")
-                    task = asyncio.create_task(self._agent_wake_handler(recipient))
+                    # _agent_wake_handler is async function, call it to get coroutine
+                    coro = self._agent_wake_handler(recipient)
+                    task: asyncio.Task[None] = asyncio.create_task(coro)  # type: ignore[arg-type]
                     logger.info(
                         f"[MAILBOX_WAKE] Wake task created for '{recipient}': {task}"
                     )
@@ -592,7 +594,11 @@ class MailboxSystem:
                     break
 
         # Send the reply
-        return self.send_mail(reply)
+        result = self.send_mail(reply)
+        if isinstance(result, MailSuccess):
+            return result.message_id
+        else:
+            raise ValueError(f"Failed to send reply: {result.message if isinstance(result, MailError) else 'Unknown error'}")
 
     def get_mail(self, message_id: str) -> Mail | None:
         """Get a specific mail message by ID.

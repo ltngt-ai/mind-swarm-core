@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client
+from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client  # type: ignore[import-not-found]
 from mindswarm.tools.base_tool import BaseTool
 from mindswarm.tools.tool_registry import get_tool_registry
 
@@ -47,7 +47,7 @@ class MCPToolAdapter(BaseTool):
         """Get parameters schema."""
         return self.mcp_parameters
 
-    async def execute_async(self, **kwargs) -> dict[str, Any]:
+    async def execute_async(self, **kwargs: Any) -> dict[str, Any]:
         """Execute the MCP tool."""
         try:
             result = await self.mcp_client.call_tool(self.mcp_tool_name, kwargs)
@@ -74,7 +74,7 @@ class AgentMCPIntegration:
     3. Managing MCP tool adapters
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize MCP integration."""
         self._mcp_clients: dict[str, MindSwarmMCPTransportClient] = {}
         self._mcp_tool_adapters: dict[str, MCPToolAdapter] = {}
@@ -122,7 +122,7 @@ class AgentMCPIntegration:
 
     async def _discover_and_register_tools(
         self, client: MindSwarmMCPTransportClient, server_name: str, agent_id: str
-    ):
+    ) -> None:
         """Discover tools from MCP server and register them."""
         try:
             # List available tools
@@ -157,7 +157,7 @@ class AgentMCPIntegration:
         except Exception as e:
             logger.error(f"Failed to discover tools from {server_name}: {e}")
 
-    def set_agent_mcp_permissions(self, agent_id: str, allowed_servers: list[str]):
+    def set_agent_mcp_permissions(self, agent_id: str, allowed_servers: list[str]) -> None:
         """Set which MCP servers an agent can connect to.
 
         Args:

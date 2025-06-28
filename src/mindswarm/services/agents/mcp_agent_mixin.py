@@ -7,7 +7,7 @@ AI systems to discover and use agent capabilities.
 from typing import TYPE_CHECKING, Any, Protocol
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server
+from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server  # type: ignore[import-not-found]
 
 if TYPE_CHECKING:
 
@@ -44,8 +44,8 @@ class MCPAgentMixin:
         """
         from typing import cast
 
-        if TYPE_CHECKING:
-            self = cast("AgentProtocol", self)
+        # Type checking hint for mypy
+        agent_self = cast("AgentProtocol", self) if TYPE_CHECKING else self
 
         if self._mcp_enabled:
             logger.warning(
@@ -55,8 +55,8 @@ class MCPAgentMixin:
 
         try:
             # Get agent info for tool configuration
-            agent_info = getattr(self, "agent_registry_info", None)
-            agent_id = getattr(self, "agent_id", "unknown")
+            agent_info = getattr(agent_self, "agent_registry_info", None) if TYPE_CHECKING else getattr(self, "agent_registry_info", None)
+            agent_id = getattr(agent_self, "agent_id", "unknown") if TYPE_CHECKING else getattr(self, "agent_id", "unknown")
             if not agent_info:
                 logger.error(f"No agent registry info for {agent_id}")
                 return False
@@ -112,6 +112,9 @@ class MCPAgentMixin:
         if not self._mcp_enabled:
             return {"enabled": False, "message": "MCP not enabled for this agent"}
 
+        if self._mcp_config is None:
+            return {"enabled": True, "config": None, "error": "MCP config not available"}
+        
         return {
             "enabled": True,
             "config": self._mcp_config,
