@@ -153,12 +153,11 @@ class ContinuationHandler:
 
                 # Log to narrative logger
                 agent_id = self.agent_context.get("agent_id", "unknown")
-                agent_name = self.agent_context.get("agent_name")
                 narrative_logger = get_narrative_logger()
                 narrative_logger.log_error(
                     agent_id,
                     f"FATAL: Exceeded maximum continuations ({MAX_CONTINUATIONS})",
-                    agent_name,
+                    None,  # agent_name not in AgentContext
                 )
                 break
 

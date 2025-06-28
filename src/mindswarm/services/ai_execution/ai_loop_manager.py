@@ -100,7 +100,7 @@ class AILoopManager:
             logger.debug(f"Config dict for agent {agent_id}: {config_dict}")
             loop_config = self._create_config_from_dict(config_dict)
             logger.info(
-                f"Using default config for {agent_id}: model={loop_config.model}, "
+                f"Using default config for {agent_id}: model={loop_config.model_id}, "
                 f"provider={loop_config.provider}, has_api_key={bool(loop_config.api_key)}"
             )
 
@@ -266,7 +266,8 @@ class AILoopManager:
             Dictionary mapping agent_id to model name
         """
         return {
-            agent_id: entry.config.model for agent_id, entry in self._ai_loops.items()
+            agent_id: entry.config.model_id
+            for agent_id, entry in self._ai_loops.items()
         }
 
     def cleanup(self) -> None:

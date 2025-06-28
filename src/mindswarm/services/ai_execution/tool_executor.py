@@ -126,9 +126,11 @@ class ToolExecutor:
         processed_results = []
         for i, result in enumerate(results):
             if isinstance(result, Exception):
-                processed_results.append(
-                    {"tool_call_id": tool_calls[i].get("id"), "error": str(result)}
-                )
+                error_result = {
+                    "tool_call_id": tool_calls[i].get("id"),
+                    "error": str(result),
+                }
+                processed_results.append(error_result)
             else:
                 processed_results.append(result)
 
@@ -200,7 +202,7 @@ class ToolExecutor:
                 tool_name=tool_name,
                 success=True,
                 result=result,
-                agent_name=self.agent_context.get("agent_name"),
+                agent_name=None,  # agent_name not in AgentContext
             )
 
             return {"tool_call_id": tool_id, "output": result}
@@ -221,7 +223,7 @@ class ToolExecutor:
                 tool_name=tool_name,
                 success=False,
                 result=str(e),
-                agent_name=self.agent_context.get("agent_name"),
+                agent_name=None,  # agent_name not in AgentContext
             )
 
             return {"tool_call_id": tool_id, "error": str(e)}

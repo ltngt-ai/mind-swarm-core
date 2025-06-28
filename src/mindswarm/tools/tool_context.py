@@ -104,18 +104,26 @@ class ToolContext:
         if not project_path and template_vars:
             project_path = template_vars.get("project_path")
 
+        # Extract values with proper type handling
+        agent_id = agent_context.get("agent_id", "unknown")
+        agent_email = agent_context.get("agent_email")
+        project_id = agent_context.get("project_id")
+        user_email = agent_context.get("user_email") or template_vars.get("user_email")
+        user_id = agent_context.get("user_id") or template_vars.get("user_id")
+
         return cls(
-            agent_id=agent_context.get("agent_id", "unknown"),
-            agent_name=agent_context.get("agent_name"),
-            agent_email=agent_context.get("agent_email"),
-            project_id=agent_context.get("project_id"),
-            project_path=Path(project_path) if project_path else None,
-            user_email=agent_context.get("user_email")
-            or template_vars.get("user_email"),
-            user_id=agent_context.get("user_id") or template_vars.get("user_id"),
-            current_project_id=agent_context.get("current_project_id"),
-            model_name=agent_context.get("model_name"),
-            metadata=agent_context,
+            agent_id=agent_id if isinstance(agent_id, str) else "unknown",
+            agent_name=None,  # agent_name not in AgentContext
+            agent_email=agent_email if isinstance(agent_email, str) else None,
+            project_id=project_id if isinstance(project_id, str) else None,
+            project_path=Path(project_path)
+            if project_path and isinstance(project_path, str | Path)
+            else None,
+            user_email=user_email if isinstance(user_email, str) else None,
+            user_id=user_id if isinstance(user_id, str) else None,
+            current_project_id=None,  # Not in AgentContext
+            model_name=None,  # Not in AgentContext
+            metadata=dict(agent_context) if isinstance(agent_context, dict) else {},
         )
 
     def to_dict(self) -> dict[str, Any]:

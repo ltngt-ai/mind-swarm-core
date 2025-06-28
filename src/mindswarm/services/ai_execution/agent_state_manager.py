@@ -59,13 +59,11 @@ class AgentStateManager:
 
             # Only log to narrative logger for substantial responses
             agent_id = self.agent_context.get("agent_id", "unknown")
-            agent_name = self.agent_context.get("agent_name", None)
-
             narrative_logger = get_narrative_logger()
             narrative_logger._write_line(
                 agent_id,
                 "\n⚠️ WARNING: No agent state marker found! Defaulting to IDLE",
-                agent_name,
+                None,  # agent_name not in AgentContext
             )
         else:
             # Short response, likely from tool processing - debug only
@@ -114,16 +112,13 @@ class AgentStateManager:
             agent_state: The extracted agent state (CONTINUE or IDLE)
         """
         agent_id = self.agent_context.get("agent_id", "unknown")
-        agent_name = self.agent_context.get("agent_name")
 
         narrative_logger = get_narrative_logger()
 
         # Log the state decision
         if agent_state == "CONTINUE":
             narrative_logger._write_line(
-                agent_id, "\n🔄 Agent wants to CONTINUE processing", agent_name
+                agent_id, "\n🔄 Agent wants to CONTINUE processing", None
             )
         else:
-            narrative_logger._write_line(
-                agent_id, "\n💤 Agent chose to go IDLE", agent_name
-            )
+            narrative_logger._write_line(agent_id, "\n💤 Agent chose to go IDLE", None)
