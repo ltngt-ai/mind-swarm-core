@@ -25,18 +25,47 @@ Related:
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
 
 from mindswarm.context.agent_context import AgentContext
-from mindswarm.core.communication.mailbox import get_mailbox
+from mindswarm.core.communication.mailbox import MailboxSystem, get_mailbox
 from mindswarm.core.logging import get_logger, get_narrative_logger
 from mindswarm.services.agents.config import AgentConfig
-from mindswarm.services.agents.prompts.unified_template_engine import (
-    PromptContext,
-    UnifiedTemplateEngine,
-)
-from mindswarm.services.agents.registry import AgentInfo
+from mindswarm.services.agents.registry import AgentTypeInfo
+from mindswarm.services.agents.template_engine import PromptContext, TemplateEngine
 from mindswarm.services.ai_execution.ai_loop import AILoop
+
+
+class ProcessMessageResult(TypedDict, total=False):
+    """Return type for process_message method."""
+
+    response: str
+    tool_calls: list[dict[str, Any]]  # OpenAI tool call format
+    finish_reason: str
+    agent_state: str
+    usage: dict[str, int]  # Token usage stats
+    error: str
+
+
+class ContextUsage(TypedDict):
+    """Context usage statistics."""
+
+    tokens_used: int
+    max_tokens: int
+    message_count: int
+    cost: float
+
+
+class TeamMember(TypedDict):
+    """Team member information."""
+
+    agent_id: str
+    email: str
+    role: str
+    specialty: str
+    status: str
+    joined_at: str
+
 
 logger = get_logger(__name__)
 
@@ -49,25 +78,32 @@ class Agent:
     """
 
     # Class-level template engine (shared across all agents)
-    _template_engine: UnifiedTemplateEngine | None = None
+    _template_engine: TemplateEngine | None = None
 
     @classmethod
-    def get_template_engine(cls) -> UnifiedTemplateEngine:
+    def get_template_engine(
+        cls, runtime_paths: list[Path] | None = None
+    ) -> TemplateEngine:
         """Get or create the shared template engine."""
         if cls._template_engine is None:
-            # Use the templates directory from constants
-            from mindswarm.utils.constants import TEMPLATES_DIR
+            if not runtime_paths:
+                # This shouldn't happen in normal operation
+                raise RuntimeError("No runtime paths provided for template engine")
 
-            template_dir = TEMPLATES_DIR
-            if not template_dir.exists():
-                logger.warning(f"Template directory not found: {template_dir}")
-                # Fall back to current working directory
-                template_dir = Path.cwd() / "templates"
+            # Use template directories from runtime paths
+            template_dirs = []
+            for runtime_path in runtime_paths:
+                template_dir = runtime_path / "templates"
+                if template_dir.exists():
+                    template_dirs.append(template_dir)
 
-            cls._template_engine = UnifiedTemplateEngine(template_dir)
-            logger.info(
-                f"Initialized unified template engine with path: {template_dir}"
-            )
+            if not template_dirs:
+                raise RuntimeError(
+                    f"No template directories found in runtime paths: {runtime_paths}"
+                )
+
+            cls._template_engine = TemplateEngine(template_dirs)
+            logger.info(f"Initialized template engine with paths: {template_dirs}")
 
         return cls._template_engine
 
@@ -76,7 +112,8 @@ class Agent:
         config: AgentConfig,
         context: AgentContext,
         ai_loop: AILoop,
-        agent_registry_info: AgentInfo | None = None,
+        agent_registry_info: AgentTypeInfo | None = None,
+        runtime_paths: list[Path] | None = None,
     ) -> None:
         """
         Initialize an agent.
@@ -103,11 +140,11 @@ class Agent:
         self.agent_registry_info = agent_registry_info
 
         # Initialize mailbox service reference
-        self._mailbox_service: Any = None
+        self._mailbox_service: MailboxSystem | None = None
 
         # These will be initialized below, but may be None on error
         self.prompt_context: PromptContext | None
-        self.template_engine: UnifiedTemplateEngine | None
+        self.template_engine: TemplateEngine | None
 
         # Initialize unified template support
         try:
@@ -135,7 +172,7 @@ class Agent:
             )
 
             # Get template engine
-            self.template_engine = self.get_template_engine()
+            self.template_engine = self.get_template_engine(runtime_paths)
         except Exception as e:
             logger.error(f"Error initializing unified templates: {e}", exc_info=True)
             # Create minimal prompt context to prevent further errors
@@ -155,13 +192,6 @@ class Agent:
         """Get the agent ID from context."""
         if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
-        # Fallback to extracting from agent_registry_info if context doesn't have it
-        if (
-            self.agent_registry_info
-            and hasattr(self.agent_registry_info, "agent_id")
-            and self.agent_registry_info.agent_id
-        ):
-            return self.agent_registry_info.agent_id
         return "unknown"
 
     async def process_message(
@@ -169,7 +199,7 @@ class Agent:
         message: str,
         on_stream_chunk: Callable[[str], Any] | None = None,
         **kwargs: Any,
-    ) -> Any:
+    ) -> ProcessMessageResult:
         """
         Process a message through the AI loop.
 
@@ -262,7 +292,7 @@ class Agent:
             if result.get("error"):
                 # Return error information
                 return {
-                    "response": result.get("response"),
+                    "response": result.get("response", ""),
                     "error": result["error"],
                     "finish_reason": result.get("finish_reason", "error"),
                     "agent_state": result.get("agent_state", "IDLE"),
@@ -274,7 +304,7 @@ class Agent:
                     "tool_calls": result["tool_calls"],
                     "finish_reason": result["finish_reason"],
                     "agent_state": result.get("agent_state", "IDLE"),
-                    "usage": result.get("usage"),  # Include usage data
+                    "usage": result.get("usage") or {},  # Include usage data
                 }
             else:
                 # Return full result for consistency
@@ -282,15 +312,15 @@ class Agent:
                     "response": result["response"],
                     "finish_reason": result.get("finish_reason", "stop"),
                     "agent_state": result.get("agent_state", "IDLE"),
-                    "usage": result.get("usage"),  # Include usage data
+                    "usage": result.get("usage") or {},  # Include usage data
                 }
 
         except Exception as e:
             logger.error(f"Error processing message: {e}")
             # Return error information
             return {
-                "response": None,
-                "error": e,
+                "response": "",
+                "error": str(e),
                 "finish_reason": "error",
                 "agent_state": "IDLE",
             }
@@ -325,7 +355,7 @@ class Agent:
         """Get the system prompt."""
         return self.config.system_prompt
 
-    def set_mailbox_service(self, mailbox_service: Any) -> None:
+    def set_mailbox_service(self, mailbox_service: "MailboxSystem") -> None:
         """
         Set the mailbox service for dynamic prompt updates.
 
@@ -660,7 +690,7 @@ class Agent:
             # Fallback to all tools on error
             return None
 
-    async def _get_context_usage(self) -> dict[str, Any] | None:
+    async def _get_context_usage(self) -> ContextUsage | None:
         """Get context usage statistics."""
         try:
             if hasattr(self.context, "get_token_count"):
@@ -726,7 +756,7 @@ class Agent:
 
         return None
 
-    async def _get_task_team_members(self) -> list[dict[str, Any]]:
+    async def _get_task_team_members(self) -> list[TeamMember]:
         """Get team members from the task if this agent has a task_id."""
         # Simple: if agent has task_id, load team members from task metadata
         # Templates decide what to display
@@ -740,18 +770,17 @@ class Agent:
             return []
 
         # Convert to list format expected by templates
-        team = []
+        team: list[TeamMember] = []
         for member_id, member_info in team_members_dict.items():
-            team.append(
-                {
-                    "agent_id": member_id,
-                    "email": member_info.get("email", ""),
-                    "role": member_info.get("role", "Unknown"),
-                    "specialty": member_info.get("specialty", ""),
-                    "status": member_info.get("status", "unknown"),
-                    "joined_at": member_info.get("joined_at", ""),
-                }
-            )
+            member: TeamMember = {
+                "agent_id": member_id,
+                "email": member_info.get("email", ""),
+                "role": member_info.get("role", "Unknown"),
+                "specialty": member_info.get("specialty", ""),
+                "status": member_info.get("status", "unknown"),
+                "joined_at": member_info.get("joined_at", ""),
+            }
+            team.append(member)
 
         return team
 

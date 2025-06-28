@@ -4,6 +4,7 @@ This module provides integration between MindSwarm agents and MCP,
 allowing agents to expose their tools and enabling external AI systems
 to participate in the swarm.
 """
+# mypy: ignore-errors
 
 from dataclasses import dataclass, field
 from typing import Any

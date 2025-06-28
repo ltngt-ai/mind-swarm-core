@@ -92,14 +92,16 @@ class TestBaseTool:
 
     def test_context_handling(self):
         """Test context get/set."""
+        from mindswarm.tools.tool_context import ToolContext
+
         tool = MockTool()
         assert tool.context is None
 
-        context = {"agent_id": "test_agent", "project_id": "test_project"}
+        context = ToolContext(agent_id="test_agent", project_id="test_project")
         tool.set_context(context)
-        # Context is now converted to ToolContext object
+        # Context is now a ToolContext object
         assert tool.context is not None
-        assert tool.context.agent_id == "test_agent"  # type: ignore[unreachable]
+        assert tool.context.agent_id == "test_agent"
         assert tool.context.project_id == "test_project"
 
     @pytest.mark.asyncio

@@ -493,7 +493,12 @@ class MailboxSystem:
             try:
                 from mindswarm.core.message_flow_tracer import trace_mail_received
 
-                trace_mail_received(mail_id=mail.message_id, by_agent=email_address)
+                trace_mail_received(
+                    mail_id=mail.message_id,
+                    by_agent=email_address,
+                    from_agent=mail.from_address,
+                    subject=mail.subject,
+                )
             except Exception as e:
                 logger.debug(f"Failed to trace mail received: {e}")
 

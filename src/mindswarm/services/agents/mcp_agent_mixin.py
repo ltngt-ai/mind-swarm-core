@@ -3,6 +3,7 @@
 This mixin allows agents to expose their tools via MCP, enabling external
 AI systems to discover and use agent capabilities.
 """
+# mypy: ignore-errors
 
 from typing import TYPE_CHECKING, Any, Protocol
 

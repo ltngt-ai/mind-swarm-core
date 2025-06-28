@@ -84,9 +84,8 @@ class PromptWatcher:
 
         self.app_path = app_path.resolve()
         self.config_dir = self.app_path / "config"
-        self.tools_config_dir = self.config_dir / "tools"
-        self.prompts_config_dir = self.config_dir / "prompts"
-        self.agents_config_dir = self.config_dir / "agents"
+        # Legacy config directories removed - functionality now in runtime repositories
+        # Keeping minimal config_dir for basic operations
 
         # Cache for loaded content
         self._prompt_cache: dict[str, str] = {}
@@ -114,17 +113,9 @@ class PromptWatcher:
 
         self._observer = Observer()
 
-        # Watch prompts config directory
-        if self.prompts_config_dir.exists():
-            handler = PromptFileHandler(self._handle_file_change)
-            self._observer.schedule(
-                handler, str(self.prompts_config_dir), recursive=True
-            )
-            logger.info(f"Watching prompts config directory: {self.prompts_config_dir}")
-        else:
-            logger.warning(
-                f"Prompts config directory not found: {self.prompts_config_dir}"
-            )
+        # Legacy prompts config directory removed
+        # Prompt watching now handled by runtime repositories
+        logger.debug("Legacy prompts config directory watching disabled")
 
         # Watch config directory
         if self.config_dir.exists():
@@ -134,16 +125,9 @@ class PromptWatcher:
         else:
             logger.warning(f"Config directory not found: {self.config_dir}")
 
-        # Ensure tools config directory exists and watch it specifically
-        if self.tools_config_dir.exists():
-            logger.info(f"Watching tools config directory: {self.tools_config_dir}")
-        else:
-            # Create it if it doesn't exist
-            try:
-                self.tools_config_dir.mkdir(parents=True, exist_ok=True)
-                logger.info(f"Created tools config directory: {self.tools_config_dir}")
-            except Exception as e:
-                logger.warning(f"Could not create tools config directory: {e}")
+        # Legacy tools config directory removed
+        # Tool watching now handled by runtime repositories
+        logger.debug("Legacy tools config directory watching disabled")
 
         self._observer.start()
         self._running = True
@@ -169,73 +153,17 @@ class PromptWatcher:
         Args:
             file_path: Path to the changed file
         """
-        path = Path(file_path)
-
-        # Handle agent YAML changes (individual agent configs or shared components)
-        if path.suffix in [".yaml", ".yml"] and self.agents_config_dir in path.parents:
-            self._reload_agent_yaml(path)
-
-        # Handle prompt YAML changes
-        elif (
-            path.suffix in [".yaml", ".yml"] and self.prompts_config_dir in path.parents
-        ):
-            self._reload_prompt_yaml(path)
-
-        # Handle tool YAML changes
-        elif path.suffix in [".yaml", ".yml"] and self.tools_config_dir in path.parents:
-            self._reload_tool_config(path)
+        # Legacy config directories removed - file watching now handled by runtime repositories
+        logger.debug(f"File change detected in legacy location: {file_path}")
+        logger.debug("Legacy config file watching disabled - use runtime repositories")
 
     def _reload_agent_config(self) -> None:
         """Reload all agent configurations from individual YAML files."""
         try:
-            # Load all agent configs from individual YAML files
-            new_config: dict[str, Any] = {"agents": {}}
-            agents_dir = self.config_dir / "agents"
-
-            for yaml_file in agents_dir.glob("*.yaml"):
-                # Skip shared components and README
-                if yaml_file.stem in ["README"] or yaml_file.parent.name == "shared":
-                    continue
-
-                try:
-                    with open(yaml_file, encoding="utf-8") as f:
-                        agent_data = yaml.safe_load(f)
-
-                    # Extract agent type as the ID
-                    agent_type = agent_data.get("agent_type", "")
-                    if not agent_type:
-                        continue
-
-                    # Map agent_type to ID format expected by rest of system
-                    agent_id = agent_type.replace("_agent", "").upper()
-
-                    # Build agent config
-                    new_config["agents"][agent_id] = {
-                        "agent_type": agent_type,
-                        "name": agent_data.get(
-                            "display_name", agent_type.replace("_", " ").title()
-                        ),
-                        "description": agent_data.get("description", ""),
-                        "prompt_file": yaml_file.name,
-                        "color": agent_data.get("color", "#888888"),
-                        "icon": agent_data.get("icon", "🤖"),
-                        "tool_sets": agent_data.get("tool_sets", []),
-                        "ai_config": agent_data.get("ai_config"),
-                    }
-
-                except Exception as e:
-                    logger.error(f"Failed to load agent config from {yaml_file}: {e}")
-
-            self._agent_config_cache = new_config
-            logger.info(f"✅ Reloaded {len(new_config['agents'])} agent configurations")
-
-            # Log what changed for debugging
-            for agent_id, config in new_config["agents"].items():
-                model = config.get("ai_config", {}).get("model", "unknown")
-                logger.debug(f"  {agent_id}: model={model}")
-
-            # Notify listeners about the change
-            self._notify_agent_config_change()
+            # Legacy agent config loading disabled
+            # Agent configs now loaded from runtime repositories
+            logger.debug("Legacy agent config loading disabled")
+            return
 
         except Exception as e:
             logger.error(f"❌ Failed to reload agent configs: {e}")
@@ -257,36 +185,11 @@ class PromptWatcher:
                 )
                 return
 
-            # Extract the actual prompt content
-            content = yaml_content["content"]
-
-            # Store in cache with relative path as key
-            # For agents/shared/agent_identity.yaml -> "shared/agent_identity"
-            rel_path = component_path.relative_to(self.agents_config_dir)
-            cache_key = "agents/" + str(
-                rel_path.with_suffix("")
-            )  # Remove .yaml extension
-
-            logger.debug(f"Reloading shared component: {component_path}")
-            logger.debug(f"Cache key: {cache_key}")
-
-            # Check if content actually changed
-            old_content = self._prompt_cache.get(cache_key)
-            if old_content == content:
-                logger.debug(f"No actual change in {cache_key}")
-                return
-
-            self._prompt_cache[cache_key] = content
-            logger.info(f"✅ Reloaded shared component: {cache_key}")
-
-            # Log first 100 chars of new content for debugging
-            preview = content[:100].replace("\n", " ")
-            if len(content) > 100:
-                preview += "..."
-            logger.debug(f"  Preview: {preview}")
-
-            # Notify listeners about the change
-            self._notify_prompt_change(cache_key, content)
+            # Legacy shared component loading disabled
+            logger.debug(
+                f"Legacy shared component loading disabled for: {component_path}"
+            )
+            return
 
         except Exception as e:
             logger.error(f"❌ Failed to reload shared component {component_path}: {e}")
@@ -339,9 +242,8 @@ class PromptWatcher:
             # Extract the actual prompt content
             content = yaml_content["content"]
 
-            # Store in cache with relative path as key (e.g., "agents/ui.yaml" -> "agents/ui")
-            rel_path = prompt_path.relative_to(self.prompts_config_dir)
-            cache_key = str(rel_path.with_suffix(""))  # Remove .yaml extension
+            # Store in cache with relative path as key
+            cache_key = str(prompt_path.stem)  # Just use the filename without extension
 
             logger.debug(f"Reloading YAML prompt file: {prompt_path}")
             logger.debug(f"Cache key: {cache_key}")
@@ -435,17 +337,9 @@ class PromptWatcher:
         if prompt_file in self._prompt_cache:
             return self._prompt_cache[prompt_file]
 
-        # Try to load it from YAML - first check agents dir, then prompts dir
-        if prompt_file.startswith("agents/"):
-            yaml_path = self.config_dir / f"{prompt_file}.yaml"
-            if yaml_path.exists():
-                self._reload_agent_yaml(yaml_path)
-                return self._prompt_cache.get(prompt_file)
-        else:
-            yaml_path = self.prompts_config_dir / f"{prompt_file}.yaml"
-            if yaml_path.exists():
-                self._reload_prompt_yaml(yaml_path)
-                return self._prompt_cache.get(prompt_file)
+        # Legacy YAML loading disabled - prompts now loaded from runtime repositories
+        logger.debug(f"Legacy prompt loading disabled for: {prompt_file}")
+        logger.debug("Prompts now loaded from runtime repositories")
 
         return None
 

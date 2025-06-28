@@ -59,7 +59,7 @@ class ComponentValidator:
         """Load schemas from a runtime repository."""
         # Map directory names to schema keys
         component_mappings = {
-            "agent_types": "agent",
+            "agent_types": "agent_type",
             "tools": "tool",
             "templates": "template",
             "knowledge_packs": "knowledge",
@@ -89,16 +89,19 @@ class ComponentValidator:
         # Agent type schema (not agent instance)
         self._schemas["agent_type"] = {
             "type": "object",
-            "required": ["agent_type", "name", "description", "system_prompt"],
+            "required": ["agent_type", "description"],
             "properties": {
                 "agent_type": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
-                "name": {"type": "string"},
                 "description": {"type": "string"},
-                "system_prompt": {"type": "string"},
-                "tools": {"type": "array", "items": {"type": "string"}},
+                "color": {"type": "string"},
+                "icon": {"type": "string"},
+                "tool_sets": {"type": "array", "items": {"type": "string"}},
+                "ai_config": {"type": "object"},
+                "static_template": {"type": "string"},
+                "dynamic_template": {"type": "string"},
+                "shared_components": {"type": "array", "items": {"type": "string"}},
+                "context_management": {"type": "object"},
                 "metadata": {"type": "object"},
-                "version": {"type": "string"},
-                "dependencies": {"type": "array", "items": {"type": "string"}},
             },
         }
 

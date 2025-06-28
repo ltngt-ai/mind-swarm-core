@@ -5,11 +5,10 @@ This factory enables creation of AI loops with different configurations,
 supporting the per-agent AI loop architecture.
 """
 
-from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
 from mindswarm.core.logging import get_logger
-from mindswarm.services.ai_execution.ai_config import AIConfig
+from mindswarm.services.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mindswarm.services.ai_execution.ai_loop import AILoop
 
 if TYPE_CHECKING:
@@ -18,35 +17,8 @@ if TYPE_CHECKING:
 logger = get_logger(__name__)
 
 
-@dataclass
-class AILoopConfig:
-    """Configuration for creating an AI loop instance."""
-
-    model: str = "openai/gpt-3.5-turbo"
-    provider: str = "openrouter"
-    temperature: float = 0.7
-    max_tokens: int = 4000
-    max_reasoning_tokens: int | None = None
-    api_key: str | None = None
-    api_settings: dict[str, Any] = field(default_factory=dict)
-    generation_params: dict[str, Any] = field(default_factory=dict)
-
-    @classmethod
-    def from_agent_config(cls, agent_config: "AgentConfig") -> "AILoopConfig":
-        """Create AILoopConfig from an AgentConfig."""
-        # Merge generation params with explicit settings
-        generation_params = agent_config.generation_params.copy()
-
-        return cls(
-            model=agent_config.model_name,
-            provider=agent_config.provider,
-            temperature=generation_params.get("temperature", 0.7),
-            max_tokens=generation_params.get("max_tokens", 4000),
-            max_reasoning_tokens=generation_params.get("max_reasoning_tokens"),
-            api_key=agent_config.api_settings.get("api_key"),
-            api_settings=agent_config.api_settings,
-            generation_params=generation_params,
-        )
+# AILoopConfig is now AIExecutionConfig - this is the shared configuration
+# No need for a separate AILoopConfig class
 
 
 class AILoopFactory:
@@ -54,14 +26,20 @@ class AILoopFactory:
 
     @classmethod
     def create_ai_loop(
-        cls, config: AILoopConfig, agent_context: dict[str, Any] | None = None
+        cls,
+        config: AIExecutionConfig,
+        project_id: str,
+        agent_id: str,
+        additional_context: dict[str, Any] | None = None,
     ) -> AILoop:
         """
         Create a configured AI loop instance.
 
         Args:
-            config: AI loop configuration
-            agent_context: Optional agent context information
+            config: AI execution configuration
+            project_id: Project identifier (required for overrides)
+            agent_id: Agent identifier (required for overrides)
+            additional_context: Optional additional context (user_email, task_id, etc.)
 
         Returns:
             Configured AILoop instance
@@ -69,37 +47,63 @@ class AILoopFactory:
         Raises:
             ValueError: If provider is not supported
         """
-        # Create AI config
-        ai_config = AIConfig(
-            provider=config.provider,
-            api_key=config.api_key or "",  # AIService will handle missing API key
-            model_id=config.model,
-            temperature=config.temperature,
-            max_tokens=config.max_tokens,
-            max_reasoning_tokens=config.max_reasoning_tokens,
-            provider_settings=config.api_settings,
+        # Apply any configuration overrides first
+        from mindswarm.core.config.overrides import get_override_manager
+
+        # Convert config to dict, apply overrides, then back to config
+        config_dict = {
+            "provider": config.provider,
+            "api_key": config.api_key,
+            "model_id": config.model_id,
+            "temperature": config.temperature,
+            "max_tokens": config.max_tokens,
+            "max_reasoning_tokens": config.max_reasoning_tokens,
+            "reasoning_strategy": config.reasoning_strategy,
+            "store_reasoning": config.store_reasoning,
+            "reasoning_format": config.reasoning_format,
+            "provider_settings": config.provider_settings,
+        }
+
+        # Apply any project/agent-specific overrides
+        override_manager = get_override_manager()
+        effective_config_dict = override_manager.apply_overrides(
+            config_dict, project_id=project_id, agent_id=agent_id
         )
 
-        # Create override-aware AI service
-        from mindswarm.services.ai_execution.override_integration import (
-            create_override_aware_service,
+        # Create new config with overrides applied
+        effective_config = AIExecutionConfig(
+            model_id=effective_config_dict["model_id"],
+            provider=effective_config_dict["provider"],
+            api_key=effective_config_dict["api_key"],
+            temperature=effective_config_dict.get("temperature", config.temperature),
+            max_tokens=effective_config_dict.get("max_tokens", config.max_tokens),
+            max_reasoning_tokens=effective_config_dict.get(
+                "max_reasoning_tokens", config.max_reasoning_tokens
+            ),
+            reasoning_strategy=effective_config_dict.get(
+                "reasoning_strategy", config.reasoning_strategy
+            ),
+            store_reasoning=effective_config_dict.get(
+                "store_reasoning", config.store_reasoning
+            ),
+            reasoning_format=effective_config_dict.get(
+                "reasoning_format", config.reasoning_format
+            ),
+            provider_settings=effective_config_dict.get(
+                "provider_settings", config.provider_settings
+            ),
         )
 
-        # Extract project_id and agent_id from context if available
-        project_id = None
-        agent_id = None
-        if agent_context:
-            project_id = agent_context.get("project_id")
-            agent_id = agent_context.get("agent_id")
+        # Create AI service directly with the clean config
+        from mindswarm.services.ai_providers.factory import AIProviderFactory
 
-        # Create service with override support
-        ai_service = create_override_aware_service(
-            config=ai_config, project_id=project_id, agent_id=agent_id
+        ai_service = AIProviderFactory.create_provider(
+            provider_name=effective_config.provider, config=effective_config
         )
 
         # Register provider instance with model registry for dynamic capability discovery
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             model_registry = get_model_registry()
 
@@ -116,18 +120,57 @@ class AILoopFactory:
         except Exception as e:
             logger.debug(f"Could not register provider with model registry: {e}")
 
+        # Create required agent context
+        agent_context: AgentContext = {
+            "project_id": project_id,
+            "agent_id": agent_id,
+        }
+
+        # Add optional context if provided
+        if additional_context:
+            agent_context.update(additional_context)  # type: ignore
+
         # Create and return AI loop
-        # OverrideAwareAIService implements the AIService interface
         ai_loop = AILoop(
-            config=ai_config, ai_service=ai_service, agent_context=agent_context  # type: ignore[arg-type]
+            config=effective_config, ai_service=ai_service, agent_context=agent_context
         )
 
         logger.info(
-            f"Created AI loop with model={config.model}, "
-            f"provider={config.provider}, temperature={config.temperature}"
+            f"Created AI loop with model={effective_config.model_id}, "
+            f"provider={effective_config.provider}, temperature={effective_config.temperature}"
         )
 
         return ai_loop
+
+    @classmethod
+    def create_from_agent_config(
+        cls,
+        agent_config: "AgentConfig",
+        api_key: str,
+        project_id: str,
+        agent_id: str,
+        additional_context: dict[str, Any] | None = None,
+    ) -> AILoop:
+        """
+        Create AI loop from AgentConfig.
+
+        Args:
+            agent_config: Agent configuration
+            api_key: API key for the provider
+            project_id: Project identifier (required for overrides)
+            agent_id: Agent identifier (required for overrides)
+            additional_context: Optional additional context (user_email, task_id, etc.)
+
+        Returns:
+            Configured AILoop instance
+        """
+        # Convert AgentConfig to AIExecutionConfig
+        execution_config = AIExecutionConfig.from_agent_config(agent_config, api_key)
+
+        # Create AI loop using the execution config
+        return cls.create_ai_loop(
+            execution_config, project_id, agent_id, additional_context
+        )
 
     @classmethod
     def register_provider(cls, name: str, provider_class: type) -> None:

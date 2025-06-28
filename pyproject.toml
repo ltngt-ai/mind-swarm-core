@@ -59,6 +59,9 @@ dependencies = [
     # Async utilities
     "asyncio-mqtt>=0.16.0",
     "httpx>=0.25.0",
+
+    # HTTP client
+    "requests>=2.31.0",
 ]
 
 [project.optional-dependencies]

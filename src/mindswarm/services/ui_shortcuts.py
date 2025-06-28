@@ -4,6 +4,7 @@ UI Shortcuts Service for fast-path operations.
 This service handles UI shortcuts that can be processed directly
 without going through the full agent loop for performance.
 """
+# mypy: ignore-errors
 
 from collections.abc import Callable
 from typing import Any

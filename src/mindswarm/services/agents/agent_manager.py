@@ -10,6 +10,7 @@ import pathlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
+from pathlib import Path
 from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
@@ -24,7 +25,8 @@ from mindswarm.core.communication.mailbox import (
 from mindswarm.core.logging import get_logger, get_narrative_logger
 from mindswarm.core.model_capabilities import has_quirk
 from mindswarm.services.agents.agent import Agent
-from mindswarm.services.agents.prompts import PromptConfiguration, PromptSystem
+
+# Legacy prompt system removed - now using TemplateEngine directly
 from mindswarm.services.agents.registry import AgentRegistry
 from mindswarm.services.ai_execution.ai_loop import AILoop
 from mindswarm.services.ai_execution.ai_loop_manager import AILoopManager
@@ -97,18 +99,17 @@ class AgentManager:
         # Path manager - will be set per project when agents are created
         self.path_manager = None
 
-        # Agent registry
-        from mindswarm.utils.path import PathManager
+        # Agent registry - now loads from runtime
+        runtime_paths = self.config.get("runtime_paths", [])
+        if not runtime_paths:
+            logger.warning(
+                "No runtime paths configured, agent types won't be available"
+            )
+            runtime_paths = []
 
-        temp_path_manager = PathManager("temp")
-        temp_path_manager._app_path = pathlib.Path(
-            __file__
-        ).parent.parent.parent.parent.parent.resolve()
-        temp_path_manager._initialized = True
-        prompts_dir = temp_path_manager.app_path / "prompts" / "agents"
-        self.agent_registry = AgentRegistry(prompts_dir)
+        self.agent_registry = AgentRegistry(runtime_paths)
         logger.info(
-            f"Loaded {len(self.agent_registry._agents)} agents from {prompts_dir}"
+            f"Loaded {len(self.agent_registry._agent_types)} agent types from runtime"
         )
 
         # Template registry for MindSwarm pattern
@@ -116,8 +117,7 @@ class AgentManager:
 
         self.template_registry = AgentTemplateRegistry(self.agent_registry)
 
-        # Prompt system with tools
-        prompt_config = PromptConfiguration(self.config)
+        # Tool registry for agent tools
         self.tool_registry = get_tool_registry()
 
         # Load tools from runtime system
@@ -126,8 +126,6 @@ class AgentManager:
         logger.info(
             f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools"
         )
-
-        self.prompt_system = PromptSystem(prompt_config, self.tool_registry)
 
         # AI Loop Manager - initialize with empty config dict
         # The config will come from agent definitions, not from runtime paths
@@ -272,7 +270,7 @@ class AgentManager:
         ai_loop = self.ai_loop_manager.get_or_create_ai_loop(
             agent_id=agent_id,
             agent_config=None,
-            fallback_config=agent_info.ai_config or {},
+            fallback_config=dict(agent_info.ai_config) if agent_info.ai_config else {},
             project_id=project_id,
             template_vars=template_vars,
         )
@@ -280,9 +278,14 @@ class AgentManager:
         # Create agent config
         from mindswarm.services.agents.config import AgentConfig
 
-        generation_params = {}
+        generation_params: dict[str, Any] = {}
         if agent_info.ai_config:
-            generation_params = agent_info.ai_config.get("generation_params", {})
+            # AIConfig is a TypedDict, no generation_params field
+            # Extract the AI config parameters if needed
+            generation_params = {
+                "temperature": agent_info.ai_config.get("temperature", 0.7),
+                "max_tokens": agent_info.ai_config.get("max_tokens"),
+            }
 
         agent_config = AgentConfig(
             description=agent_info.description,
@@ -294,11 +297,13 @@ class AgentManager:
         )
 
         # Create agent
+        runtime_paths = [Path(p) for p in self.config.get("runtime_paths", [])]
         agent = Agent(
             config=agent_config,
             context=context,
             ai_loop=ai_loop,
             agent_registry_info=agent_info,
+            runtime_paths=runtime_paths,
         )
 
         # Set mailbox service for dynamic prompt updates
@@ -316,7 +321,7 @@ class AgentManager:
             metadata={
                 "email": make_email_address(agent_id, project_id),
                 "agent_type": agent_type or agent_info.agent_type,
-                "template_id": agent_info.agent_id,
+                "template_id": agent_info.agent_type,
                 "instance_id": instance_id or agent_id,
             },
         )
@@ -334,7 +339,7 @@ class AgentManager:
             project_id=project_id,
             metadata={
                 "agent_type": agent_type or agent_info.agent_type,
-                "template_id": agent_info.agent_id,
+                "template_id": agent_info.agent_type,
                 "instance_id": instance_id or agent_id,
                 "created_at": session.metadata.get("created_at"),
             },
@@ -364,7 +369,7 @@ class AgentManager:
                     "agent_type": agent_type or agent_info.agent_type,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "state": session.state.value,
-                    "template_id": agent_info.agent_id,
+                    "template_id": agent_info.agent_type,
                     "instance_id": instance_id or agent_id,
                 }
 
@@ -386,19 +391,22 @@ class AgentManager:
         )
 
         # Log model configuration
-        model_name = None
-        provider = None
-        temperature = None
-        max_tokens = None
+        model_name: str | None = None
+        provider: str | None = None
+        temperature: float | None = None
+        max_tokens: int | None = None
         if agent_info.ai_config:
-            model_name = agent_info.ai_config.get(
-                "model_name"
-            ) or agent_info.ai_config.get("model")
-            provider = agent_info.ai_config.get(
-                "provider", "openrouter"
-            )  # Default to openrouter
-            temperature = agent_info.ai_config.get("temperature")
-            max_tokens = agent_info.ai_config.get("max_tokens")
+            # AIConfig only has 'model', not 'model_name'
+            model_value = agent_info.ai_config.get("model")
+            if isinstance(model_value, str):
+                model_name = model_value
+            provider = "openrouter"  # Default to openrouter
+            temp_value = agent_info.ai_config.get("temperature")
+            if isinstance(temp_value, int | float):
+                temperature = float(temp_value)
+            tokens_value = agent_info.ai_config.get("max_tokens")
+            if isinstance(tokens_value, int):
+                max_tokens = tokens_value
 
         # Get model capabilities
         capabilities = None
@@ -444,7 +452,7 @@ class AgentManager:
                 ):
                     size_manager = get_context_size_manager()
                     size_info = size_manager.get_context_size_info(
-                        context._context, model_name, provider or "unknown"
+                        context._context, model_name, provider or "openrouter"
                     )
                     # Use the context limit from size_info if we didn't get it from registry
                     if not context_limit:
@@ -469,11 +477,11 @@ class AgentManager:
             except Exception as e:
                 logger.debug(f"Could not get context size info for model config: {e}")
 
-        if model_name:
+        if model_name and isinstance(model_name, str):
             narrative_logger.log_model_config(
                 agent_id=agent_id,
                 model_name=model_name,
-                provider=provider or "unknown",
+                provider=provider if isinstance(provider, str) else "unknown",
                 temperature=float(temperature) if temperature is not None else 0.7,
                 max_tokens=max_tokens,
                 capabilities=str(capabilities) if capabilities else None,
@@ -778,19 +786,22 @@ class AgentManager:
         # Check if agent has static_template defined
         if hasattr(agent_info, "static_template") and agent_info.static_template:
             # Use the new template-based system
-            from mindswarm.services.agents.prompts.unified_template_engine import (
-                UnifiedTemplateEngine,
-            )
+            from mindswarm.services.agents.template_engine import TemplateEngine
 
-            # Get template engine (reuse from prompt_system if it has one)
-            if hasattr(self.prompt_system, "_template_engine"):
-                template_engine = self.prompt_system._template_engine
-            else:
-                # Create a new one with both core and runtime template directories
-                from mindswarm.utils.constants import TEMPLATES_DIR
+            # Create template engine with runtime template directories
+            runtime_paths = self.config.get("runtime_paths", [])
+            template_dirs = []
+            for runtime_path in runtime_paths:
+                template_dir = runtime_path / "templates"
+                if template_dir.exists():
+                    template_dirs.append(template_dir)
 
-                template_dir = TEMPLATES_DIR
-                template_engine = UnifiedTemplateEngine(template_dir)
+            if not template_dirs:
+                raise RuntimeError(
+                    f"No template directories found in runtime paths: {runtime_paths}"
+                )
+
+            template_engine = TemplateEngine(template_dirs)
 
             # Add shared components to context
             complete_vars["shared_components"] = getattr(
@@ -845,31 +856,24 @@ class AgentManager:
                     template_name = f"static/{template_name}"
 
                 prompt = template_engine.render_static_prompt(
-                    template_name=f"static/{agent_info.static_template}",
+                    template_name=template_name,
                     context=complete_vars,
                 )
                 return prompt
             except Exception as e:
-                logger.warning(
+                logger.error(
                     f"Failed to render template {agent_info.static_template}: {e}"
                 )
-                # Fall back to old system
+                raise RuntimeError(
+                    f"Failed to load agent template for {agent_info.agent_type}: {e}"
+                ) from e
 
-        # Fall back to old YAML content-based system
-        agent_name = agent_info.prompt_file.replace(".yaml", "").replace(
-            ".prompt.md", ""
+        # If no static template, return empty prompt
+        # This shouldn't happen in normal operation as all agents should have templates
+        logger.warning(
+            f"Agent type {agent_info.agent_type} has no static_template defined"
         )
-        # Remove model_name from complete_vars if it exists to avoid duplicate parameter
-        fallback_vars = {k: v for k, v in complete_vars.items() if k != "model_name"}
-        prompt = self.prompt_system.get_formatted_prompt(
-            category="agents",
-            name=agent_name,
-            model_name=model_name,
-            agent_tool_sets=getattr(agent_info, "tool_sets", None),
-            **fallback_vars,
-        )
-
-        return prompt
+        return ""
 
     async def _agent_processor(self, session: AgentSession) -> None:
         """
@@ -1326,16 +1330,13 @@ class AgentManager:
 
                 # Log agent's internal monologue
                 if result:
-                    if isinstance(result, dict):
-                        # Note: The API returns this as 'response' but in MindSwarm
-                        # this is the agent's internal monologue/thinking, not a "response"
-                        monologue = result.get("response", str(result))
+                    # process_message always returns ProcessMessageResult (dict)
+                    # Note: The API returns this as 'response' but in MindSwarm
+                    # this is the agent's internal monologue/thinking, not a "response"
+                    monologue = result.get("response", str(result))
 
-                        # Extract token usage information if available
-                        _token_usage = result.get("usage")
-                    else:
-                        monologue = str(result)
-                        _token_usage = None
+                    # Extract token usage information if available
+                    _token_usage = result.get("usage")
 
                     # Log full monologue without truncation for debugging
                     narrative_logger.log_agent_monologue(

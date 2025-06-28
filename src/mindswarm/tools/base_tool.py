@@ -65,7 +65,7 @@ class BaseTool(ABC):
         """
         return self._context
 
-    def set_context(self, context: dict[str, Any] | ToolContext) -> None:
+    def set_context(self, context: ToolContext) -> None:
         """
         Set the execution context for this tool.
 
@@ -73,15 +73,9 @@ class BaseTool(ABC):
         invoking the tool.
 
         Args:
-            context: Either a ToolContext instance or a dict to convert
+            context: A ToolContext instance
         """
-        if isinstance(context, ToolContext):
-            self._context = context
-        elif context:
-            # Convert dict to ToolContext
-            self._context = ToolContext.from_agent_context(context)
-        else:
-            self._context = None
+        self._context = context
 
     def get_service(self, service_type: type[T]) -> T | None:
         """

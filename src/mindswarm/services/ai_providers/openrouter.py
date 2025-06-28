@@ -17,8 +17,7 @@ from mindswarm.core.exceptions import (
     OpenRouterRateLimitError,
 )
 from mindswarm.core.logging import get_logger
-from mindswarm.services.ai_execution.ai_config import AIConfig
-from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig
+from mindswarm.services.ai_execution.ai_config import AIExecutionConfig
 from mindswarm.services.ai_providers.base import AIService, AIStreamChunk
 
 logger = get_logger(__name__)
@@ -34,14 +33,15 @@ class OpenRouterAIService(AIService):
 
     def __init__(
         self,
-        config: AIConfig | ValidatedAIConfig,
+        config: AIExecutionConfig,
         shutdown_event: threading.Event | None = None,
     ):
-        """Initialize with AIConfig or ValidatedAIConfig."""
+        """Initialize with AIExecutionConfig."""
+        super().__init__(config)  # Call base class constructor
 
-        if not isinstance(config, AIConfig | ValidatedAIConfig):
+        if not isinstance(config, AIExecutionConfig):
             raise ConfigError(
-                f"Invalid configuration: Expected AIConfig or ValidatedAIConfig, got {type(config)}"
+                f"Invalid configuration: Expected AIExecutionConfig, got {type(config)}"
             )
 
         self.api_key = config.api_key
