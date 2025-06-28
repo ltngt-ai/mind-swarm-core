@@ -664,59 +664,15 @@ class Agent:
         Register for prompt hot-reload notifications.
         Only active in development mode.
         """
-        try:
-            # Check if we're in development mode
-            import os
-            if os.environ.get("MINDSWARM_ENV", "").lower() not in ["development", "dev"]:
-                return
-                
-            # Try to get the prompt watcher
-            from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
-            watcher = get_prompt_watcher()
+        # Hot reload is now handled at the agent manager level
+        # Individual agents don't need to register themselves
+        # The agent manager will call rebuild_system_prompt() when needed
+        pass
             
-            # Determine prompt category and name from agent registry info
-            if self.agent_registry_info and hasattr(self.agent_registry_info, 'prompt_file'):
-                prompt_file = self.agent_registry_info.prompt_file
-                # Parse prompt file (e.g., "ui.prompt.md" -> category="agents", name="ui")
-                if prompt_file.endswith('.prompt.md'):
-                    name = prompt_file[:-10]  # Remove .prompt.md
-                    category = "agents"  # Default to agents category
-                    
-                    # Register callback for this prompt
-                    watcher.register_prompt_listener(
-                        category=category,
-                        name=name,
-                        callback=self._on_prompt_changed
-                    )
-                    logger.info(f"🔥 Agent {self.agent_id} registered for prompt hot-reload: {category}/{name}")
-                    
-                    # Also register for shared component changes
-                    # Get list of shared components from prompt system if available
-                    try:
-                        from mindswarm.services.agents.agent_manager import get_agent_manager
-                        agent_manager = get_agent_manager()
-                        if agent_manager and hasattr(agent_manager, 'prompt_system'):
-                            shared_components = agent_manager.prompt_system.get_available_components()
-                            for component in shared_components:
-                                watcher.register_prompt_listener(
-                                    category="shared",
-                                    name=component,
-                                    callback=self._on_prompt_changed
-                                )
-                            logger.info(f"🔥 Agent {self.agent_id} registered for {len(shared_components)} shared component updates")
-                    except Exception as e:
-                        logger.debug(f"Could not register for shared components: {e}")
-                    
-        except Exception as e:
-            logger.debug(f"Could not register for prompt hot-reload: {e}")
-            
-    def _on_prompt_changed(self, new_content: str) -> None:
+    def rebuild_system_prompt(self) -> None:
         """
-        Handle prompt change notification.
-        Rebuilds the complete system prompt including shared components.
-        
-        Args:
-            new_content: The new prompt content (not used directly)
+        Rebuild the complete system prompt including shared components.
+        Called by agent manager when hot reload detects changes.
         """
         try:
             logger.info(f"🔥 Agent {self.agent_id} received prompt update notification")

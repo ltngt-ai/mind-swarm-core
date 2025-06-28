@@ -61,14 +61,8 @@ class PromptLoader:
     """Handles the actual reading of prompt content from a file."""
     def __init__(self):
         """Initialize the prompt loader."""
-        # Try to use the prompt watcher if available
+        # Hot reload is now handled at the agent manager level
         self._watcher = None
-        try:
-            from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
-            self._watcher = get_prompt_watcher()
-            logger.info("PromptLoader using hot-reload watcher")
-        except Exception as e:
-            logger.debug(f"PromptLoader not using watcher: {e}")
     
     def load_prompt_content(self, path: Path) -> str:
         """Reads and returns the content of the prompt file."""
@@ -710,29 +704,9 @@ class PromptSystem:
         Register for notifications when shared components change.
         Only active in development mode.
         """
-        try:
-            # Check if we're in development mode
-            import os
-            if os.environ.get("MINDSWARM_ENV", "").lower() not in ["development", "dev"]:
-                return
-                
-            # Try to get the prompt watcher
-            from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
-            watcher = get_prompt_watcher()
-            
-            # Register for each shared component
-            for component_name in self._shared_components.keys():
-                watcher.register_prompt_listener(
-                    category="shared",
-                    name=component_name,
-                    callback=lambda content, name=component_name: self._on_shared_component_changed(name, content)
-                )
-                logger.debug(f"Registered watcher for shared component: {component_name}")
-                
-            logger.info(f"🔥 PromptSystem registered for hot-reload of {len(self._shared_components)} shared components")
-                    
-        except Exception as e:
-            logger.debug(f"Could not register for shared component hot-reload: {e}")
+        # Hot reload is now handled at the agent manager level
+        # Components will be reloaded when agents rebuild their prompts
+        pass
             
     def _on_shared_component_changed(self, component_name: str, new_content: str) -> None:
         """

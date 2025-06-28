@@ -387,12 +387,113 @@ class MindSwarmServer:
             except Exception as e:
                 logger.warning(f"Could not register user mailboxes: {e}")
             
+            # Initialize runtime watcher with server's runtime paths
+            try:
+                from mindswarm.services.agents.runtime_watcher import get_runtime_watcher, ComponentType, ComponentChange
+                runtime_watcher = get_runtime_watcher(self.config.get("runtime_paths", []))
+                
+                # Register listeners for component changes
+                def handle_tool_change(change: ComponentChange):
+                    logger.info(f"Tool changed: {change.component_id}")
+                    try:
+                        # Reload the tool in the runtime loader
+                        from mindswarm.runtime.loader import RuntimeLoader
+                        runtime_loader = RuntimeLoader(self.config.get("runtime_paths", []))
+                        loaded_tools = runtime_loader.load_tools()
+                        
+                        # Find and re-register the changed tool
+                        if change.component_id in loaded_tools:
+                            tool_component = loaded_tools[change.component_id]
+                            # The agent manager's _create_tool_instance will handle registration
+                            logger.info(f"Tool {change.component_id} will be reloaded on next use")
+                    except Exception as e:
+                        logger.error(f"Failed to handle tool change: {e}")
+                    
+                def handle_agent_change(change: ComponentChange):
+                    logger.info(f"Agent type changed: {change.component_id}")
+                    try:
+                        # For cascade changes from templates, extract the actual agent type
+                        if change.component_id.startswith("cascade_from_"):
+                            # This is a cascade from template change
+                            template_id = change.component_id.replace("cascade_from_", "")
+                            logger.info(f"Template {template_id} changed, updating all agent instances")
+                            
+                            # All agents need their prompts rebuilt when templates change
+                            # since we don't track which agents use which templates
+                            affected_sessions = []
+                            for project_id, project_agents in self.agent_manager.sessions.items():
+                                for agent_id, session in project_agents.items():
+                                    affected_sessions.append((project_id, agent_id, session))
+                                    
+                            # Trigger prompt rebuilding for all agents
+                            for project_id, agent_id, session in affected_sessions:
+                                try:
+                                    session.agent.rebuild_system_prompt()
+                                    logger.info(f"Triggered prompt rebuild for agent {agent_id} due to template change")
+                                except Exception as e:
+                                    logger.error(f"Failed to update agent {agent_id}: {e}")
+                                    
+                            logger.info(f"Template {template_id} changed, {len(affected_sessions)} agents updated")
+                        else:
+                            # Direct agent type change
+                            # Reload the agent type definition
+                            from mindswarm.runtime.loader import RuntimeLoader
+                            runtime_loader = RuntimeLoader(self.config.get("runtime_paths", []))
+                            loaded_agents = runtime_loader.load_agents()
+                            
+                            if change.component_id in loaded_agents:
+                                # Update agent registry if needed
+                                agent_data = loaded_agents[change.component_id].data
+                                
+                                # Find all active agent sessions of this type
+                                affected_sessions = []
+                                for project_id, project_agents in self.agent_manager.sessions.items():
+                                    for agent_id, session in project_agents.items():
+                                        if session.agent_type == change.component_id:
+                                            affected_sessions.append((project_id, agent_id, session))
+                                
+                                # Trigger prompt rebuilding for affected agents
+                                for project_id, agent_id, session in affected_sessions:
+                                    try:
+                                        # Call rebuild_system_prompt on the agent
+                                        session.agent.rebuild_system_prompt()
+                                        logger.info(f"Triggered prompt rebuild for agent {agent_id} of type {change.component_id}")
+                                    except Exception as e:
+                                        logger.error(f"Failed to update agent {agent_id}: {e}")
+                                        
+                                logger.info(f"Agent type {change.component_id} reloaded, {len(affected_sessions)} instances affected")
+                    except Exception as e:
+                        logger.error(f"Failed to handle agent change: {e}")
+                    
+                runtime_watcher.register_listener(ComponentType.TOOL, handle_tool_change)
+                runtime_watcher.register_listener(ComponentType.AGENT, handle_agent_change)
+                
+                # Also register for template changes since they affect agents
+                def handle_template_change(change: ComponentChange):
+                    logger.info(f"Template changed: {change.component_id}")
+                    # Templates changes cascade to agents automatically via dependencies
+                    # But we could add additional handling here if needed
+                    
+                runtime_watcher.register_listener(ComponentType.TEMPLATE, handle_template_change)
+                
+                logger.info("Runtime hot reload enabled")
+            except Exception as e:
+                logger.warning(f"Could not enable runtime hot reload: {e}")
+            
             logger.info("MindSwarm server started")
         
         @self.app.on_event("shutdown")
         async def shutdown_event():
             """Handle server shutdown."""
             logger.info("Shutting down MindSwarm server...")
+            
+            # Stop runtime watcher
+            try:
+                from mindswarm.services.agents.runtime_watcher import stop_runtime_watcher
+                stop_runtime_watcher()
+                logger.info("Runtime watcher stopped")
+            except Exception as e:
+                logger.warning(f"Error stopping runtime watcher: {e}")
             
             # Shutdown UI Agent to save sessions
             await self.ui_agent.shutdown()
