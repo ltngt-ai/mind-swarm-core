@@ -135,20 +135,20 @@ class AILoop:
                         f"🔍 MESSAGE {i}: role={msg.get('role', 'unknown')} content={content_preview}"
                     )
                 else:
-                    logger.debug(f"🔍 MESSAGE {i}: {type(msg)} {str(msg)[:50]}...")
+                    logger.debug(f"🔍 MESSAGE {i}: {type(msg)} {str(msg)[:50]}...")  # type: ignore[unreachable]
 
             # Ensure all messages are dicts (defensive programming)
-            validated_messages = []
+            validated_messages: list[dict[str, Any]] = []
             for msg in messages:
-                if isinstance(msg, str):
-                    logger.warning(
+                if isinstance(msg, str):  # type: ignore[unreachable]
+                    logger.warning(  # type: ignore[unreachable]
                         f"Found string message in context, converting to dict: {msg[:100]}..."
                     )
                     validated_messages.append({"role": "user", "content": msg})
                 elif isinstance(msg, dict):
                     validated_messages.append(msg)
                 else:
-                    logger.error(
+                    logger.error(  # type: ignore[unreachable]
                         f"Found unexpected message type in context: {type(msg)}"
                     )
                     # Skip invalid messages
@@ -605,7 +605,7 @@ class AILoop:
         try:
             # Handle coroutine types (from mocks)
             if hasattr(stream, "__await__"):
-                stream = await stream
+                stream = await stream  # type: ignore[misc]
 
             async for chunk in stream:
                 last_chunk = chunk
@@ -621,12 +621,12 @@ class AILoop:
                     full_reasoning += chunk.delta_reasoning
 
                     # Add to reasoning trace if available
-                    if reasoning_trace:
-                        reasoning_trace.add_step(
-                            content=chunk.delta_reasoning,
-                            step_type="reasoning_token",
-                            metadata={"chunk_index": len(full_reasoning)},
-                        )
+                    # if reasoning_trace:
+                    #     reasoning_trace.add_step(
+                    #         content=chunk.delta_reasoning,
+                    #         step_type="reasoning_token",
+                    #         metadata={"chunk_index": len(full_reasoning)},
+                    #     )
 
                     # For now, also stream reasoning as content to maintain compatibility
                     if on_stream_chunk:
@@ -764,17 +764,19 @@ class AILoop:
 
             # Complete reasoning trace if available
             if reasoning_trace:
-                try:
-                    from ...reasoning import get_reasoning_trace_manager
-
-                    trace_manager = get_reasoning_trace_manager()
-                    trace_manager.complete_trace(
-                        reasoning_trace.trace_id,
-                        final_response=processed_response,
-                        token_usage=usage,
-                    )
-                except Exception as e:
-                    logger.debug(f"Could not complete reasoning trace: {e}")
+                # Reasoning module was removed, skip trace completion
+                # TODO: Re-enable when reasoning module is available
+                # try:
+                #     from ...reasoning import get_reasoning_trace_manager
+                #     trace_manager = get_reasoning_trace_manager()
+                #     trace_manager.complete_trace(
+                #         reasoning_trace.trace_id,
+                #         final_response=processed_response,
+                #         token_usage=usage,
+                #     )
+                # except Exception as e:
+                #     logger.debug(f"Could not complete reasoning trace: {e}")
+                pass
 
             return {
                 "response": processed_response,
@@ -796,20 +798,20 @@ class AILoop:
 
             # Complete reasoning trace with error if available
             if reasoning_trace:
-                try:
-                    # TODO: Import reasoning module when available
-                    # from ...reasoning import get_reasoning_trace_manager
-                    # trace_manager = get_reasoning_trace_manager()
-                    # trace_manager.complete_trace(
-                    pass
-                    #     reasoning_trace.trace_id,
-                    #     final_response=full_response,
-                    #     error=str(e),
-                    # )
-                except Exception as trace_error:
-                    logger.debug(
-                        f"Could not complete reasoning trace with error: {trace_error}"
-                    )
+                # TODO: Re-enable when reasoning module is available
+                # try:
+                #     from ...reasoning import get_reasoning_trace_manager
+                #     trace_manager = get_reasoning_trace_manager()
+                #     trace_manager.complete_trace(
+                #         reasoning_trace.trace_id,
+                #         final_response=full_response,
+                #         error=str(e),
+                #     )
+                # except Exception as trace_error:
+                #     logger.debug(
+                #         f"Could not complete reasoning trace with error: {trace_error}"
+                #     )
+                pass
 
             return {
                 "response": full_response if full_response else None,

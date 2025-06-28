@@ -13,9 +13,10 @@ suppression lines in setup_basic_logging().
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import yaml
-from watchdog.events import FileModifiedEvent, FileSystemEventHandler
+from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from mindswarm.core.logging import get_logger
@@ -36,26 +37,27 @@ class PromptFileHandler(FileSystemEventHandler):
         self.callback = callback
         self._last_modified: dict[str, float] = {}
 
-    def on_modified(self, event: FileModifiedEvent) -> None:
+    def on_modified(self, event: DirModifiedEvent | FileModifiedEvent) -> None:
         """Handle file modification events."""
         if event.is_directory:
             return
 
         # Only watch .yaml files
-        path = Path(event.src_path)
+        src_path = str(event.src_path)  # Convert to str to handle both bytes and str
+        path = Path(src_path)
         if path.suffix not in [".yaml", ".yml"]:
             return
 
         # Debounce - some editors trigger multiple events
         now = datetime.now().timestamp()
-        last_modified = self._last_modified.get(event.src_path, 0)
+        last_modified = self._last_modified.get(src_path, 0)
         if now - last_modified < 0.5:  # Within 500ms
             return
 
-        self._last_modified[event.src_path] = now
+        self._last_modified[src_path] = now
 
-        logger.info(f"Detected change in: {event.src_path}")
-        self.callback(event.src_path)
+        logger.info(f"Detected change in: {src_path}")
+        self.callback(src_path)
 
 
 class PromptWatcher:
@@ -91,7 +93,7 @@ class PromptWatcher:
         self._agent_config_cache: dict | None = None
 
         # File watchers
-        self._observer: Observer | None = None
+        self._observer: Any | None = None  # Using Any to avoid type alias issue
         self._running = False
 
         # Listeners for prompt changes
@@ -187,7 +189,7 @@ class PromptWatcher:
         """Reload all agent configurations from individual YAML files."""
         try:
             # Load all agent configs from individual YAML files
-            new_config = {"agents": {}}
+            new_config: dict[str, Any] = {"agents": {}}
             agents_dir = self.config_dir / "agents"
 
             for yaml_file in agents_dir.glob("*.yaml"):

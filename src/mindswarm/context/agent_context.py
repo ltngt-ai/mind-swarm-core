@@ -111,7 +111,7 @@ class AgentContext(ContextProvider):
                 # Add static system prompt first
                 if isinstance(system_prompt, str):
                     messages.append({"role": "system", "content": system_prompt})
-                elif isinstance(system_prompt, dict):
+                elif isinstance(system_prompt, dict):  # type: ignore[unreachable]
                     if "role" in system_prompt and "content" in system_prompt:
                         messages.append(system_prompt)
                     else:
@@ -122,7 +122,7 @@ class AgentContext(ContextProvider):
 
             # Add dynamic system prompt as second system message
             if dynamic_prompt:
-                messages.append({"role": "system", "content": dynamic_prompt})
+                messages.append({"role": "system", "content": dynamic_prompt})  # type: ignore[unreachable]
                 logger.info(
                     f"🔍 CONTEXT TRACE [{self.agent_id}]: Added dynamic prompt as separate system message"
                 )
@@ -133,7 +133,7 @@ class AgentContext(ContextProvider):
                 combined_prompt = str(system_prompt)
 
             if dynamic_prompt:
-                if combined_prompt:
+                if combined_prompt:  # type: ignore[unreachable]
                     # Add separator between static and dynamic
                     combined_prompt += "\n\n---\n\n" + dynamic_prompt
                 else:
@@ -142,7 +142,7 @@ class AgentContext(ContextProvider):
             if combined_prompt:
                 messages.append({"role": "system", "content": combined_prompt})
                 if dynamic_prompt:
-                    logger.info(
+                    logger.info(  # type: ignore[unreachable]
                         f"🔍 CONTEXT TRACE [{self.agent_id}]: Merged dynamic prompt into single system message"
                     )
 
@@ -180,9 +180,9 @@ class AgentContext(ContextProvider):
         for msg in self._messages:
             if isinstance(msg, dict) and msg.get("role") == role:
                 messages.append(msg)
-            elif isinstance(msg, str):
+            elif isinstance(msg, str):  # type: ignore[unreachable]
                 # Log a warning for debugging
-                logger.warning(f"Found string message instead of dict: {msg[:50]}...")
+                logger.warning(f"Found string message instead of dict: {msg[:50]}...")  # type: ignore[unreachable]
         return messages
 
     def get_system_prompt(self) -> str | None:
@@ -237,7 +237,7 @@ class AgentContext(ContextProvider):
         self._messages = messages.copy()  # Make a copy to avoid external modifications
         logger.info(f"🔍 CONTEXT TRACE [{self.agent_id}]: Set {len(messages)} messages")
 
-    def should_reset(self, policy) -> bool:
+    def should_reset(self, policy: Any) -> bool:
         """Check if context should be reset based on policy.
 
         Args:
@@ -299,7 +299,9 @@ class AgentContext(ContextProvider):
         return dict(self._context)
 
     @classmethod
-    def from_dict(cls, context_dict: dict[str, Any], version: str = SERIALIZATION_VERSION) -> "AgentContext":
+    def from_dict(
+        cls, context_dict: dict[str, Any], version: str = SERIALIZATION_VERSION
+    ) -> "AgentContext":
         obj = cls()
         obj._context = dict(context_dict)
         obj._version = version
