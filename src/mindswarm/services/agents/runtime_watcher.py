@@ -20,7 +20,6 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 from watchdog.events import FileModifiedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
@@ -301,10 +300,10 @@ class RuntimeWatcher:
 
 
 # Global instance
-_runtime_watcher: Optional[RuntimeWatcher] = None
+_runtime_watcher: RuntimeWatcher | None = None
 
 
-def get_runtime_watcher(runtime_paths: Optional[list[Path]] = None) -> RuntimeWatcher:
+def get_runtime_watcher(runtime_paths: list[Path] | None = None) -> RuntimeWatcher:
     """
     Get the global runtime watcher instance.
 

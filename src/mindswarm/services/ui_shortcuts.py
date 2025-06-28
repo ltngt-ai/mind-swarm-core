@@ -5,7 +5,7 @@ This service handles UI shortcuts that can be processed directly
 without going through the full agent loop for performance.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core import get_logger
 
@@ -24,7 +24,7 @@ class UIShortcutService:
 
     async def handle_shortcut(
         self, shortcut_name: str, **kwargs
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Handle a UI shortcut operation."""
         if shortcut_name in self.shortcuts:
             try:

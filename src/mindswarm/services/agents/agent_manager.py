@@ -10,12 +10,10 @@ import pathlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
-
 from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.ai_models import has_quirk
-
 from mindswarm.core.communication.mail_result import MailError, MailSuccess
 from mindswarm.core.communication.mailbox import (
     Mail,
@@ -25,9 +23,7 @@ from mindswarm.core.communication.mailbox import (
     parse_email_address,
 )
 from mindswarm.core.logging import get_logger, get_narrative_logger
-
 from mindswarm.core.model_capabilities import has_quirk
-
 from mindswarm.services.agents.agent import Agent
 from mindswarm.services.agents.prompts import PromptConfiguration, PromptSystem
 from mindswarm.services.agents.registry import AgentRegistry
@@ -1087,7 +1083,7 @@ class AgentManager:
                 paused_time = datetime.fromisoformat(paused_at.replace("Z", "+00:00"))
                 duration = datetime.now(timezone.utc) - paused_time
                 pause_duration = str(duration)
-            except:
+            except Exception:
                 pass
 
         # Log state change

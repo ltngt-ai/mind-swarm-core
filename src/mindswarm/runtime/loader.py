@@ -10,7 +10,7 @@ import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
@@ -19,6 +19,9 @@ from mindswarm.core.logging import get_logger
 
 from .discovery import ComponentDiscovery
 from .validator import ComponentValidator, ValidationResult
+
+if TYPE_CHECKING:
+    from .hot_reload import HotReloader
 
 logger = get_logger(__name__)
 

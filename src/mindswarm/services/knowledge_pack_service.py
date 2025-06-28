@@ -5,7 +5,6 @@ Manages structured knowledge content that can be injected into AI agent prompts.
 """
 
 from pathlib import Path
-from typing import Optional
 
 import yaml
 
@@ -95,7 +94,7 @@ class KnowledgePackService:
 
         logger.info(f"Loaded {len(self.packs)} system knowledge packs")
 
-    def load_pack(self, pack_id: str) -> Optional[KnowledgePack]:
+    def load_pack(self, pack_id: str) -> KnowledgePack | None:
         """Load a specific knowledge pack by ID."""
         return self.packs.get(pack_id)
 
@@ -115,7 +114,7 @@ class KnowledgePackService:
                 matching_packs.append(pack)
         return matching_packs
 
-    def get_index_pack_for_agent(self, agent_type: str) -> Optional[IndexPack]:
+    def get_index_pack_for_agent(self, agent_type: str) -> IndexPack | None:
         """Get the index pack for a specific agent type."""
         if agent_type in self.index_packs:
             return self.index_packs[agent_type]
@@ -166,8 +165,8 @@ class KnowledgePackService:
     def create_agent_knowledge_context(
         self,
         agent_type: str,
-        knowledge_pack_ids: Optional[list[str]] = None,
-        knowledge_tags: Optional[list[str]] = None,
+        knowledge_pack_ids: list[str] | None = None,
+        knowledge_tags: list[str] | None = None,
         skip_index_pack: bool = False,
     ) -> str:
         """Create knowledge context for an agent."""

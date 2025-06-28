@@ -6,7 +6,6 @@ to participate in the MindSwarm as if they were native agents.
 
 from typing import Any
 
-
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mailbox import Mail, get_mailbox
 from mindswarm.core.logging import get_logger

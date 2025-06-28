@@ -321,7 +321,7 @@ class OpenRouterAIService(AIService):
             logger.error(
                 f"OpenRouter API error {status_code}: Full response: {error_data}"
             )
-        except:
+        except Exception:
             error_msg = response.text
             logger.error(
                 f"OpenRouter API error {status_code}: Raw response: {response.text}"

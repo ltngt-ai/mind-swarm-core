@@ -7,7 +7,6 @@ for all prompt generation, providing a smooth migration path.
 
 from typing import Any
 
-
 import yaml
 
 from mindswarm.core.logging import get_logger
@@ -106,7 +105,7 @@ class PromptSystemUnified(PromptSystem):
         """Check if we should use template-based components."""
         # You can add logic here to gradually migrate agents
         # For now, check if any mapped templates exist
-        for component, template in self._template_mappings.items():
+        for _, template in self._template_mappings.items():
             if self._template_engine.validate_template(template):
                 return True
         return False

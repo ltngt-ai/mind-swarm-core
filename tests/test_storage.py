@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+
 from mindswarm.schemas import Task
 from mindswarm.storage import JSONStorage
 

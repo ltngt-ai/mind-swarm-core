@@ -8,9 +8,7 @@ and how they should be processed and included in agent prompts.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-
 from typing import Any
-
 
 import yaml
 

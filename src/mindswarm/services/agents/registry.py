@@ -25,9 +25,7 @@ Related:
 
 from dataclasses import dataclass
 from pathlib import Path
-
 from typing import Any
-
 
 from mindswarm.core.logging import get_logger
 

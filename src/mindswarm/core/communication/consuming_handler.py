@@ -61,7 +61,7 @@ class ConsumingHandlerRegistry:
         # Insert handler in priority order
         handlers = self._handlers[email_address]
         inserted = False
-        for i, (p, h) in enumerate(handlers):
+        for i, (p, _) in enumerate(handlers):
             if priority > p:
                 handlers.insert(i, (priority, handler))
                 inserted = True
@@ -116,7 +116,7 @@ class ConsumingHandlerRegistry:
             return None
 
         # Try each handler in priority order
-        for priority, handler in self._handlers[email_address]:
+        for _, handler in self._handlers[email_address]:
             try:
                 result = handler(mail)
 

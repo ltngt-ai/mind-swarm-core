@@ -7,9 +7,7 @@ This enables agents to survive server restarts and project rejoining.
 
 import logging
 from datetime import datetime, timezone
-
 from typing import Any
-
 
 from mindswarm.core.communication.mail_result import MailSuccess
 from mindswarm.core.communication.mailbox import (

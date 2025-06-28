@@ -7,11 +7,7 @@ import threading
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
-
 from typing import Any
-
-from typing import Any, Optional
-
 
 from mindswarm.core.logging import get_logger
 

@@ -7,11 +7,9 @@ import json
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-
 from typing import Any
 
 from mindswarm.core.structured_logging import get_logger
-
 
 logger = get_logger(__name__)
 

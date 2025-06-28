@@ -12,14 +12,11 @@ Everything is handled by the UI Agent AI.
 
 import asyncio
 import json
-import logging
 import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-
 from typing import Any
-
 
 from mindswarm.context.unified_provider import UnifiedContextProvider
 from mindswarm.core.communication.mail_result import MailError
@@ -30,9 +27,7 @@ from mindswarm.core.communication.mailbox import (
     get_mailbox,
     make_email_address,
 )
-
 from mindswarm.core.logging import get_logger
-
 from mindswarm.services.agents.agent_manager import AgentManager
 from mindswarm.services.service_registry import get_service_registry
 from mindswarm.services.ui_shortcuts import UIShortcutService
@@ -417,7 +412,7 @@ class UIAgent:
             agent_email = make_email_address(agent.agent_id, agent.project_id)
             active_agent = await self.agent_manager.get_agent(agent_email)
             return active_agent is not None
-        except:
+        except Exception:
             return False
 
     async def handle_mail_notification(self, mail: Mail) -> bool:
@@ -612,7 +607,7 @@ class UIAgent:
 
             # Method 3: Check if this mail has references to our stored contexts
             if hasattr(mail, "references") and mail.references:
-                for user_email, contexts in self._conversation_contexts.items():
+                for _, contexts in self._conversation_contexts.items():
                     for frontend_id in contexts:
                         if frontend_id in mail.references:
                             logger.info(
@@ -649,7 +644,7 @@ class UIAgent:
         # Agents manage their own lifecycle through the agent manager
         # Just remove from our tracking
         email = None
-        for email_addr, agent in self._user_ui_agents.items():
+        for email_addr, _ in self._user_ui_agents.items():
             if email_addr.startswith(user_id):
                 email = email_addr
                 break

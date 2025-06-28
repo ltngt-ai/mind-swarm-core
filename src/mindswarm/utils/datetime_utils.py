@@ -68,7 +68,7 @@ def parse_timestamp(timestamp_str: str) -> datetime:
         return dt
 
     except ValueError as e:
-        raise DateTimeError(f"Invalid timestamp format '{timestamp_str}': {e}")
+        raise DateTimeError(f"Invalid timestamp format '{timestamp_str}': {e}") from e
 
 
 def utc_now() -> datetime:

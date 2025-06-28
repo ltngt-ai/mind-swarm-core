@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any, Optional
 
 import yaml
 
@@ -97,7 +97,7 @@ class PromptSystem:
         tool_registry: Optional["ToolRegistry"] = None,
     ):
         self._prompt_config = prompt_config
-        self._resolver = PromptResolver(prompt_config)
+        # self._resolver = PromptResolver(prompt_config)  # TODO: Implement PromptResolver
         self._loader = PromptLoader()  # Use the actual loader for integration
         self._tool_registry = tool_registry  # Store the optional ToolRegistry instance
         self._shared_components = {}

@@ -40,8 +40,8 @@ def calculate_sha256(file_path: str | Path) -> str:
             for byte_block in iter(lambda: f.read(4096), b""):
                 sha256_hash.update(byte_block)
         return sha256_hash.hexdigest()
-    except FileNotFoundError:
-        raise FileNotFoundError(f"File not found: {file_path}")
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"File not found: {file_path}") from e
     except OSError as e:
         raise OSError(f"Error reading file {file_path}: {e}") from e
 

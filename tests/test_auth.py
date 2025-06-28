@@ -6,6 +6,7 @@ import os
 from datetime import datetime, timedelta, timezone
 
 import pytest
+
 from mindswarm.auth import (
     AuthenticatedSession,
     PasswordManager,

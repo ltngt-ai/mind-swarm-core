@@ -9,7 +9,6 @@ import os
 from collections.abc import AsyncIterator
 from typing import Any
 
-
 try:
     import claude_code_sdk
     from claude_code_sdk import AssistantMessage, ClaudeCodeOptions, TextBlock, query
@@ -119,7 +118,7 @@ class ClaudeCliWrapperAIService(AIService):
 
         except Exception as e:
             logger.error(f"Claude CLI wrapper error: {e}")
-            raise ClaudeCliWrapperError(f"CLI call failed: {e}")
+            raise ClaudeCliWrapperError(f"CLI call failed: {e}") from e
 
     def call_chat_completion(
         self,

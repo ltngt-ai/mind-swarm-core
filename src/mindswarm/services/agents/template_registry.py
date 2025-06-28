@@ -8,9 +8,6 @@ to avoid redundancy.
 
 from pathlib import Path
 
-from typing import Optional
-
-
 from mindswarm.core.logging import get_logger
 from mindswarm.services.agents.registry import AgentInfo, AgentRegistry
 
@@ -42,7 +39,7 @@ class AgentTemplateRegistry:
             return agent
 
         # Then try to find by agent_type
-        for agent_id, agent_def in self.agent_registry._agents.items():
+        for _, agent_def in self.agent_registry._agents.items():
             if agent_def.agent_type == type_name:
                 return agent_def
 

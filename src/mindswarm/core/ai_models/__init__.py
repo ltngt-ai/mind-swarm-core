@@ -6,7 +6,7 @@ populated by runtime AI providers. The actual capabilities are defined
 by the AI provider implementations loaded at runtime.
 """
 
-from typing import Any, Dict, Optional, Protocol
+from typing import Any, Optional, Protocol
 
 
 class AIModelCapabilityProvider(Protocol):
@@ -67,7 +67,7 @@ class AIModelCapabilityRegistry:
                 if caps:
                     self._capability_cache[model_id] = caps
                     return caps
-            except:
+            except Exception:
                 # Provider doesn't support this model
                 continue
 

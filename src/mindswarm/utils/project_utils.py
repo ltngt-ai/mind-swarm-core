@@ -7,9 +7,7 @@ A project is identified by a .mindswarm directory containing project configurati
 
 import json
 from pathlib import Path
-
 from typing import Any
-
 
 from mindswarm.core.exceptions import MindSwarmError
 from mindswarm.core.logging import get_logger
@@ -107,9 +105,9 @@ def load_project_config(project_path: Path) -> dict[str, Any] | None:
             logger.info(f"Loaded project configuration from: {config_path}")
             return config
     except json.JSONDecodeError as e:
-        raise ProjectError(f"Invalid JSON in project configuration: {e}")
+        raise ProjectError(f"Invalid JSON in project configuration: {e}") from e
     except Exception as e:
-        raise ProjectError(f"Error loading project configuration: {e}")
+        raise ProjectError(f"Error loading project configuration: {e}") from e
 
 
 def create_project(path: Path, project_name: str, **config) -> Path:
@@ -150,4 +148,4 @@ def create_project(path: Path, project_name: str, **config) -> Path:
         return project_path
 
     except Exception as e:
-        raise ProjectError(f"Failed to create project: {e}")
+        raise ProjectError(f"Failed to create project: {e}") from e

@@ -9,6 +9,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+
 from mindswarm.runtime.loader import RuntimeLoader
 from mindswarm.runtime.registry import RuntimeRegistry
 from mindswarm.runtime.validator import ComponentValidator
@@ -97,7 +98,7 @@ class TestRuntimeIntegration:
         """Test that agents have proper template references."""
         agents = runtime_loader.load_agents()
 
-        for agent_id, agent_comp in agents.items():
+        for _, agent_comp in agents.items():
             agent_data = agent_comp.data
 
             # Should have static template reference
@@ -120,7 +121,7 @@ class TestRuntimeIntegration:
         """Test that agents have proper configuration structure."""
         agents = runtime_loader.load_agents()
 
-        for agent_id, agent_comp in agents.items():
+        for _, agent_comp in agents.items():
             agent_data = agent_comp.data
 
             # Should have AI configuration
@@ -194,7 +195,7 @@ class TestRuntimeIntegration:
         assert "templates" in result
 
         # Check that components are LoadedComponent objects
-        for agent_id, agent_comp in result["agents"].items():
+        for _, agent_comp in result["agents"].items():
             assert hasattr(agent_comp, "id")
             assert hasattr(agent_comp, "type")
             assert hasattr(agent_comp, "data")
@@ -217,7 +218,7 @@ class TestRuntimeIntegration:
         assert len(loader.loaded_components) == 3
 
         # All loaded components should have proper structure
-        for comp_id, comp in loader.loaded_components.items():
+        for _, comp in loader.loaded_components.items():
             assert comp.type == "agent"
             assert comp.validation.valid is True
 
@@ -225,7 +226,7 @@ class TestRuntimeIntegration:
         """Test that validation produces expected warnings."""
         agents = runtime_loader.load_agents()
 
-        for agent_id, agent_comp in agents.items():
+        for _, agent_comp in agents.items():
             validation = agent_comp.validation
 
             # Should be valid but have warnings
@@ -244,7 +245,7 @@ class TestRuntimeIntegration:
         """Test that component metadata is preserved during loading."""
         agents = runtime_loader.load_agents()
 
-        for agent_id, agent_comp in agents.items():
+        for _, agent_comp in agents.items():
             # Should preserve source path
             assert "_source_path" in agent_comp.data
             source_path = agent_comp.data["_source_path"]

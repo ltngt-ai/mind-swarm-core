@@ -173,7 +173,7 @@ class ClaudeMaxAIService(AIService):
 
         except Exception as e:
             logger.error(f"Claude Max streaming error: {e}")
-            raise ClaudeMaxAIServiceError(f"Streaming failed: {e}")
+            raise ClaudeMaxAIServiceError(f"Streaming failed: {e}") from e
 
     def call_chat_completion(
         self,
@@ -258,7 +258,7 @@ class ClaudeMaxAIService(AIService):
 
         except Exception as e:
             logger.error(f"Claude Max completion error: {e}")
-            raise ClaudeMaxAIServiceError(f"Completion failed: {e}")
+            raise ClaudeMaxAIServiceError(f"Completion failed: {e}") from e
 
     async def _complete_async(self, message: str, model: str) -> str | None:
         """Async wrapper for completion."""
@@ -286,9 +286,9 @@ class ClaudeMaxAIService(AIService):
                 raise ClaudeMaxAuthError("No authentication tokens available")
 
         except requests.exceptions.RequestException as e:
-            raise ClaudeMaxConnectionError(f"Network error: {e}")
+            raise ClaudeMaxConnectionError(f"Network error: {e}") from e
         except json.JSONDecodeError as e:
-            raise ClaudeMaxAIServiceError(f"Invalid response format: {e}")
+            raise ClaudeMaxAIServiceError(f"Invalid response format: {e}") from e
 
     def _complete_oauth_api(self, message: str, model: str) -> str | None:
         """Complete using OAuth API (Claude.ai web API with OAuth tokens)"""

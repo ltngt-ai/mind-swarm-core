@@ -6,9 +6,7 @@ Provides a minimal task model following agent-first principles.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-
 from typing import Any
-
 
 from .base import BaseSchema
 

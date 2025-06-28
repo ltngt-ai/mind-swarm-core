@@ -9,7 +9,6 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-
 from mindswarm.core.exceptions import MindSwarmError
 
 # Maximum length for directory names (leaving room for filesystem limits)
@@ -276,8 +275,8 @@ class PathManager:
         # Security check - must stay within boundaries after resolution
         try:
             resolved.relative_to(self.effective_root.resolve())
-        except ValueError:
-            raise PathError(f"Path escapes project boundaries: {relative_path}")
+        except ValueError as e:
+            raise PathError(f"Path escapes project boundaries: {relative_path}") from e
 
         return resolved
 
@@ -353,8 +352,8 @@ class PathManager:
             # Try project path if not in effective root
             try:
                 return str(path_obj.relative_to(self._project_path))
-            except ValueError:
-                raise ValueError(f"Path is outside project: {absolute_path}")
+            except ValueError as e:
+                raise ValueError(f"Path is outside project: {absolute_path}") from e
 
     def set_worktree_context(self, worktree_name: str) -> None:
         """

@@ -1,6 +1,5 @@
 """Permission checking for MindSwarm authentication."""
 
-from typing import Optional
 
 
 from .models import SecurityLevel

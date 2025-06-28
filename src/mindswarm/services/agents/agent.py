@@ -25,9 +25,7 @@ Related:
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-
 from typing import Any
-
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mailbox import get_mailbox
@@ -345,7 +343,7 @@ class Agent:
                 if self._mailbox_service:
                     mailbox = get_mailbox()
                     unread_count = mailbox.get_unread_count(self.agent_id)
-            except:
+            except Exception:
                 pass
             return f"[Status] Time: {datetime.now().strftime('%H:%M')} | Unread: {unread_count}"
 

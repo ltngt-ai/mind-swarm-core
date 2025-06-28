@@ -7,9 +7,7 @@ context providers throughout the system.
 
 import hashlib
 from datetime import datetime, timezone
-
 from typing import Any
-
 
 from ..core.logging import get_logger
 from ..services.service_registry import ServiceRegistry

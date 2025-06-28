@@ -5,7 +5,6 @@ This module provides middleware for authenticating WebSocket connections
 and HTTP requests using JWT tokens.
 """
 
-from typing import Optional
 
 
 from fastapi import HTTPException, Request, WebSocket, status

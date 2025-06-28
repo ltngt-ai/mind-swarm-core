@@ -6,7 +6,6 @@ It ensures all AI provider settings are valid before being used by agents.
 
 from typing import Any, Literal
 
-
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic.types import SecretStr
 

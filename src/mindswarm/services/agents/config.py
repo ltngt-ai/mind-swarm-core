@@ -1,6 +1,5 @@
 from typing import Any
 
-
 """
 Module: mindswarm/agents/config.py
 Purpose: AI agent implementation for specialized task handling
@@ -161,4 +160,4 @@ class AgentConfig:
                 context_settings=data.get("context_settings"),
             )
         except Exception as e:
-            raise AgentConfigError(f"Invalid config: {e}")
+            raise AgentConfigError(f"Invalid config: {e}") from e

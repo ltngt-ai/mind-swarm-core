@@ -6,9 +6,7 @@ to participate in the swarm.
 """
 
 from dataclasses import dataclass, field
-
 from typing import Any
-
 
 from mindswarm.core.logging import get_logger
 from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client
@@ -181,7 +179,7 @@ class AgentMCPIntegration:
         """Get all MCP tools available to an agent."""
         tools = []
 
-        for adapter_key, adapter in self._mcp_tool_adapters.items():
+        for _, adapter in self._mcp_tool_adapters.items():
             server_name = adapter.mcp_server_name
             if self._check_agent_permission(agent_id, server_name):
                 tools.append(adapter)

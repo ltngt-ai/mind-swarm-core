@@ -29,9 +29,7 @@ import asyncio
 import json
 import re
 from collections.abc import AsyncIterator, Callable
-
 from typing import Any
-
 
 from mindswarm.context.provider import ContextProvider
 from mindswarm.core.logging import get_logger, get_narrative_logger

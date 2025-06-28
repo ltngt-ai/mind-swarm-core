@@ -317,7 +317,7 @@ class AgentContextManager:
                         )
                         if item.is_stale(current_mtime):
                             stale_count += 1
-                except:
+                except Exception:
                     pass
 
         return {

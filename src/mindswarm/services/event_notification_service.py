@@ -57,7 +57,7 @@ class EventNotificationService:
         removed_count = len(self.subscribers[subscriber_id].get("event_types", []))
 
         # Remove from all event type subscriptions
-        for event_type, subscribers in self.subscriptions.items():
+        for _, subscribers in self.subscriptions.items():
             subscribers.discard(subscriber_id)
 
         # Clean up empty subscription sets

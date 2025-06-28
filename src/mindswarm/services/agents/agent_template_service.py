@@ -7,9 +7,6 @@ Note: This manages templates/blueprints, NOT live agents. Live agents are manage
 import json
 from pathlib import Path
 
-from typing import Optional
-
-
 from mindswarm.server.models.agent import Agent, AgentCreate, AgentTemplate, AgentUpdate
 
 

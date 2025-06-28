@@ -7,7 +7,6 @@ Pydantic validation while maintaining backward compatibility.
 import logging
 from typing import Any
 
-
 from pydantic import ValidationError
 
 from mindswarm.schemas.ai_config_schema import AIConfigSchema, ReasoningConfig
@@ -62,7 +61,7 @@ class ValidatedAIConfig:
             )
         except ValidationError as e:
             logger.error(f"Invalid AI configuration: {e}")
-            raise ValueError(f"Invalid AI configuration: {e}")
+            raise ValueError(f"Invalid AI configuration: {e}") from e
 
         # Set attributes for compatibility
         self._update_attributes()
