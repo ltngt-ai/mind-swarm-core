@@ -1,4 +1,5 @@
-from typing import Any, Dict, List, Optional
+from typing import Any, Optional
+
 """
 Module: mindswarm/agents/config.py
 Purpose: AI agent implementation for specialized task handling
@@ -21,13 +22,19 @@ Related:
 
 """
 
+
 class AgentConfigError(Exception):
     """Raised when agent configuration is invalid."""
 
+
 class AgentConfig:
     REQUIRED_FIELDS = [
-        "description", "system_prompt",
-        "model_name", "provider", "api_settings", "generation_params"
+        "description",
+        "system_prompt",
+        "model_name",
+        "provider",
+        "api_settings",
+        "generation_params",
     ]
     GENERATION_PARAM_RANGES = {
         "temperature": (0.0, 1.5),
@@ -43,11 +50,11 @@ class AgentConfig:
         system_prompt: str,
         model_name: str,
         provider: str,
-        api_settings: Dict[str, Any],
-        generation_params: Dict[str, Any],
-        tool_permissions: Optional[List[str]] = None,
-        tool_limits: Optional[Dict[str, int]] = None,
-        context_settings: Optional[Dict[str, Any]] = None,
+        api_settings: dict[str, Any],
+        generation_params: dict[str, Any],
+        tool_permissions: Optional[list[str]] = None,
+        tool_limits: Optional[dict[str, int]] = None,
+        context_settings: Optional[dict[str, Any]] = None,
     ):
         self.description = description
         self.system_prompt = system_prompt
@@ -125,7 +132,7 @@ class AgentConfig:
                 if not isinstance(v, int) or v < 1:
                     raise AgentConfigError("max_context_tokens must be int >= 1")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return {
             "description": self.description,
             "system_prompt": self.system_prompt,
@@ -139,7 +146,7 @@ class AgentConfig:
         }
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "AgentConfig":
+    def from_dict(cls, data: dict[str, Any]) -> "AgentConfig":
         try:
             return cls(
                 description=data["description"],

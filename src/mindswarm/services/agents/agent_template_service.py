@@ -6,8 +6,9 @@ Note: This manages templates/blueprints, NOT live agents. Live agents are manage
 
 import json
 from pathlib import Path
-from typing import List, Optional, Dict, Any
-from mindswarm.server.models.agent import Agent, AgentCreate, AgentUpdate, AgentTemplate
+from typing import Optional
+
+from mindswarm.server.models.agent import Agent, AgentCreate, AgentTemplate, AgentUpdate
 
 
 class AgentTemplateService:
@@ -17,14 +18,14 @@ class AgentTemplateService:
         """Initialize the agent template service."""
         self.data_dir = Path(data_dir).expanduser()
         self.templates_file = self.data_dir / "agent_templates.json"
-        self.templates: Dict[str, Agent] = {}
+        self.templates: dict[str, Agent] = {}
         self._load_templates()
 
     def _load_templates(self) -> None:
         """Load agent templates from storage."""
         if self.templates_file.exists():
             try:
-                with open(self.templates_file, "r") as f:
+                with open(self.templates_file) as f:
                     data = json.load(f)
                     self.templates = {
                         template_id: Agent.model_validate(template_data)
@@ -44,7 +45,7 @@ class AgentTemplateService:
             }
             f.write(json.dumps(template_data, indent=2))
 
-    def list_templates(self) -> List[Agent]:
+    def list_templates(self) -> list[Agent]:
         """List all agent templates."""
         return list(self.templates.values())
 
@@ -80,7 +81,7 @@ class AgentTemplateService:
             return True
         return False
 
-    def get_agent_templates(self) -> List[AgentTemplate]:
+    def get_agent_templates(self) -> list[AgentTemplate]:
         """Get available agent templates."""
         # For now, return some built-in templates
         return [

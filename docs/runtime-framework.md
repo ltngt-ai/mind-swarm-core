@@ -185,7 +185,7 @@ from mindswarm.tools import BaseTool
 class FileReaderTool(BaseTool):
     name = "file_reader"
     description = "Read file contents"
-    
+
     async def execute_async(self, path: str, **kwargs):
         with open(path, 'r') as f:
             return {"content": f.read()}

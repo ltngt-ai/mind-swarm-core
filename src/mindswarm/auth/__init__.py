@@ -10,6 +10,8 @@ This module provides:
 
 from .models import AuthenticatedSession, SecurityLevel, User
 from .password import PasswordManager
+from .permissions import PermissionChecker
+from .service import AuthService
 from .tokens import TokenManager
 
 __all__ = [
@@ -18,4 +20,6 @@ __all__ = [
     "SecurityLevel",
     "PasswordManager",
     "TokenManager",
+    "PermissionChecker",
+    "AuthService",
 ]

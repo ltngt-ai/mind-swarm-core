@@ -49,11 +49,11 @@ class MyTool(BaseTool):
     @property
     def name(self) -> str:
         return "my_tool"
-    
+
     @property
     def description(self) -> str:
         return "Does something useful"
-    
+
     @property
     def parameters_schema(self) -> Dict[str, Any]:
         return {
@@ -63,16 +63,16 @@ class MyTool(BaseTool):
             },
             "required": ["input"]
         }
-    
+
     async def execute_async(self, **kwargs) -> Dict[str, Any]:
         # Validate parameters
         error = self.validate_parameters(**kwargs)
         if error:
             return {"status": "error", "message": error}
-        
+
         # Do work
         result = process(kwargs["input"])
-        
+
         return {"status": "success", "result": result}
 ```
 

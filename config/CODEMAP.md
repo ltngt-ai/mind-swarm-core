@@ -11,18 +11,18 @@ Main configuration file with system defaults:
 server:
   host: localhost
   port: 8000
-    
+
 ai_providers:
   openrouter:
     default_model: openai/gpt-3.5-turbo
     base_url: https://openrouter.ai/api/v1
-    
+
 ```
 
 ### environments/
 Environment-specific overrides:
 - `development.yaml` - Local development settings
-- `test.yaml` - Test environment configuration  
+- `test.yaml` - Test environment configuration
 - `production.yaml` - Production settings
 
 ## Configuration Loading

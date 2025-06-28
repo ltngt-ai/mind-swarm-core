@@ -9,53 +9,52 @@ This tool helps view both:
 
 import argparse
 import json
-import os
+import re
 import sys
 import time
-import re
-from pathlib import Path
-from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
 from collections import defaultdict, deque
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Optional
 
 
 class LogViewer:
     """Parse and display MindSwarm logs in human-readable format."""
-    
+
     def __init__(self):
         self.filters = {}
-        self.time_filters = {'since': None, 'until': None}
-        
-    def parse_log_line(self, line: str) -> Optional[Dict[str, Any]]:
+        self.time_filters = {"since": None, "until": None}
+
+    def parse_log_line(self, line: str) -> Optional[dict[str, Any]]:
         """Parse a single log line (JSON format)."""
         try:
             return json.loads(line.strip())
         except json.JSONDecodeError:
             # For non-JSON logs (like narrative logs), return as message
             return {"message": line.strip(), "level": "INFO", "timestamp": ""}
-            
+
     def format_timestamp(self, timestamp: str) -> str:
         """Format ISO timestamp to readable format."""
         try:
-            dt = datetime.fromisoformat(timestamp.replace('Z', '+00:00'))
+            dt = datetime.fromisoformat(timestamp.replace("Z", "+00:00"))
             return dt.strftime("%H:%M:%S.%f")[:-3]  # Show milliseconds
         except (ValueError, TypeError):
             return timestamp[:19] if timestamp else ""
-            
+
     def parse_time_filter(self, time_str: str) -> Optional[datetime]:
         """Parse time string to datetime object."""
         if not time_str:
             return None
-            
+
         formats = [
             "%H:%M:%S",
             "%H:%M",
             "%Y-%m-%dT%H:%M:%S",
             "%Y-%m-%d %H:%M:%S",
         ]
-        
+
         # If it's just time, use today's date
-        if 'T' not in time_str and ' ' not in time_str and '-' not in time_str:
+        if "T" not in time_str and " " not in time_str and "-" not in time_str:
             today = datetime.now(timezone.utc).date()
             for fmt in formats[:2]:
                 try:
@@ -63,7 +62,7 @@ class LogViewer:
                     return datetime.combine(today, parsed_time, tzinfo=timezone.utc)
                 except ValueError:
                     continue
-        
+
         # Try full datetime formats
         for fmt in formats:
             try:
@@ -73,88 +72,92 @@ class LogViewer:
                 return dt
             except ValueError:
                 continue
-                
+
         raise ValueError(f"Could not parse time: {time_str}")
-        
-    def check_time_filters(self, entry: Dict[str, Any]) -> bool:
+
+    def check_time_filters(self, entry: dict[str, Any]) -> bool:
         """Check if entry passes time filters."""
-        if not self.time_filters['since'] and not self.time_filters['until']:
+        if not self.time_filters["since"] and not self.time_filters["until"]:
             return True
-            
-        timestamp_str = entry.get('timestamp', '')
+
+        timestamp_str = entry.get("timestamp", "")
         if not timestamp_str:
             return True  # No timestamp, pass by default
-            
+
         try:
-            entry_time = datetime.fromisoformat(timestamp_str.replace('Z', '+00:00'))
+            entry_time = datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
         except (ValueError, TypeError):
             return True
-            
-        if self.time_filters['since'] and entry_time < self.time_filters['since']:
+
+        if self.time_filters["since"] and entry_time < self.time_filters["since"]:
             return False
-        if self.time_filters['until'] and entry_time > self.time_filters['until']:
+        if self.time_filters["until"] and entry_time > self.time_filters["until"]:
             return False
-            
+
         return True
-            
-    def format_log_entry(self, entry: Dict[str, Any], format_type: str = "compact") -> str:
+
+    def format_log_entry(
+        self, entry: dict[str, Any], format_type: str = "compact"
+    ) -> str:
         """Format a log entry for display."""
         if format_type == "compact":
             level = entry.get("level", "?").ljust(8)
             timestamp = self.format_timestamp(entry.get("timestamp", ""))
             logger = entry.get("logger", "").split(".")[-1][:20].ljust(20)
-            message = entry.get("message", "")
-            
+            message = entry.get("event", entry.get("message", ""))
+
             # Color coding for levels
             level_colors = {
-                "DEBUG": "\033[36m",    # Cyan
-                "INFO": "\033[32m",     # Green  
+                "DEBUG": "\033[36m",  # Cyan
+                "INFO": "\033[32m",  # Green
                 "WARNING": "\033[33m",  # Yellow
-                "ERROR": "\033[31m",    # Red
-                "CRITICAL": "\033[35m"  # Magenta
+                "ERROR": "\033[31m",  # Red
+                "CRITICAL": "\033[35m",  # Magenta
             }
             color = level_colors.get(entry.get("level", ""), "")
             reset = "\033[0m" if color else ""
-            
+
             # For narrative logs or plain messages, simplify output
             if not timestamp and not logger:
                 return message
-            
+
             return f"{timestamp} {color}{level}{reset} {logger} {message}"
-            
+
         elif format_type == "detailed":
             lines = [
                 f"{'='*80}",
                 f"Time: {entry.get('timestamp', 'N/A')}",
                 f"Level: {entry.get('level', 'N/A')}",
                 f"Logger: {entry.get('logger', 'N/A')}",
-                f"Message: {entry.get('message', 'N/A')}"
+                f"Message: {entry.get('event', entry.get('message', 'N/A'))}",
             ]
-            
+
             # Add extra fields
-            exclude_fields = {"timestamp", "level", "logger", "message"}
+            exclude_fields = {"timestamp", "level", "logger", "message", "event"}
             for key, value in entry.items():
                 if key not in exclude_fields:
                     lines.append(f"{key.title()}: {value}")
-                    
+
             return "\n".join(lines)
-            
-    def apply_filters(self, entry: Dict[str, Any]) -> bool:
+
+    def apply_filters(self, entry: dict[str, Any]) -> bool:
         """Check if entry passes all filters."""
         # Check time filters
         if not self.check_time_filters(entry):
             return False
-            
+
         # Check field filters
         for field, pattern in self.filters.items():
             value = entry.get(field, "")
-            
+
             # Special handling for logger field
             if field == "logger" and isinstance(value, str):
                 logger_parts = value.split(".")
                 last_part = logger_parts[-1] if logger_parts else ""
-                if not (re.search(pattern, value, re.IGNORECASE) or 
-                        re.search(pattern, last_part, re.IGNORECASE)):
+                if not (
+                    re.search(pattern, value, re.IGNORECASE)
+                    or re.search(pattern, last_part, re.IGNORECASE)
+                ):
                     return False
             elif isinstance(value, str):
                 if not re.search(pattern, value, re.IGNORECASE):
@@ -163,37 +166,39 @@ class LogViewer:
                 if pattern.lower() not in str(value).lower():
                     return False
         return True
-        
-    def show_stats(self, entries: List[Dict[str, Any]]):
+
+    def show_stats(self, entries: list[dict[str, Any]]):
         """Display statistics about log entries."""
-        print("\n" + "="*60)
+        print("\n" + "=" * 60)
         print("LOG STATISTICS")
-        print("="*60)
-        
+        print("=" * 60)
+
         level_counts = defaultdict(int)
         logger_counts = defaultdict(int)
-        
+
         for entry in entries:
             level_counts[entry.get("level", "UNKNOWN")] += 1
             logger = entry.get("logger", "UNKNOWN").split(".")[-1]
             logger_counts[logger] += 1
-            
+
         print("\nBy Level:")
         for level in ["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"]:
             count = level_counts.get(level, 0)
             if count > 0:
                 print(f"  {level:10s}: {count:5d}")
-                
+
         print("\nTop Loggers:")
-        for logger, count in sorted(logger_counts.items(), key=lambda x: x[1], reverse=True)[:10]:
+        for logger, count in sorted(
+            logger_counts.items(), key=lambda x: x[1], reverse=True
+        )[:10]:
             if logger:  # Skip empty loggers
                 print(f"  {logger:20s}: {count:5d}")
-            
+
         print(f"\nTotal entries: {len(entries)}")
-        
+
     def tail_log(self, filepath: Path, lines: int = 50, follow: bool = False):
         """Tail the log file."""
-        with open(filepath, 'r') as f:
+        with open(filepath) as f:
             if lines == 0:
                 # Process all lines
                 for line in f:
@@ -202,7 +207,11 @@ class LogViewer:
                         print(self.format_log_entry(entry))
             elif lines > 0:
                 # Collect filtered entries
-                if self.filters or self.time_filters['since'] or self.time_filters['until']:
+                if (
+                    self.filters
+                    or self.time_filters["since"]
+                    or self.time_filters["until"]
+                ):
                     filtered_entries = deque(maxlen=lines)
                     for line in f:
                         entry = self.parse_log_line(line)
@@ -218,7 +227,7 @@ class LogViewer:
                         entry = self.parse_log_line(line)
                         if entry:
                             print(self.format_log_entry(entry))
-                        
+
             if follow:
                 # Continue watching for new lines
                 try:
@@ -237,7 +246,7 @@ class LogViewer:
 def find_latest_server_log() -> Optional[Path]:
     """Find the most recent server log."""
     log_dir = Path("logs")
-    
+
     # First check for structured logs in logs directory
     if log_dir.exists():
         # Look for component-specific server logs (structured JSON)
@@ -245,27 +254,43 @@ def find_latest_server_log() -> Optional[Path]:
         if server_logs:
             latest = max(server_logs, key=lambda p: p.stat().st_mtime)
             return latest
-            
+
         # Look for any .log file in logs dir
         all_logs = list(log_dir.glob("*.log"))
         if all_logs:
             latest = max(all_logs, key=lambda p: p.stat().st_mtime)
             return latest
-    
+
     # Fallback to server.log in current directory (from manage_server.sh)
     if Path("server.log").exists():
-        print("Note: Using server.log (raw output). Restart server for structured logs.")
+        # Check if it contains structured logs by reading first line
+        try:
+            with open("server.log") as f:
+                first_line = f.readline().strip()
+                if first_line:
+                    # Try to parse as JSON
+                    json.loads(first_line)
+                    # It's structured JSON, don't show the raw output message
+                else:
+                    # Empty file
+                    print("Note: server.log is empty.")
+        except (OSError, json.JSONDecodeError):
+            # Not JSON or couldn't read, show the raw output message
+            print(
+                "Note: Using server.log (raw output). Restart server for structured logs."
+            )
+
         return Path("server.log")
-        
+
     return None
 
 
-def find_narrative_logs(log_dir: str = "logs/agents") -> List[Path]:
+def find_narrative_logs(log_dir: str = "logs/agents") -> list[Path]:
     """Find all narrative log files."""
     log_path = Path(log_dir)
     if not log_path.exists():
         return []
-    
+
     logs = list(log_path.glob("*.narrative.log"))
     logs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return logs
@@ -288,36 +313,59 @@ Examples:
   logview --stats                # Show log statistics
   logview --narrative            # List narrative logs
   logview --narrative -a agent-1 # View narrative log for agent-1
-        """
+        """,
     )
-    
-    parser.add_argument("logfile", nargs="?", help="Log file to view (default: latest server log)")
-    parser.add_argument("-f", "--follow", action="store_true", help="Follow log in real-time")
-    parser.add_argument("-n", "--lines", type=int, default=50, help="Number of lines to show (0 for all)")
-    parser.add_argument("--format", choices=["compact", "detailed"], default="compact", help="Output format")
-    
+
+    parser.add_argument(
+        "logfile", nargs="?", help="Log file to view (default: latest server log)"
+    )
+    parser.add_argument(
+        "-f", "--follow", action="store_true", help="Follow log in real-time"
+    )
+    parser.add_argument(
+        "-n",
+        "--lines",
+        type=int,
+        default=50,
+        help="Number of lines to show (0 for all)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["compact", "detailed"],
+        default="compact",
+        help="Output format",
+    )
+
     # Filters
-    parser.add_argument("--level", help="Filter by log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)")
+    parser.add_argument(
+        "--level", help="Filter by log level (DEBUG, INFO, WARNING, ERROR, CRITICAL)"
+    )
     parser.add_argument("--logger", help="Filter by logger name")
-    parser.add_argument("--filter", action="append", help="Custom filter (field=pattern)")
+    parser.add_argument(
+        "--filter", action="append", help="Custom filter (field=pattern)"
+    )
     parser.add_argument("--since", help="Show logs since time (HH:MM:SS or ISO format)")
     parser.add_argument("--until", help="Show logs until time (HH:MM:SS or ISO format)")
-    
+
     # Special modes
     parser.add_argument("--grep", help="Search for pattern in logs")
     parser.add_argument("--stats", action="store_true", help="Show log statistics")
-    parser.add_argument("--list-recent", action="store_true", help="List recent log files")
-    
+    parser.add_argument(
+        "--list-recent", action="store_true", help="List recent log files"
+    )
+
     # Narrative logs
-    parser.add_argument("--narrative", action="store_true", help="Work with narrative logs")
+    parser.add_argument(
+        "--narrative", action="store_true", help="Work with narrative logs"
+    )
     parser.add_argument("-a", "--agent", help="Show narrative log for specific agent")
-    
+
     args = parser.parse_args()
-    
+
     # Handle narrative logs
     if args.narrative:
         narrative_logs = find_narrative_logs()
-        
+
         if args.agent:
             # Find log for specific agent
             for log in narrative_logs:
@@ -333,27 +381,33 @@ Examples:
             if not narrative_logs:
                 print("No narrative logs found in logs/agents/")
                 sys.exit(1)
-                
+
             print("Available narrative logs:\n")
             for log in narrative_logs:
-                agent_id = log.stem.split('_')[1] if '_' in log.stem else "unknown"
+                agent_id = log.stem.split("_")[1] if "_" in log.stem else "unknown"
                 mtime = datetime.fromtimestamp(log.stat().st_mtime)
                 print(f"  {agent_id:<20} {log.name:<50} {mtime:%Y-%m-%d %H:%M:%S}")
-            print(f"\nUse 'logview --narrative -a <agent-id>' to view a specific agent's log")
+            print(
+                "\nUse 'logview --narrative -a <agent-id>' to view a specific agent's log"
+            )
             sys.exit(0)
-    
+
     # Handle --list-recent
     if args.list_recent:
         log_dir = Path("logs")
         if log_dir.exists():
-            log_files = sorted(log_dir.glob("*.log"), key=lambda x: x.stat().st_mtime, reverse=True)
+            log_files = sorted(
+                log_dir.glob("*.log"), key=lambda x: x.stat().st_mtime, reverse=True
+            )
             print("Recent log files:")
             for i, logfile in enumerate(log_files[:10]):
                 size = logfile.stat().st_size / 1024 / 1024  # MB
                 mtime = datetime.fromtimestamp(logfile.stat().st_mtime)
-                print(f"{i+1:2d}. {logfile.name:50s} {size:6.1f}MB  {mtime:%Y-%m-%d %H:%M:%S}")
+                print(
+                    f"{i+1:2d}. {logfile.name:50s} {size:6.1f}MB  {mtime:%Y-%m-%d %H:%M:%S}"
+                )
         sys.exit(0)
-    
+
     # Find log file if not specified
     if not args.logfile:
         latest = find_latest_server_log()
@@ -363,47 +417,47 @@ Examples:
             sys.exit(1)
         args.logfile = str(latest)
         print(f"Using latest log: {latest.name}")
-    
+
     logpath = Path(args.logfile)
     if not logpath.exists():
         print(f"Error: Log file '{args.logfile}' not found")
         sys.exit(1)
-    
+
     # Create viewer and setup filters
     viewer = LogViewer()
-    
+
     if args.filter:
         for f in args.filter:
             if "=" in f:
                 field, pattern = f.split("=", 1)
                 viewer.filters[field] = pattern
-                
+
     if args.level:
         viewer.filters["level"] = args.level.upper()
-        
+
     if args.logger:
         viewer.filters["logger"] = args.logger
-        
+
     # Parse time filters
     if args.since:
         try:
-            viewer.time_filters['since'] = viewer.parse_time_filter(args.since)
+            viewer.time_filters["since"] = viewer.parse_time_filter(args.since)
         except ValueError as e:
             print(f"Error parsing --since: {e}")
             sys.exit(1)
-            
+
     if args.until:
         try:
-            viewer.time_filters['until'] = viewer.parse_time_filter(args.until)
+            viewer.time_filters["until"] = viewer.parse_time_filter(args.until)
         except ValueError as e:
             print(f"Error parsing --until: {e}")
             sys.exit(1)
-    
+
     # Handle different modes
     if args.grep:
         print(f"Searching for '{args.grep}' in {logpath.name}...\n")
         regex = re.compile(args.grep, re.IGNORECASE)
-        with open(logpath, 'r') as f:
+        with open(logpath) as f:
             for i, line in enumerate(f):
                 if regex.search(line):
                     entry = viewer.parse_log_line(line)
@@ -411,7 +465,7 @@ Examples:
                         print(viewer.format_log_entry(entry))
     elif args.stats:
         entries = []
-        with open(logpath, 'r') as f:
+        with open(logpath) as f:
             for line in f:
                 entry = viewer.parse_log_line(line)
                 if entry and viewer.apply_filters(entry):
@@ -419,13 +473,15 @@ Examples:
         viewer.show_stats(entries)
     else:
         # Determine line count
-        has_filters = bool(args.filter or args.level or args.logger or args.since or args.until)
+        has_filters = bool(
+            args.filter or args.level or args.logger or args.since or args.until
+        )
         if has_filters and args.lines == 50:
             # When filtering, default to searching whole file
             effective_lines = 0
         else:
             effective_lines = args.lines
-            
+
         viewer.tail_log(logpath, effective_lines, args.follow)
 
 

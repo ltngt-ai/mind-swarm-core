@@ -24,13 +24,13 @@ ai_providers:
     base_url: https://openrouter.ai/api/v1
     timeout: 300
     max_retries: 3
-    
+
   openai:
     default_model: gpt-4
     base_url: https://api.openai.com/v1
     timeout: 300
     max_retries: 3
-    
+
   anthropic:
     default_model: claude-3-opus-20240229
     base_url: https://api.anthropic.com/v1

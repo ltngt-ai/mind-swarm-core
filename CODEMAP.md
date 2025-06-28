@@ -3,7 +3,7 @@
 ## Overview
 MindSwarm Core is the stable execution engine for the MindSwarm AI agent orchestration platform. It provides the foundational infrastructure for agent lifecycle management, communication protocols, and runtime data loading.
 
-**Version**: 0.1.0 (Alpha)  
+**Version**: 0.1.0 (Alpha)
 **Python**: 3.10+
 
 ### Core Architecture
@@ -25,7 +25,7 @@ Fundamental protocols and infrastructure:
 - `communication/` - ✅ RFC2822 mail system (MIGRATED)
   - See `/src/mindswarm/core/communication/CODEMAP.md` for details
 
-#### `/src/mindswarm/server/` - Server Infrastructure  
+#### `/src/mindswarm/server/` - Server Infrastructure
 WebSocket server and API infrastructure (to be migrated from current codebase).
 
 #### `/src/mindswarm/services/` - Service Infrastructure
@@ -113,7 +113,7 @@ source .venv/bin/activate
 # Install dependencies
 pip install -e ".[dev]"
 
-# Set up pre-commit hooks  
+# Set up pre-commit hooks
 pre-commit install
 ```
 
@@ -134,7 +134,7 @@ pytest -m "not slow"
 ```bash
 # Format and lint
 black src/ tests/
-isort src/ tests/ 
+isort src/ tests/
 ruff check src/ tests/
 mypy src/
 
@@ -166,7 +166,7 @@ pre-commit run --all-files
 
 This repository contains the foundational structure for the MindSwarm Core engine. The actual implementation components will be migrated from the existing mindswarm-core-private repository through the planned migration phases.
 
-**Next Steps**: 
+**Next Steps**:
 - Complete Phase 1.3: Extract core infrastructure components
 - Implement Phase 1.4: Runtime data loading framework
 - Begin component migration from existing codebase

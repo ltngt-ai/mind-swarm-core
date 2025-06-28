@@ -1,24 +1,33 @@
 from abc import ABC, abstractmethod
-from typing import Any, Dict, List, Optional, AsyncIterator
+from collections.abc import AsyncIterator
+from typing import Any, Optional
+
 
 class AIStreamChunk:
-    def __init__(self, delta_content: Optional[str] = None, delta_tool_call_part: Optional[Any] = None, 
-                 finish_reason: Optional[str] = None, delta_reasoning: Optional[str] = None,
-                 usage: Optional[Dict[str, int]] = None):
+    def __init__(
+        self,
+        delta_content: Optional[str] = None,
+        delta_tool_call_part: Optional[Any] = None,
+        finish_reason: Optional[str] = None,
+        delta_reasoning: Optional[str] = None,
+        usage: Optional[dict[str, int]] = None,
+    ):
         self.delta_content = delta_content
         self.delta_tool_call_part = delta_tool_call_part
         self.finish_reason = finish_reason
         self.delta_reasoning = delta_reasoning  # New field for reasoning tokens
         self.usage = usage  # Token usage data (usually sent with the final chunk)
         # May need chunk index or ID if multiple tool calls can be streamed interleaved.
-    
+
     def __eq__(self, other):
         if not isinstance(other, AIStreamChunk):
             return False
-        return (self.delta_content == other.delta_content and 
-                self.delta_reasoning == other.delta_reasoning and
-                self.delta_tool_call_part == other.delta_tool_call_part and
-                self.finish_reason == other.finish_reason)
+        return (
+            self.delta_content == other.delta_content
+            and self.delta_reasoning == other.delta_reasoning
+            and self.delta_tool_call_part == other.delta_tool_call_part
+            and self.finish_reason == other.finish_reason
+        )
 
     def __repr__(self):
         parts = []
@@ -32,12 +41,13 @@ class AIStreamChunk:
             parts.append(f"finish={self.finish_reason!r}")
         return f"AIStreamChunk({', '.join(parts)})"
 
+
 class AIService(ABC):
     @abstractmethod
     async def stream_chat_completion(
         self,
-        messages: List[Dict[str, Any]],
-        tools: Optional[List[Dict[str, Any]]] = None,
-        **kwargs  # For model-specific params like temperature, max_tokens
+        messages: list[dict[str, Any]],
+        tools: Optional[list[dict[str, Any]]] = None,
+        **kwargs,  # For model-specific params like temperature, max_tokens
     ) -> AsyncIterator[AIStreamChunk]:
         pass

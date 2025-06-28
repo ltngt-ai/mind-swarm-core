@@ -31,35 +31,83 @@ is_running() {
     return 1
 }
 
+# Function to check if port is in use
+port_in_use() {
+    netstat -tlnp 2>/dev/null | grep -q ":$PORT "
+}
+
+# Function to find and kill process using the port
+kill_port_process() {
+    local process_info=$(netstat -tlnp 2>/dev/null | grep ":$PORT ")
+    if [ -n "$process_info" ]; then
+        local pid=$(echo "$process_info" | awk '{print $7}' | cut -d'/' -f1)
+        if [ -n "$pid" ] && [ "$pid" != "-" ]; then
+            echo -e "${YELLOW}Found process $pid using port $PORT, terminating...${NC}"
+            kill "$pid" 2>/dev/null || true
+            sleep 2
+            # Force kill if still running
+            if kill -0 "$pid" 2>/dev/null; then
+                echo -e "${YELLOW}Force killing process $pid...${NC}"
+                kill -9 "$pid" 2>/dev/null || true
+            fi
+            # Clean up PID file if it matches
+            if [ -f "$PID_FILE" ] && [ "$(cat "$PID_FILE")" = "$pid" ]; then
+                rm -f "$PID_FILE"
+            fi
+            return 0
+        fi
+    fi
+    return 1
+}
+
 # Function to start the server
 start_server() {
     if is_running; then
         echo -e "${YELLOW}Server is already running with PID $(cat "$PID_FILE")${NC}"
         return 1
     fi
-    
+
+    # Check if port is in use by another process
+    if port_in_use; then
+        echo -e "${YELLOW}Port $PORT is already in use${NC}"
+        kill_port_process
+        sleep 1
+        if port_in_use; then
+            echo -e "${RED}✗ Cannot free port $PORT. Please check manually with: netstat -tlnp | grep :$PORT${NC}"
+            return 1
+        fi
+    fi
+
     echo -e "${GREEN}🧠 Starting MindSwarm Server on port $PORT...${NC}"
     echo "================================"
-    
+
     # Set PYTHONPATH to include src directory
     export PYTHONPATH="$SCRIPT_DIR/src:$PYTHONPATH"
-    
+
     # Use venv python if available
     PYTHON_CMD="python3"
     if [ -f "$SCRIPT_DIR/.venv/bin/python3" ]; then
         PYTHON_CMD="$SCRIPT_DIR/.venv/bin/python3"
     fi
-    
+
+    # Set JWT secret if not already set
+    if [ -z "$MINDSWARM_JWT_SECRET" ]; then
+        export MINDSWARM_JWT_SECRET="dev_secret_key_change_in_production_$(date +%s)"
+        echo -e "${YELLOW}Using development JWT secret. Set MINDSWARM_JWT_SECRET for production.${NC}"
+    fi
+
     # Start the server in the background
-    nohup $PYTHON_CMD -m mindswarm.server.main --port "$PORT" > server.log 2>&1 &
+    # Use run_server.py to avoid sys.modules warning
+    # Redirect to both server.log AND structured logs that logview can read
+    nohup env MINDSWARM_JWT_SECRET="$MINDSWARM_JWT_SECRET" $PYTHON_CMD "$SCRIPT_DIR/run_server.py" --port "$PORT" > server.log 2>&1 &
     SERVER_PID=$!
-    
+
     # Save PID
     echo $SERVER_PID > "$PID_FILE"
-    
+
     # Wait a moment to check if it started successfully
     sleep 2
-    
+
     if is_running; then
         echo -e "${GREEN}✓ Server started successfully with PID $SERVER_PID${NC}"
         echo -e "${GREEN}  WebSocket endpoint: ws://127.0.0.1:$PORT/ws${NC}"
@@ -79,13 +127,13 @@ stop_server() {
         echo -e "${YELLOW}Server is not running${NC}"
         return 1
     fi
-    
+
     PID=$(cat "$PID_FILE")
     echo -e "${YELLOW}Stopping MindSwarm Server (PID: $PID)...${NC}"
-    
+
     # Try graceful shutdown first
     kill "$PID" 2>/dev/null
-    
+
     # Wait up to 5 seconds for graceful shutdown
     for i in {1..5}; do
         if ! is_running; then
@@ -95,7 +143,7 @@ stop_server() {
         fi
         sleep 1
     done
-    
+
     # Force kill if still running
     echo -e "${YELLOW}Force stopping server...${NC}"
     kill -9 "$PID" 2>/dev/null
@@ -107,7 +155,20 @@ stop_server() {
 # Function to restart the server
 restart_server() {
     echo -e "${YELLOW}Restarting MindSwarm Server...${NC}"
-    stop_server
+
+    # First try normal stop
+    if is_running; then
+        stop_server
+    else
+        echo -e "${YELLOW}Server is not running${NC}"
+    fi
+
+    # Also check and kill any process using the port
+    if port_in_use; then
+        echo -e "${YELLOW}Port $PORT is still in use, cleaning up...${NC}"
+        kill_port_process
+    fi
+
     sleep 1
     start_server
 }
@@ -120,7 +181,7 @@ status_server() {
         echo "  PID: $PID"
         echo "  Port: $PORT"
         echo "  WebSocket: ws://127.0.0.1:$PORT/ws"
-        
+
         # Try to check health endpoint
         if command -v curl >/dev/null 2>&1; then
             if curl -s "http://127.0.0.1:$PORT/health" >/dev/null 2>&1; then
