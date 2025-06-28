@@ -30,12 +30,12 @@ Related:
 import re
 import uuid
 from collections import defaultdict
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from enum import Enum
-from typing import Any, Callable, Awaitable
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -379,7 +379,7 @@ class MailboxSystem:
 
         # Trace message flow
         try:
-            from mindswarm.core.message_flow_tracer import trace_mail_sent  # type: ignore[import-not-found]
+            from mindswarm.core.message_flow_tracer import trace_mail_sent
 
             trace_mail_sent(
                 mail_id=mail.message_id,
@@ -598,7 +598,9 @@ class MailboxSystem:
         if isinstance(result, MailSuccess):
             return result.message_id
         else:
-            raise ValueError(f"Failed to send reply: {result.message if isinstance(result, MailError) else 'Unknown error'}")
+            raise ValueError(
+                f"Failed to send reply: {result.message if isinstance(result, MailError) else 'Unknown error'}"
+            )
 
     def get_mail(self, message_id: str) -> Mail | None:
         """Get a specific mail message by ID.

@@ -147,7 +147,7 @@ class UnifiedTemplateEngine:
         """
         try:
             template = self.env.get_template(template_name)
-            return template.render(**context)
+            return str(template.render(**context))
         except TemplateNotFound:
             logger.error(f"Template not found: {template_name}")
             raise
@@ -171,7 +171,7 @@ class UnifiedTemplateEngine:
         for name in template_names:
             try:
                 template = self.env.get_template(name)
-                return template.render(**context)
+                return str(template.render(**context))
             except TemplateNotFound:
                 continue
 
@@ -191,7 +191,7 @@ class UnifiedTemplateEngine:
         """
         try:
             template = self.env.from_string(template_str)
-            return template.render(**context)
+            return str(template.render(**context))
         except Exception as e:
             logger.error(f"Error rendering inline template: {e}")
             raise
@@ -202,7 +202,8 @@ class UnifiedTemplateEngine:
         """Async version of render_static_prompt."""
         try:
             template = self.env.get_template(template_name)
-            return await template.render_async(**context)
+            result = await template.render_async(**context)
+            return str(result)
         except Exception as e:
             logger.error(f"Error rendering static prompt async {template_name}: {e}")
             raise
@@ -230,7 +231,10 @@ class UnifiedTemplateEngine:
         Returns:
             List of template paths
         """
-        templates = []
+        templates: list[str] = []
+        if self.env.loader is None:
+            return templates
+
         for loader in (
             self.env.loader.loaders
             if hasattr(self.env.loader, "loaders")
@@ -288,7 +292,7 @@ class PromptContext:
         }
 
         # Dynamic context - updates during runtime
-        self.dynamic_context = {}
+        self.dynamic_context: dict[str, Any] = {}
 
         # Add email if we have the info
         if agent_id and project_id:

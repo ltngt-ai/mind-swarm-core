@@ -782,7 +782,7 @@ class AILoop:
                 "response": processed_response,
                 "reasoning": full_reasoning if full_reasoning else None,
                 "reasoning_trace_id": (
-                    reasoning_trace.trace_id if reasoning_trace else None
+                    reasoning_trace.trace_id if reasoning_trace is not None else None
                 ),
                 "finish_reason": finish_reason,
                 "tool_calls": tool_calls,
@@ -817,7 +817,7 @@ class AILoop:
                 "response": full_response if full_response else None,
                 "reasoning": full_reasoning if full_reasoning else None,
                 "reasoning_trace_id": (
-                    reasoning_trace.trace_id if reasoning_trace else None
+                    reasoning_trace.trace_id if reasoning_trace is not None else None
                 ),
                 "finish_reason": "error",
                 "tool_calls": None,

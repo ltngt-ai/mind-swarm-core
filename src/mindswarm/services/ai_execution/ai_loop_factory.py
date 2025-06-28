@@ -117,8 +117,9 @@ class AILoopFactory:
             logger.debug(f"Could not register provider with model registry: {e}")
 
         # Create and return AI loop
+        # OverrideAwareAIService implements the AIService interface
         ai_loop = AILoop(
-            config=ai_config, ai_service=ai_service, agent_context=agent_context
+            config=ai_config, ai_service=ai_service, agent_context=agent_context  # type: ignore[arg-type]
         )
 
         logger.info(
@@ -129,7 +130,7 @@ class AILoopFactory:
         return ai_loop
 
     @classmethod
-    def register_provider(cls, name: str, provider_class: type):
+    def register_provider(cls, name: str, provider_class: type) -> None:
         """Register a new AI service provider."""
         from mindswarm.services.ai_providers import AIProviderFactory
 

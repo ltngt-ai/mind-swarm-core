@@ -26,6 +26,10 @@ Related:
 
 """
 
+import functools
+from collections.abc import Callable
+from typing import Any, TypeVar
+
 from mindswarm.core.communication.mailbox import get_mailbox
 from mindswarm.core.logging import get_logger
 
@@ -96,11 +100,13 @@ class MailNotificationMixin:
 
         # Show up to 'limit' messages
         for i, mail in enumerate(unread[:limit]):
-            from_str = mail.from_agent or "user"
+            from_str = mail.from_address or "user"
             priority_icon = (
                 "🔴"
                 if mail.priority.value == "urgent"
-                else "🔵" if mail.priority.value == "high" else ""
+                else "🔵"
+                if mail.priority.value == "high"
+                else ""
             )
             summary_parts.append(
                 f"{i+1}. {priority_icon} From {from_str}: {mail.subject}"
@@ -123,7 +129,10 @@ def get_mail_notification(agent_email: str) -> str | None:
     return None
 
 
-def inject_mail_notification(agent_method):
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def inject_mail_notification(agent_method: F) -> F:
     """Decorator to inject mail notifications into agent responses.
 
     Usage:
@@ -133,7 +142,8 @@ def inject_mail_notification(agent_method):
             return response
     """
 
-    async def wrapper(self, *args, **kwargs):
+    @functools.wraps(agent_method)
+    async def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
         # Get agent email from self - need to construct from project_id and agent_id
         agent_id = getattr(
             self,
@@ -164,4 +174,4 @@ def inject_mail_notification(agent_method):
 
         return response
 
-    return wrapper
+    return wrapper  # type: ignore[return-value]

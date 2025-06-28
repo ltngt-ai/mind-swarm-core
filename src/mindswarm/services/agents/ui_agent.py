@@ -501,8 +501,8 @@ class UIAgent:
             references = mail.references
             if isinstance(references, list):
                 notification["references"] = references
-            elif references:
-                notification["references"] = [references]
+            else:
+                notification["references"] = [references]  # type: ignore[unreachable]
 
         return notification
 

@@ -33,7 +33,7 @@ class PasswordManager:
         Returns:
             Hashed password string
         """
-        return self.hasher.hash(password)
+        return str(self.hasher.hash(password))
 
     def verify_password(self, password: str, hash: str) -> bool:
         """Verify a password against a hash.
@@ -62,7 +62,7 @@ class PasswordManager:
         Returns:
             True if hash needs update, False otherwise
         """
-        return self.hasher.check_needs_rehash(hash)
+        return bool(self.hasher.check_needs_rehash(hash))
 
     def validate_password_strength(self, password: str) -> tuple[bool, str]:
         """Validate password meets minimum security requirements.

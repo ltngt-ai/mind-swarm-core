@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client  # type: ignore[import-not-found]
+from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client
 from mindswarm.tools.base_tool import BaseTool
 from mindswarm.tools.tool_registry import get_tool_registry
 
@@ -78,9 +78,9 @@ class AgentMCPIntegration:
         """Initialize MCP integration."""
         self._mcp_clients: dict[str, MindSwarmMCPTransportClient] = {}
         self._mcp_tool_adapters: dict[str, MCPToolAdapter] = {}
-        self._agent_mcp_permissions: dict[str, set[str]] = (
-            {}
-        )  # agent_id -> set of allowed MCP servers
+        self._agent_mcp_permissions: dict[
+            str, set[str]
+        ] = {}  # agent_id -> set of allowed MCP servers
 
     async def connect_agent_to_mcp_server(
         self, agent_id: str, server_name: str, config: dict[str, Any]
@@ -157,7 +157,9 @@ class AgentMCPIntegration:
         except Exception as e:
             logger.error(f"Failed to discover tools from {server_name}: {e}")
 
-    def set_agent_mcp_permissions(self, agent_id: str, allowed_servers: list[str]) -> None:
+    def set_agent_mcp_permissions(
+        self, agent_id: str, allowed_servers: list[str]
+    ) -> None:
         """Set which MCP servers an agent can connect to.
 
         Args:

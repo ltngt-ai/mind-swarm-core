@@ -11,13 +11,10 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
+from typing import Any
 
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
-from typing import TYPE_CHECKING, Any
-
-if TYPE_CHECKING:
-    from watchdog.observers import Observer as ObserverType
 
 from mindswarm.core.logging import get_logger
 
@@ -75,7 +72,11 @@ class RuntimeWatcher(FileSystemEventHandler):
         if event.is_directory:
             return
 
-        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        src_path = (
+            event.src_path.decode()
+            if isinstance(event.src_path, bytes)
+            else event.src_path
+        )
         self._handle_change(Path(src_path), ChangeType.MODIFIED)
 
     def on_created(self, event: FileSystemEvent) -> None:
@@ -83,7 +84,11 @@ class RuntimeWatcher(FileSystemEventHandler):
         if event.is_directory:
             return
 
-        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        src_path = (
+            event.src_path.decode()
+            if isinstance(event.src_path, bytes)
+            else event.src_path
+        )
         self._handle_change(Path(src_path), ChangeType.CREATED)
 
     def on_deleted(self, event: FileSystemEvent) -> None:
@@ -91,7 +96,11 @@ class RuntimeWatcher(FileSystemEventHandler):
         if event.is_directory:
             return
 
-        src_path = event.src_path.decode() if isinstance(event.src_path, bytes) else event.src_path
+        src_path = (
+            event.src_path.decode()
+            if isinstance(event.src_path, bytes)
+            else event.src_path
+        )
         self._handle_change(Path(src_path), ChangeType.DELETED)
 
     def _handle_change(self, file_path: Path, change_type: ChangeType) -> None:
@@ -196,7 +205,7 @@ class HotReloader:
             runtime_paths: List of runtime repository paths to watch
         """
         self.runtime_paths = [Path(p) for p in runtime_paths]
-        self.observers: list["ObserverType"] = []
+        self.observers: list[Any] = []  # Using Any to avoid type alias issue
         self.watchers: list[RuntimeWatcher] = []
         self.reload_callbacks: list[Callable[[ComponentChange], None]] = []
         self.is_watching = False
@@ -414,7 +423,7 @@ class ComponentReloadManager:
             logger.debug(f"Component not loaded, skipping unload: {component_key}")
 
 
-def create_hot_reload_system(runtime_loader) -> HotReloader:
+def create_hot_reload_system(runtime_loader: Any) -> HotReloader:
     """
     Create a complete hot reload system for a RuntimeLoader.
 

@@ -88,7 +88,8 @@ class AIProviderFactory:
 
         try:
             # Create provider instance
-            provider = provider_class(config=config, shutdown_event=shutdown_event)
+            # Note: concrete provider classes have their own constructors
+            provider = provider_class(config=config, shutdown_event=shutdown_event)  # type: ignore[call-arg]
             logger.info(
                 f"Created {provider_name} AI provider for model: {config.model_id}"
             )

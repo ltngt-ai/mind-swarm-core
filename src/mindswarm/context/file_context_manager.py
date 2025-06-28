@@ -3,6 +3,7 @@
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 from mindswarm.context.context_item import ContextItem
 from mindswarm.core.logging import get_logger
@@ -281,7 +282,7 @@ class AgentContextManager:
 
         return False
 
-    def get_context_summary(self, agent_id: str) -> dict[str, any]:
+    def get_context_summary(self, agent_id: str) -> dict[str, Any]:
         """Get summary of agent's context.
 
         Args:
@@ -347,7 +348,7 @@ class AgentContextManager:
         logger.info(f"Cleared {items_count} context items for agent {agent_id}")
         return items_count
 
-    def _cleanup_old_items(self, agent_id: str):
+    def _cleanup_old_items(self, agent_id: str) -> None:
         """Remove items that are too old or exceed size limit.
 
         Args:
@@ -379,7 +380,7 @@ class AgentContextManager:
 
     def _count_by_type(self, items: list[ContextItem]) -> dict[str, int]:
         """Count items by type."""
-        counts = {}
+        counts: dict[str, int] = {}
         for item in items:
             counts[item.type] = counts.get(item.type, 0) + 1
         return counts

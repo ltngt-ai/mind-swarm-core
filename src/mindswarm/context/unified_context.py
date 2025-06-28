@@ -190,7 +190,9 @@ class UnifiedContext:
             # Extract file path (handle :line notation)
             file_path = match.split(":")[0]
             if file_path in self.tracked_files:
-                self.tracked_files[file_path].references.append(message.get("id", ""))
+                message_id = message.get("id")
+                if message_id is not None:
+                    self.tracked_files[file_path].references.append(message_id)
 
     def to_tool_context(self) -> dict[str, Any]:
         """

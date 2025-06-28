@@ -94,7 +94,7 @@ class AILoopManager:
             )
 
         # Create agent context with project_id
-        agent_context = {
+        agent_context: dict[str, Any] = {
             "agent_id": agent_id,
             "agent_name": agent_id,  # Use agent_id as name since we removed name field
             "project_id": project_id,
@@ -248,7 +248,7 @@ class AILoopManager:
             agent_id: entry.config.model for agent_id, entry in self._ai_loops.items()
         }
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         """Clean up all AI loops."""
         for agent_id in list(self._ai_loops.keys()):
             self.remove_ai_loop(agent_id)

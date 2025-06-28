@@ -236,7 +236,7 @@ class BaseTool(ABC):
 
             if hot_reloader:
                 # Register for changes to our YAML file
-                hot_reloader.watch_file(str(self._yaml_path), self._on_yaml_changed)
+                hot_reloader.watch_file(str(self._yaml_path), self._on_yaml_changed)  # type: ignore[attr-defined]
 
                 from mindswarm.core.logging import get_logger
 
@@ -361,7 +361,7 @@ class BaseTool(ABC):
         return []
 
     @abstractmethod
-    async def execute_async(self, **kwargs) -> dict[str, Any]:
+    async def execute_async(self, **kwargs: Any) -> dict[str, Any]:
         """
         Execute the tool asynchronously with the provided parameters.
 

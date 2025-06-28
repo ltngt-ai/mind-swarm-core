@@ -46,9 +46,9 @@ class AgentInfo:
     tool_sets: list[str] | None = None  # Tool sets from tool_sets.yaml
     allow_tools: list[str] | None = None  # Explicitly allowed tool names
     deny_tools: list[str] | None = None  # Explicitly denied tool names
-    ai_config: dict[str, Any] | None = (
-        None  # AI model configuration (model, temperature, etc.)
-    )
+    ai_config: dict[
+        str, Any
+    ] | None = None  # AI model configuration (model, temperature, etc.)
     static_template: str | None = (
         None  # Path to static template (e.g., "agents/task_manager.j2")
     )
@@ -70,9 +70,9 @@ class AgentRegistry:
     def __init__(self, prompts_dir: Path):
         self.prompts_dir = prompts_dir
         self._agents: dict[str, AgentInfo] = {}
-        self._agent_name_to_id_map: dict[str, str] = (
-            {}
-        )  # Maps various names/aliases to agent IDs
+        self._agent_name_to_id_map: dict[
+            str, str
+        ] = {}  # Maps various names/aliases to agent IDs
         self._load_default_agents()
 
     def _load_default_agents(self) -> None:
@@ -88,7 +88,7 @@ class AgentRegistry:
         #     logger.debug(f"AgentRegistry not using watcher: {e}")
 
         # Try to get config from watcher first
-        data = None
+        data: dict[str, Any] | None = None
         # if watcher:
         #     config = watcher.get_agent_config()
         #     if config:
@@ -167,6 +167,8 @@ class AgentRegistry:
                             "context_management"
                         ),  # Load context management config
                     }
+                    if "agents" not in data:
+                        data["agents"] = {}
                     data["agents"][agent_id] = agent_config
 
                 except Exception as e:

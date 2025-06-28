@@ -65,7 +65,7 @@ class RuntimeLoader:
         )
 
         # Hot reload system (lazy initialized)
-        self._hot_reloader: Any | None = None
+        self._hot_reloader: "HotReloader" | None = None
 
     def discover_runtime_data(self) -> dict[str, Any]:
         """Discover all runtime components using ComponentDiscovery."""

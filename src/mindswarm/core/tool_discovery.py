@@ -81,7 +81,7 @@ class ToolDiscovery:
 
         return self._discovered_tools.copy()
 
-    def _discover_categorized_tools(self, base_path: Path, tool_type: str):
+    def _discover_categorized_tools(self, base_path: Path, tool_type: str) -> None:
         """Discover tools from categorized subdirectories.
 
         Args:
@@ -102,7 +102,7 @@ class ToolDiscovery:
 
             self._discover_tools_in_directory(category_dir, category_name, tool_type)
 
-    def _discover_developer_tools(self, tools_path: Path):
+    def _discover_developer_tools(self, tools_path: Path) -> None:
         """Discover developer tools from the developer_tools directory.
 
         Args:
@@ -114,7 +114,7 @@ class ToolDiscovery:
 
     def _discover_tools_in_directory(
         self, directory: Path, category: str, tool_type: str
-    ):
+    ) -> None:
         """Discover tools in a specific directory.
 
         Args:
@@ -370,7 +370,7 @@ def get_tool_discovery() -> ToolDiscovery:
     return _discovery_instance
 
 
-def refresh_tool_discovery():
+def refresh_tool_discovery() -> "ToolDiscovery":
     """Refresh the global tool discovery instance."""
     global _discovery_instance
     _discovery_instance = None
