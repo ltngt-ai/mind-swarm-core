@@ -8,7 +8,7 @@ from datetime import datetime
 import websockets
 
 
-async def test_agent_websocket_flow():
+async def test_agent_websocket_flow() -> None:
     """Test the full agent-based websocket flow."""
     # First, login via HTTP to get auth token
     import httpx

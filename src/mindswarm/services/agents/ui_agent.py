@@ -16,7 +16,7 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.context.unified_provider import UnifiedContextProvider
 from mindswarm.core.communication.mail_result import MailError
@@ -132,7 +132,7 @@ class UIAgent:
         self._handled_emails.add(user_email)
 
         # Register with mailbox to get notified when mail arrives
-        def mail_handler(mail: Mail):
+        def mail_handler(mail: Mail) -> None:
             # Create async task to handle the mail
             asyncio.create_task(self.handle_mail_notification(mail))
 
@@ -173,7 +173,9 @@ class UIAgent:
 
                 # Get context provider from registry
                 registry = get_service_registry()
-                context_provider = registry.get(UnifiedContextProvider)
+                # Get context provider instance from registry
+                # Use get_service which returns an instance, not get which returns a class
+                context_provider = getattr(registry, "get_service", registry.get)(UnifiedContextProvider)  # type: ignore[type-abstract]
 
                 if context_provider and hasattr(ui_agent, "agent_id"):
                     # Reset the UI agent's context
@@ -229,7 +231,7 @@ class UIAgent:
             logger.warning(f"Failed to unsubscribe {user_email} from events: {e}")
 
     async def handle_frontend_mail(
-        self, mail: Mail, websocket: Optional[Any] = None
+        self, mail: Mail, websocket: Any | None = None
     ) -> dict[str, Any]:
         """
         Handle mail from frontend - route it based on the to_address field.
@@ -338,7 +340,7 @@ class UIAgent:
             logger.error(f"Error handling frontend mail: {e}")
             return {"status": "error", "error": str(e)}
 
-    async def _get_or_create_ui_agent(self, user_email: str) -> Optional[str]:
+    async def _get_or_create_ui_agent(self, user_email: str) -> str | None:
         """Get or create a UI Agent AI instance for a user.
 
         Returns:
@@ -360,6 +362,7 @@ class UIAgent:
             instance_id = f"ui_{user_hash}"
 
             # Try to create agent - if it already exists, that's fine
+            agent_session: Any = None
             try:
                 agent_session = await self.agent_manager.create_agent(
                     project_id=self.ui_agent_project_id,
@@ -375,16 +378,16 @@ class UIAgent:
                 if "already exists" in str(e):
                     # Agent already exists, that's fine - we'll use it
                     logger.info(f"UI Agent already exists for user: {user_email}")
+
                     # The agent exists, so we can use it even though we don't have a reference
                     # The agent will receive mail at its email address
-                    agent_session = type(
-                        "obj",
-                        (object,),
-                        {
-                            "agent_id": instance_id,
-                            "project_id": self.ui_agent_project_id,
-                        },
-                    )
+                    # Create a mock agent session object
+                    class MockSession:
+                        def __init__(self, agent_id: str, project_id: str):
+                            self.agent_id = agent_id
+                            self.project_id = project_id
+
+                    agent_session = MockSession(instance_id, self.ui_agent_project_id)
                 else:
                     raise
 
@@ -394,9 +397,11 @@ class UIAgent:
                     agent_session.agent_id, self.ui_agent_project_id
                 )
 
-                # Register UI shortcuts for this agent
-                # TODO: Implement shortcut registration when needed
-                # self._shortcuts_service.register_shortcuts_for_ui_agent(ui_agent_email)
+                # Register UI shortcuts for this agent if the method exists
+                if hasattr(self._shortcuts_service, "register_shortcuts_for_ui_agent"):
+                    self._shortcuts_service.register_shortcuts_for_ui_agent(
+                        ui_agent_email
+                    )
 
                 logger.info(f"Created UI Agent AI for user: {user_email}")
                 return ui_agent_email
@@ -406,14 +411,16 @@ class UIAgent:
 
         return None
 
-    async def _is_agent_active(self, agent) -> bool:
+    async def _is_agent_active(self, agent: Any) -> bool:
         """Check if an agent is still active."""
         try:
-            # Check with agent manager
-            agent_email = make_email_address(agent.agent_id, agent.project_id)
-            active_agent = await self.agent_manager.get_agent(agent_email)
-            return active_agent is not None
-        except:
+            # Check if agent exists by trying to get from sessions
+            if hasattr(self.agent_manager, "sessions"):
+                project_sessions = self.agent_manager.sessions.get(agent.project_id, {})
+                if agent.agent_id in project_sessions:
+                    return True
+            return False
+        except Exception:
             return False
 
     async def handle_mail_notification(self, mail: Mail) -> bool:
@@ -438,7 +445,7 @@ class UIAgent:
             logger.debug(f"No WebSocket connection for: {user_email}")
             return False
 
-    async def _send_mail_notification(self, websocket: Any, mail: Mail):
+    async def _send_mail_notification(self, websocket: Any, mail: Mail) -> None:
         """Send mail notification via WebSocket."""
         try:
             notification = self._format_mail_notification(mail)
@@ -454,19 +461,23 @@ class UIAgent:
 
     def _format_mail_notification(self, mail: Mail) -> dict[str, Any]:
         """Format mail as WebSocket notification."""
-        notification = {
+        notification: dict[str, Any] = {
             "type": "mail_notification",
             "message_id": mail.message_id,
             "from": mail.from_address,
             "to": mail.to_address,
             "subject": mail.subject,
             "body": mail.body,
-            "timestamp": mail.timestamp.isoformat()
-            if mail.timestamp
-            else datetime.now(timezone.utc).isoformat(),
-            "priority": mail.priority.value
-            if hasattr(mail.priority, "value")
-            else mail.priority,
+            "timestamp": (
+                mail.timestamp.isoformat()
+                if mail.timestamp
+                else datetime.now(timezone.utc).isoformat()
+            ),
+            "priority": (
+                mail.priority.value
+                if hasattr(mail.priority, "value")
+                else mail.priority
+            ),
             "metadata": mail.metadata,
         }
 
@@ -486,11 +497,16 @@ class UIAgent:
             logger.info(f"No In-Reply-To header on mail from {mail.from_address}")
 
         if hasattr(mail, "references") and mail.references:
-            notification["references"] = mail.references
+            # Ensure references is a list
+            references = mail.references
+            if isinstance(references, list):
+                notification["references"] = references
+            else:
+                notification["references"] = [references]  # type: ignore[unreachable]
 
         return notification
 
-    def _find_original_frontend_message_id(self, mail: Mail) -> Optional[str]:
+    def _find_original_frontend_message_id(self, mail: Mail) -> str | None:
         """Find the original frontend Message-ID using conversation context tracking.
 
         This method looks for the original frontend Message-ID in several places:
@@ -516,7 +532,7 @@ class UIAgent:
             if mail.metadata and "original_frontend_message_id" in mail.metadata:
                 original_id = mail.metadata["original_frontend_message_id"]
                 logger.info(f"Found original frontend ID in metadata: {original_id}")
-                return original_id
+                return original_id if isinstance(original_id, str) else None
 
             # Fallback method 2: Check references chain for frontend domain (@ui.mindswarm)
             if hasattr(mail, "references") and mail.references:
@@ -552,7 +568,7 @@ class UIAgent:
             f"Stored conversation context for user {user_email}, message {frontend_message_id}"
         )
 
-    def _find_conversation_context_for_reply(self, mail: Mail) -> Optional[str]:
+    def _find_conversation_context_for_reply(self, mail: Mail) -> str | None:
         """Find the original frontend Message-ID for a reply from an agent.
 
         This method looks for conversation context by:
@@ -581,7 +597,7 @@ class UIAgent:
                         logger.info(
                             f"Found conversation context via metadata: {original_id}"
                         )
-                        return original_id
+                        return original_id if isinstance(original_id, str) else None
 
             # Method 2: Look for the user this mail is being sent to
             recipient_email = mail.to_address
@@ -604,7 +620,7 @@ class UIAgent:
 
             # Method 3: Check if this mail has references to our stored contexts
             if hasattr(mail, "references") and mail.references:
-                for user_email, contexts in self._conversation_contexts.items():
+                for _, contexts in self._conversation_contexts.items():
                     for frontend_id in contexts:
                         if frontend_id in mail.references:
                             logger.info(
@@ -623,7 +639,7 @@ class UIAgent:
 
     async def create_ui_agent_for_session(
         self, user_id: str, email_address: str
-    ) -> Optional[str]:
+    ) -> str | None:
         """Create a UI Agent AI for a session (called during WebSocket connection).
 
         Returns:
@@ -641,7 +657,7 @@ class UIAgent:
         # Agents manage their own lifecycle through the agent manager
         # Just remove from our tracking
         email = None
-        for email_addr, agent in self._user_ui_agents.items():
+        for email_addr, _ in self._user_ui_agents.items():
             if email_addr.startswith(user_id):
                 email = email_addr
                 break
@@ -652,7 +668,7 @@ class UIAgent:
 
         return True
 
-    async def shutdown(self):
+    async def shutdown(self) -> None:
         """Shutdown the UI Agent service."""
         logger.info("Shutting down UI Agent service")
         # Clear all connections

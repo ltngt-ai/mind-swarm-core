@@ -1,4 +1,5 @@
 from abc import ABC, abstractmethod
+from typing import Any
 
 
 class ContextProvider(ABC):
@@ -8,14 +9,14 @@ class ContextProvider(ABC):
     """
 
     @abstractmethod
-    def store_message(self, message):
+    def store_message(self, message: dict[str, Any]) -> None:
         """
         Store a message in the context.
         """
         pass
 
     @abstractmethod
-    def retrieve_messages(self):
+    def retrieve_messages(self) -> list[dict[str, Any]]:
         """
         Retrieve all messages from the context.
         Returns:
@@ -24,14 +25,14 @@ class ContextProvider(ABC):
         pass
 
     @abstractmethod
-    def set_metadata(self, key, value):
+    def set_metadata(self, key: str, value: Any) -> None:
         """
         Set a metadata value for the context.
         """
         pass
 
     @abstractmethod
-    def get_metadata(self, key, default=None):
+    def get_metadata(self, key: str, default: Any = None) -> Any:
         """
         Retrieve a metadata value by key.
         Returns:

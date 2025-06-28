@@ -7,7 +7,6 @@ idle timeout settings.
 
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Optional
 
 
 @dataclass
@@ -21,9 +20,9 @@ class ContextPolicy:
         preserve_system_prompt: Keep system prompt on reset
     """
 
-    max_age: Optional[timedelta] = None
-    max_messages: Optional[int] = None
-    reset_on_idle: Optional[timedelta] = None
+    max_age: timedelta | None = None
+    max_messages: int | None = None
+    reset_on_idle: timedelta | None = None
     preserve_system_prompt: bool = True
 
 

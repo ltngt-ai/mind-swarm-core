@@ -7,10 +7,14 @@ that integrates with the existing context policy system and model registry.
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from ..core.logging import get_logger
-from ..model_registry import get_model_registry
+from ..core.model_registry import get_model_registry
+
+if TYPE_CHECKING:
+    from ..core.model_registry import ModelRegistry
+
 from .unified_context import Message, UnifiedContext
 
 logger = get_logger(__name__)
@@ -23,8 +27,8 @@ class ContextSizeInfo:
     message_count: int
     character_count: int
     estimated_tokens: int
-    model_context_limit: Optional[int]
-    usage_percentage: Optional[float]
+    model_context_limit: int | None
+    usage_percentage: float | None
     is_approaching_limit: bool
     is_over_limit: bool
     warning_threshold: float = 0.8  # Warn at 80% of limit
@@ -54,9 +58,9 @@ class ContextSizeManager:
     - Context size optimization recommendations
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the context size manager."""
-        self._model_registry = None
+        self._model_registry: ModelRegistry | None = None
 
     def get_context_size_info(
         self, context: UnifiedContext, model_id: str, provider: str = "openrouter"
@@ -142,7 +146,7 @@ class ContextSizeManager:
 
         return estimated_tokens
 
-    def _get_model_context_limit(self, model_id: str, provider: str) -> Optional[int]:
+    def _get_model_context_limit(self, model_id: str, provider: str) -> int | None:
         """
         Get the context limit for a specific model from the registry.
 
@@ -157,9 +161,9 @@ class ContextSizeManager:
             if self._model_registry is None:
                 self._model_registry = get_model_registry()
 
-            model_info = self._model_registry.get_model_info(model_id, provider)
-            if model_info:
-                return model_info.context_length
+            model_info = self._model_registry.get_model_info(model_id)
+            if model_info and hasattr(model_info, "context_length"):
+                return int(model_info.context_length)
         except Exception as e:
             logger.debug(f"Could not get context limit for {model_id}: {e}")
 
@@ -283,7 +287,7 @@ class ContextSizeManager:
 
 
 # Global instance
-_context_size_manager: Optional[ContextSizeManager] = None
+_context_size_manager: ContextSizeManager | None = None
 
 
 def get_context_size_manager() -> ContextSizeManager:

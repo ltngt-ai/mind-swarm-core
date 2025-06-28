@@ -2,7 +2,7 @@
 Core exception classes for MindSwarm engine.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 
 class MindSwarmError(Exception):
@@ -11,8 +11,8 @@ class MindSwarmError(Exception):
     def __init__(
         self,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
@@ -33,8 +33,8 @@ class ComponentError(MindSwarmError):
         component_id: str,
         operation: str,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message, error_code, details)
         self.component_id = component_id
@@ -55,8 +55,8 @@ class ValidationError(MindSwarmError):
         field: str,
         value: Any,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message, error_code, details)
         self.field = field
@@ -122,8 +122,8 @@ class OpenRouterAIServiceError(MindSwarmError):
     def __init__(
         self,
         message: str,
-        status_code: Optional[int] = None,
-        response: Optional[Any] = None,
+        status_code: int | None = None,
+        response: Any | None = None,
     ) -> None:
         super().__init__(message)
         self.status_code = status_code
@@ -150,7 +150,46 @@ class OpenRouterConnectionError(MindSwarmError):
     """
 
     def __init__(
-        self, message: str, original_exception: Optional[Exception] = None
+        self, message: str, original_exception: Exception | None = None
+    ) -> None:
+        super().__init__(message)
+        self.original_exception = original_exception
+
+
+class ClaudeMaxAIServiceError(MindSwarmError):
+    """Base class for errors during interaction with the Claude Max service.
+
+    Attributes:
+        status_code: The HTTP status code associated with the error, if available.
+        response: The requests.Response object, if available.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int | None = None,
+        response: Any | None = None,
+    ) -> None:
+        super().__init__(message)
+        self.status_code = status_code
+        self.response = response
+
+
+class ClaudeMaxAuthError(ClaudeMaxAIServiceError):
+    """Raised for authentication errors with the Claude Max service."""
+
+    pass
+
+
+class ClaudeMaxConnectionError(MindSwarmError):
+    """Raised for network connection errors when trying to reach the Claude Max service.
+
+    Attributes:
+        original_exception: The original exception that caused this error.
+    """
+
+    def __init__(
+        self, message: str, original_exception: Exception | None = None
     ) -> None:
         super().__init__(message)
         self.original_exception = original_exception

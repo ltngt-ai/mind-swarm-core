@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 """
 Module: mindswarm/services/ai_execution/ai_config.py
@@ -46,12 +46,12 @@ class AIConfig:
         model_id: str,
         provider: str = "openrouter",
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        max_reasoning_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
+        max_reasoning_tokens: int | None = None,
         reasoning_strategy: str = "auto",
         store_reasoning: bool = True,
         reasoning_format: str = "text",
-        provider_settings: Optional[dict[str, Any]] = None,
+        provider_settings: dict[str, Any] | None = None,
         **kwargs: Any,
     ):
         self.provider = provider
@@ -96,7 +96,7 @@ class AIConfig:
 
     def get_reasoning_config(self) -> dict[str, Any]:
         """Get reasoning-specific configuration for API requests."""
-        config = {}
+        config: dict[str, Any] = {}
 
         if self.max_reasoning_tokens is not None:
             if self.max_reasoning_tokens == 0:

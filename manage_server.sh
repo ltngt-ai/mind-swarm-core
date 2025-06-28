@@ -67,6 +67,8 @@ start_server() {
         return 1
     fi
 
+<<<<<<< HEAD
+=======
     # Check if port is in use by another process
     if port_in_use; then
         echo -e "${YELLOW}Port $PORT is already in use${NC}"
@@ -78,6 +80,7 @@ start_server() {
         fi
     fi
 
+>>>>>>> origin/main
     echo -e "${GREEN}🧠 Starting MindSwarm Server on port $PORT...${NC}"
     echo "================================"
 
@@ -90,12 +93,15 @@ start_server() {
         PYTHON_CMD="$SCRIPT_DIR/.venv/bin/python3"
     fi
 
+<<<<<<< HEAD
+=======
     # Set JWT secret if not already set
     if [ -z "$MINDSWARM_JWT_SECRET" ]; then
         export MINDSWARM_JWT_SECRET="dev_secret_key_change_in_production_$(date +%s)"
         echo -e "${YELLOW}Using development JWT secret. Set MINDSWARM_JWT_SECRET for production.${NC}"
     fi
 
+>>>>>>> origin/main
     # Start the server in the background
     # Use run_server.py to avoid sys.modules warning
     # Redirect to both server.log AND structured logs that logview can read

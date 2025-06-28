@@ -2,7 +2,6 @@
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
 from uuid import uuid4
 
 from mindswarm.auth.models import SecurityLevel
@@ -18,15 +17,15 @@ class UserSession:
     username: str = ""
 
     # Authentication context
-    auth_token: Optional[str] = None
-    refresh_token: Optional[str] = None
+    auth_token: str | None = None
+    refresh_token: str | None = None
     security_level: SecurityLevel = SecurityLevel.USER
-    expires_at: Optional[datetime] = None
+    expires_at: datetime | None = None
     roles: list[str] = field(default_factory=list)
 
     # UI context
-    current_project_id: Optional[str] = None
-    current_workspace_id: Optional[str] = None
+    current_project_id: str | None = None
+    current_workspace_id: str | None = None
     preferences: dict = field(default_factory=dict)
     custom_aliases: dict[str, str] = field(default_factory=dict)
 
@@ -35,8 +34,8 @@ class UserSession:
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     # Connection info
-    websocket_connection_id: Optional[str] = None
-    ui_agent_id: Optional[str] = None
+    websocket_connection_id: str | None = None
+    ui_agent_id: str | None = None
 
     def to_dict(self) -> dict:
         """Convert session to dictionary for storage."""
@@ -71,9 +70,11 @@ class UserSession:
             security_level=SecurityLevel(
                 data.get("security_level", SecurityLevel.USER.value)
             ),
-            expires_at=datetime.fromisoformat(data["expires_at"])
-            if data.get("expires_at")
-            else None,
+            expires_at=(
+                datetime.fromisoformat(data["expires_at"])
+                if data.get("expires_at")
+                else None
+            ),
             roles=data.get("roles", []),
             current_project_id=data.get("current_project_id"),
             current_workspace_id=data.get("current_workspace_id"),
@@ -97,6 +98,6 @@ class UserSession:
             return False
         return True
 
-    def update_activity(self):
+    def update_activity(self) -> None:
         """Update last activity timestamp."""
         self.last_activity = datetime.now(timezone.utc)

@@ -6,7 +6,7 @@ Provides a minimal task model following agent-first principles.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from .base import BaseSchema
 
@@ -27,7 +27,7 @@ class Task(BaseSchema):
     description: str
 
     # Assignment
-    assigned_to: Optional[str] = None  # Agent ID
+    assigned_to: str | None = None  # Agent ID
     created_by: str = ""  # Agent or user who created the task
 
     # Status
@@ -36,7 +36,7 @@ class Task(BaseSchema):
     # Timestamps
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    completed_at: Optional[datetime] = None
+    completed_at: datetime | None = None
 
     # Flexible metadata
     metadata: dict[str, Any] = field(default_factory=dict)
@@ -53,9 +53,9 @@ class Task(BaseSchema):
             "status": self.status,
             "created_at": self.created_at.isoformat(),
             "updated_at": self.updated_at.isoformat(),
-            "completed_at": self.completed_at.isoformat()
-            if self.completed_at
-            else None,
+            "completed_at": (
+                self.completed_at.isoformat() if self.completed_at else None
+            ),
             "metadata": self.metadata,
         }
 

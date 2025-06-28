@@ -4,9 +4,10 @@ Project detection and management for MindSwarm.
 This module provides utilities for finding and managing MindSwarm projects.
 A project is identified by a .mindswarm directory containing project configuration.
 """
+
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.exceptions import MindSwarmError
 from mindswarm.core.logging import get_logger
@@ -26,7 +27,7 @@ class ProjectError(MindSwarmError):
     pass
 
 
-def find_project(start_path: Optional[Path] = None, marker: str = ".mindswarm") -> Path:
+def find_project(start_path: Path | None = None, marker: str = ".mindswarm") -> Path:
     """
     Search for a MindSwarm project by looking for a marker directory.
 
@@ -79,7 +80,7 @@ def find_project(start_path: Optional[Path] = None, marker: str = ".mindswarm") 
     )
 
 
-def load_project_config(project_path: Path) -> Optional[dict[str, Any]]:
+def load_project_config(project_path: Path) -> dict[str, Any] | None:
     """
     Load project configuration from project directory.
 
@@ -100,16 +101,16 @@ def load_project_config(project_path: Path) -> Optional[dict[str, Any]]:
 
     try:
         with open(config_path, encoding="utf-8") as f:
-            config = json.load(f)
+            config: dict[str, Any] = json.load(f)
             logger.info(f"Loaded project configuration from: {config_path}")
             return config
     except json.JSONDecodeError as e:
-        raise ProjectError(f"Invalid JSON in project configuration: {e}")
+        raise ProjectError(f"Invalid JSON in project configuration: {e}") from e
     except Exception as e:
-        raise ProjectError(f"Error loading project configuration: {e}")
+        raise ProjectError(f"Error loading project configuration: {e}") from e
 
 
-def create_project(path: Path, project_name: str, **config) -> Path:
+def create_project(path: Path, project_name: str, **config: Any) -> Path:
     """
     Create a new MindSwarm project.
 
@@ -147,4 +148,4 @@ def create_project(path: Path, project_name: str, **config) -> Path:
         return project_path
 
     except Exception as e:
-        raise ProjectError(f"Failed to create project: {e}")
+        raise ProjectError(f"Failed to create project: {e}") from e

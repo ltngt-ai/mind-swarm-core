@@ -4,7 +4,7 @@
 from mindswarm.core.communication.mailbox import Mail, MessagePriority, get_mailbox
 
 
-def test_mail_system():
+def test_mail_system() -> None:
     """Test the mail system basics."""
     print("Testing mail system...")
 

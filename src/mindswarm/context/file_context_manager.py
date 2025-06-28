@@ -1,8 +1,9 @@
 """Context manager for tracking agent context items."""
+
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
 from mindswarm.context.context_item import ContextItem
 from mindswarm.core.logging import get_logger
@@ -35,7 +36,7 @@ class AgentContextManager:
         self,
         agent_id: str,
         file_path: str,
-        line_range: Optional[tuple[int, int]] = None,
+        line_range: tuple[int, int] | None = None,
     ) -> ContextItem:
         """Add a file reference to agent context.
 
@@ -89,8 +90,8 @@ class AgentContextManager:
                     else:
                         content = "".join(lines)
 
-            except UnicodeDecodeError:
-                raise ValueError(f"Cannot read binary file: {file_path}")
+            except UnicodeDecodeError as err:
+                raise ValueError(f"Cannot read binary file: {file_path}") from err
 
             # Detect language from extension
             language_map = {
@@ -156,7 +157,7 @@ class AgentContextManager:
 
     def parse_file_references(
         self, message: str
-    ) -> list[tuple[str, Optional[tuple[int, int]]]]:
+    ) -> list[tuple[str, tuple[int, int] | None]]:
         """Parse @ file references from a message.
 
         Args:
@@ -281,7 +282,7 @@ class AgentContextManager:
 
         return False
 
-    def get_context_summary(self, agent_id: str) -> dict[str, any]:
+    def get_context_summary(self, agent_id: str) -> dict[str, Any]:
         """Get summary of agent's context.
 
         Args:
@@ -317,7 +318,7 @@ class AgentContextManager:
                         )
                         if item.is_stale(current_mtime):
                             stale_count += 1
-                except:
+                except Exception:
                     pass
 
         return {
@@ -347,7 +348,7 @@ class AgentContextManager:
         logger.info(f"Cleared {items_count} context items for agent {agent_id}")
         return items_count
 
-    def _cleanup_old_items(self, agent_id: str):
+    def _cleanup_old_items(self, agent_id: str) -> None:
         """Remove items that are too old or exceed size limit.
 
         Args:
@@ -379,7 +380,7 @@ class AgentContextManager:
 
     def _count_by_type(self, items: list[ContextItem]) -> dict[str, int]:
         """Count items by type."""
-        counts = {}
+        counts: dict[str, int] = {}
         for item in items:
             counts[item.type] = counts.get(item.type, 0) + 1
         return counts

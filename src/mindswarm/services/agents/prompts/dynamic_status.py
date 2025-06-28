@@ -4,7 +4,7 @@ Provides real-time information that agents can access during operation.
 """
 
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -22,8 +22,8 @@ class DynamicStatusBar:
     def generate(
         agent_id: str,
         unread_messages: int = 0,
-        current_state: Optional[str] = None,
-        custom_info: Optional[dict[str, Any]] = None,
+        current_state: str | None = None,
+        custom_info: dict[str, Any] | None = None,
     ) -> str:
         """
         Generate a status bar prompt with current information.
@@ -62,7 +62,7 @@ class DynamicStatusBar:
 
     @staticmethod
     def generate_minimal(
-        unread_messages: int = 0, current_time: Optional[datetime] = None
+        unread_messages: int = 0, current_time: datetime | None = None
     ) -> str:
         """
         Generate a minimal status bar for agents with limited context.

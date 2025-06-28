@@ -16,9 +16,10 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Literal, TextIO
 
 import structlog
+from structlog.types import Processor
 
 
 class LogLevel(Enum):
@@ -69,8 +70,8 @@ class LogMessage:
     timestamp: str = field(
         default_factory=lambda: datetime.now(timezone.utc).isoformat()
     )
-    event_id: Optional[str] = None  # Unique ID for this event
-    duration_ms: Optional[float] = None  # Duration in milliseconds
+    event_id: str | None = None  # Unique ID for this event
+    duration_ms: float | None = None  # Duration in milliseconds
     details: dict[str, Any] = field(default_factory=dict)  # Additional context
 
     def to_dict(self) -> dict[str, Any]:
@@ -92,15 +93,15 @@ class LogMessage:
 class EnhancedLogMessage(LogMessage):
     """Extended log message with debugging and correlation context."""
 
-    source: Optional[LogSource] = None
-    correlation_id: Optional[str] = None  # Links related events
-    parent_id: Optional[str] = None  # For nested operations
-    agent_id: Optional[str] = None
-    project_id: Optional[str] = None
+    source: LogSource | None = None
+    correlation_id: str | None = None  # Links related events
+    parent_id: str | None = None  # For nested operations
+    agent_id: str | None = None
+    project_id: str | None = None
     tags: list[str] = field(default_factory=list)
-    performance_metrics: Optional[dict[str, float]] = None
-    stack_trace: Optional[str] = None
-    context_snapshot: Optional[dict[str, Any]] = None
+    performance_metrics: dict[str, float] | None = None
+    stack_trace: str | None = None
+    context_snapshot: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary including enhanced fields."""
@@ -128,8 +129,8 @@ def setup_logging(
     add_timestamp: bool = True,
     add_caller: bool = False,
     console: bool = True,
-    log_dir: Optional[str] = None,
-    port: Optional[int] = None,
+    log_dir: str | None = None,
+    port: int | None = None,
     enable_file_logging: bool = False,
 ) -> dict[str, str]:
     """
@@ -153,7 +154,7 @@ def setup_logging(
         logging.root.removeHandler(handler)
 
     # Configure processors for structured logging
-    processors = []
+    processors: list[Processor] = []
 
     if add_timestamp:
         processors.append(structlog.processors.TimeStamper(fmt="iso"))
@@ -239,9 +240,7 @@ def setup_logging(
     return log_paths
 
 
-def _setup_file_logging(
-    log_dir: str, port: Optional[int], level: str
-) -> dict[str, str]:
+def _setup_file_logging(log_dir: str, port: int | None, level: str) -> dict[str, str]:
     """Set up file logging with component separation."""
     log_dir_path = Path(log_dir)
     log_dir_path.mkdir(exist_ok=True)
@@ -271,11 +270,13 @@ def _setup_file_logging(
 
         if component != "debug":
             # Component-specific handlers filter by logger name
-            handler.addFilter(
-                lambda record, comp=component: record.name.startswith(
-                    f"mindswarm.{comp}"
-                )
-            )
+            def make_filter(comp: str) -> Any:
+                def filter_func(record: logging.LogRecord) -> bool:
+                    return record.name.startswith(f"mindswarm.{comp}")
+
+                return filter_func
+
+            handler.addFilter(make_filter(component))
 
         root_logger.addHandler(handler)
         log_paths[component] = str(filepath.absolute())
@@ -293,7 +294,7 @@ def _setup_file_logging(
     return log_paths
 
 
-def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
+def get_logger(name: str, **context: Any) -> Any:
     """
     Get a logger instance with optional context.
 
@@ -312,9 +313,7 @@ def get_logger(name: str, **context: Any) -> structlog.BoundLogger:
     return logger
 
 
-def get_component_logger(
-    component_type: str, component_id: str, **context: Any
-) -> structlog.BoundLogger:
+def get_component_logger(component_type: str, component_id: str, **context: Any) -> Any:
     """
     Get a logger for a specific component with component context.
 
@@ -342,7 +341,7 @@ def log_operation(
     logger: structlog.BoundLogger,
     operation: str,
     success: bool,
-    duration_ms: Optional[float] = None,
+    duration_ms: float | None = None,
     **details: Any,
 ) -> None:
     """
@@ -405,17 +404,17 @@ class OperationLogger:
         self,
         logger: structlog.BoundLogger,
         operation: str,
-        component_type: Optional[ComponentType] = None,
+        component_type: ComponentType | None = None,
         **context: Any,
     ):
         self.logger = logger
         self.operation = operation
         self.component_type = component_type
         self.context = context
-        self.start_time = None
+        self.start_time: datetime | None = None
         self.success = False
 
-    def __enter__(self):
+    def __enter__(self) -> "OperationLogger":
         self.start_time = datetime.now(timezone.utc)
         log_context = {"operation": self.operation, **self.context}
         if self.component_type:
@@ -424,7 +423,7 @@ class OperationLogger:
         self.logger.debug(f"Starting {self.operation}", **log_context)
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> Literal[False]:
         duration_ms = None
         if self.start_time:
             duration = datetime.now(timezone.utc) - self.start_time
@@ -468,7 +467,7 @@ class AgentNarrativeLogger:
     thinking and doing, making it easy to understand agent behavior.
     """
 
-    def __init__(self, log_dir: Optional[str] = None):
+    def __init__(self, log_dir: str | None = None):
         """
         Initialize the narrative logger.
 
@@ -487,15 +486,18 @@ class AgentNarrativeLogger:
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
         # Store file handles for each agent
-        self.agent_files: dict[str, Any] = {}
+        self.agent_files: dict[str, TextIO] = {}
 
         # Session timestamp for this run
         self.session_timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
         # Track last timestamp shown for each agent
         self.last_timestamp: dict[str, datetime] = {}
+        
+        # Track agent status information
+        self.agent_status: dict[str, dict[str, Any]] = {}
 
-    def _get_agent_file(self, agent_id: str, agent_name: Optional[str] = None):
+    def _get_agent_file(self, agent_id: str, agent_name: str | None = None) -> TextIO:
         """Get or create the file handle for an agent."""
         if agent_id in self.agent_files:
             return self.agent_files[agent_id]
@@ -533,8 +535,8 @@ class AgentNarrativeLogger:
         return False
 
     def _write_line(
-        self, agent_id: str, content: str, agent_name: Optional[str] = None
-    ):
+        self, agent_id: str, content: str, agent_name: str | None = None
+    ) -> None:
         """Write a line to the agent's log."""
         file_handle = self._get_agent_file(agent_id, agent_name)
 
@@ -547,26 +549,12 @@ class AgentNarrativeLogger:
         file_handle.flush()
 
     def log_agent_monologue(
-        self,
-        agent_id: str,
-        monologue: str,
-        agent_name: Optional[str] = None,
-        token_usage: Optional[dict[str, Any]] = None,
-        reasoning: Optional[str] = None,
-        reasoning_trace_id: Optional[str] = None,
-    ):
-        """Log the agent's internal monologue (AI response)."""
+        self, agent_id: str, monologue: str, agent_name: str | None = None
+    ) -> None:
+        """Log the agent's internal monologue (what it's thinking)."""
         self._write_line(agent_id, f"💭 {monologue}", agent_name)
 
-        # TODO: Add reasoning and token usage logging when those methods are implemented
-
-    def log_agent_prompt(
-        self, agent_id: str, prompt: str, agent_name: Optional[str] = None
-    ):
-        """Log prompts sent to agents."""
-        self._write_line(agent_id, f"📝 PROMPT: {prompt}", agent_name)
-
-    def log_agent_awakening(self, agent_id: str, agent_name: str, reason: str):
+    def log_agent_awakening(self, agent_id: str, agent_name: str, reason: str) -> None:
         """Log when an agent wakes up."""
         self._write_line(agent_id, f"💡 I'm awake! {reason}", agent_name)
 
@@ -576,8 +564,8 @@ class AgentNarrativeLogger:
         from_entity: str,
         subject: str,
         content: str,
-        agent_name: Optional[str] = None,
-    ):
+        agent_name: str | None = None,
+    ) -> None:
         """Log when an agent receives mail."""
         self._write_line(agent_id, f"\n📬 Received mail from {from_entity}", agent_name)
         if subject:
@@ -585,8 +573,8 @@ class AgentNarrativeLogger:
         self._write_line(agent_id, f'   "{content}"', agent_name)
 
     def log_agent_thinking(
-        self, agent_id: str, thought: str, agent_name: Optional[str] = None
-    ):
+        self, agent_id: str, thought: str, agent_name: str | None = None
+    ) -> None:
         """Log what the agent is thinking."""
         self._write_line(agent_id, f"\n🤔 {thought}", agent_name)
 
@@ -596,8 +584,8 @@ class AgentNarrativeLogger:
         tool_name: str,
         purpose: str,
         args: dict[str, Any],
-        agent_name: Optional[str] = None,
-    ):
+        agent_name: str | None = None,
+    ) -> None:
         """Log when an agent uses a tool."""
         # Format tool use in a narrative way
         tool_descriptions = {
@@ -635,8 +623,8 @@ class AgentNarrativeLogger:
         tool_name: str,
         success: bool,
         result: Any,
-        agent_name: Optional[str] = None,
-    ):
+        agent_name: str | None = None,
+    ) -> None:
         """Log the result of a tool use."""
         if success:
             result_str = (
@@ -648,8 +636,8 @@ class AgentNarrativeLogger:
             self._write_line(agent_id, f"   ✗ Failed: {error_msg}", agent_name)
 
     def log_agent_sleeping(
-        self, agent_id: str, reason: str, agent_name: Optional[str] = None
-    ):
+        self, agent_id: str, reason: str, agent_name: str | None = None
+    ) -> None:
         """Log when an agent goes to sleep."""
         self._write_line(agent_id, f"\n😴 Going to sleep. {reason}", agent_name)
 
@@ -659,8 +647,8 @@ class AgentNarrativeLogger:
         old_state: str,
         new_state: str,
         reason: str,
-        agent_name: Optional[str] = None,
-    ):
+        agent_name: str | None = None,
+    ) -> None:
         """Log when an agent changes state."""
         state_icons = {"IDLE": "💤", "ACTIVE": "⚡", "STOPPED": "🛑"}
         old_icon = state_icons.get(old_state, "❓")
@@ -671,13 +659,15 @@ class AgentNarrativeLogger:
             agent_name,
         )
 
-    def log_error(self, agent_id: str, error: str, agent_name: Optional[str] = None):
+    def log_error(
+        self, agent_id: str, error: str, agent_name: str | None = None
+    ) -> None:
         """Log an error."""
         self._write_line(agent_id, f"\n❌ Error: {error}", agent_name)
 
     def log_system_prompt(
-        self, agent_id: str, system_prompt: str, agent_name: Optional[str] = None
-    ):
+        self, agent_id: str, system_prompt: str, agent_name: str | None = None
+    ) -> None:
         """Log the agent's system prompt for transparency."""
         self._write_line(agent_id, "📋 SYSTEM PROMPT:", agent_name)
         self._write_line(agent_id, f"{'─' * 50}", agent_name)
@@ -692,11 +682,11 @@ class AgentNarrativeLogger:
         model_name: str,
         provider: str,
         temperature: float,
-        max_tokens: Optional[int] = None,
-        capabilities: Optional[str] = None,
-        context_limit: Optional[int] = None,
-        agent_name: Optional[str] = None,
-    ):
+        max_tokens: int | None = None,
+        capabilities: str | None = None,
+        context_limit: int | None = None,
+        agent_name: str | None = None,
+    ) -> None:
         """Log the agent's AI model configuration."""
         self._write_line(agent_id, "🤖 MODEL CONFIGURATION:", agent_name)
         self._write_line(agent_id, f"   Model: {model_name}", agent_name)
@@ -710,20 +700,84 @@ class AgentNarrativeLogger:
             self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
         self._write_line(agent_id, "", agent_name)
 
-    def close(self):
+    def update_agent_status(
+        self, 
+        agent_id: str, 
+        unread_messages: int = 0, 
+        custom_info: dict[str, Any] | None = None
+    ) -> None:
+        """
+        Update the status information for an agent.
+        
+        Args:
+            agent_id: The agent's identifier
+            unread_messages: Number of unread messages
+            custom_info: Additional custom information
+        """
+        if agent_id not in self.agent_status:
+            self.agent_status[agent_id] = {}
+        
+        self.agent_status[agent_id]['unread_messages'] = unread_messages
+        if custom_info:
+            self.agent_status[agent_id]['custom_info'] = custom_info
+
+    def _write_status_if_needed(self, agent_id: str, agent_name: str | None = None) -> None:
+        """Write status bar if agent has status info."""
+        status_info = self.agent_status.get(agent_id, {})
+        if not status_info:
+            return
+            
+        unread = status_info.get('unread_messages', 0)
+        custom_info = status_info.get('custom_info', {})
+        
+        # Only write status if there's something to show
+        if unread > 0 or custom_info:
+            status_parts = []
+            if unread > 0:
+                status_parts.append(f"📬 {unread}")
+            
+            # Add custom info parts
+            if custom_info:
+                if 'tokens' in custom_info:
+                    status_parts.append(f"🎟️ {custom_info['tokens']}")
+                if 'cost' in custom_info:
+                    status_parts.append(f"💰 {custom_info['cost']}")
+                    
+            if status_parts:
+                status_line = " | ".join(status_parts)
+                self._write_line(agent_id, f"[{status_line}]", agent_name)
+
+    def log_agent_prompt(self, agent_id: str, prompt: str, agent_name: str | None = None) -> None:
+        """Log the prompt sent to an agent."""
+        self._write_status_if_needed(agent_id, agent_name)
+        self._write_line(agent_id, f"📨 PROMPT: {prompt}", agent_name)
+
+    def log_hot_reload(self, agent_id: str, system_prompt: str, agent_name: str | None = None) -> None:
+        """Log a hot-reloaded system prompt update."""
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        self._write_line(agent_id, f"\n🔥 HOT RELOAD DETECTED at {timestamp}", agent_name)
+        self._write_line(agent_id, f"{'═' * 60}", agent_name)
+        self._write_line(agent_id, f"📋 SYSTEM PROMPT UPDATED (hot-reload):", agent_name)
+        self._write_line(agent_id, f"{'─' * 60}", agent_name)
+        # Log the full updated system prompt
+        for line in system_prompt.split('\n'):
+            self._write_line(agent_id, f"{line}", agent_name)
+        self._write_line(agent_id, f"{'═' * 60}", agent_name)
+
+    def close(self) -> None:
         """Close all open file handles."""
         for file_handle in self.agent_files.values():
             if not file_handle.closed:
                 file_handle.close()
         self.agent_files.clear()
 
-    def __del__(self):
+    def __del__(self) -> None:
         """Ensure files are closed on deletion."""
         self.close()
 
 
 # Global instance
-_narrative_logger: Optional[AgentNarrativeLogger] = None
+_narrative_logger: AgentNarrativeLogger | None = None
 
 
 def get_narrative_logger() -> AgentNarrativeLogger:

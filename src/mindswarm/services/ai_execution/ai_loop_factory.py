@@ -6,7 +6,7 @@ supporting the per-agent AI loop architecture.
 """
 
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig
@@ -26,8 +26,8 @@ class AILoopConfig:
     provider: str = "openrouter"
     temperature: float = 0.7
     max_tokens: int = 4000
-    max_reasoning_tokens: Optional[int] = None
-    api_key: Optional[str] = None
+    max_reasoning_tokens: int | None = None
+    api_key: str | None = None
     api_settings: dict[str, Any] = field(default_factory=dict)
     generation_params: dict[str, Any] = field(default_factory=dict)
 
@@ -54,7 +54,7 @@ class AILoopFactory:
 
     @classmethod
     def create_ai_loop(
-        cls, config: AILoopConfig, agent_context: Optional[dict[str, Any]] = None
+        cls, config: AILoopConfig, agent_context: dict[str, Any] | None = None
     ) -> AILoop:
         """
         Create a configured AI loop instance.
@@ -99,7 +99,7 @@ class AILoopFactory:
 
         # Register provider instance with model registry for dynamic capability discovery
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.model_registry import get_model_registry  # type: ignore[import-not-found]
 
             model_registry = get_model_registry()
 
@@ -117,8 +117,9 @@ class AILoopFactory:
             logger.debug(f"Could not register provider with model registry: {e}")
 
         # Create and return AI loop
+        # OverrideAwareAIService implements the AIService interface
         ai_loop = AILoop(
-            config=ai_config, ai_service=ai_service, agent_context=agent_context
+            config=ai_config, ai_service=ai_service, agent_context=agent_context  # type: ignore[arg-type]
         )
 
         logger.info(
@@ -129,7 +130,7 @@ class AILoopFactory:
         return ai_loop
 
     @classmethod
-    def register_provider(cls, name: str, provider_class: type):
+    def register_provider(cls, name: str, provider_class: type) -> None:
         """Register a new AI service provider."""
         from mindswarm.services.ai_providers import AIProviderFactory
 

@@ -3,7 +3,8 @@
 This module provides strict validation for AI configurations used across MindSwarm.
 It ensures all AI provider settings are valid before being used by agents.
 """
-from typing import Any, Literal, Optional
+
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 from pydantic.types import SecretStr
@@ -16,7 +17,7 @@ class ReasoningConfig(BaseModel):
         default="auto",
         description="Strategy for enabling reasoning: auto (based on model), force (always), disable (never)",
     )
-    max_tokens: Optional[int] = Field(
+    max_tokens: int | None = Field(
         default=None,
         ge=0,
         le=100000,
@@ -58,7 +59,7 @@ class AIConfigSchema(BaseModel):
         le=2.0,
         description="Generation temperature (0.0 = deterministic, 2.0 = very creative)",
     )
-    max_tokens: Optional[int] = Field(
+    max_tokens: int | None = Field(
         default=None,
         ge=1,
         le=200000,
@@ -78,22 +79,22 @@ class AIConfigSchema(BaseModel):
     )
 
     # Additional parameters
-    top_p: Optional[float] = Field(
+    top_p: float | None = Field(
         default=None, ge=0.0, le=1.0, description="Nucleus sampling parameter"
     )
-    frequency_penalty: Optional[float] = Field(
+    frequency_penalty: float | None = Field(
         default=None,
         ge=-2.0,
         le=2.0,
         description="Frequency penalty for token repetition",
     )
-    presence_penalty: Optional[float] = Field(
+    presence_penalty: float | None = Field(
         default=None,
         ge=-2.0,
         le=2.0,
         description="Presence penalty for token repetition",
     )
-    stop_sequences: Optional[list[str]] = Field(
+    stop_sequences: list[str] | None = Field(
         default=None, max_length=10, description="Stop sequences for generation"
     )
 
@@ -118,7 +119,7 @@ class AIConfigSchema(BaseModel):
     @classmethod
     def validate_provider(cls, v: str) -> str:
         """Validate provider is supported."""
-        supported = ["openrouter", "claude_max", "claude_cli", "anthropic", "openai"]
+        supported = ["openrouter", "anthropic", "openai"]
         if v not in supported:
             # Allow unknown providers but log warning
             import logging
@@ -214,20 +215,20 @@ class AIConfigSchema(BaseModel):
             return False
         elif self.reasoning.strategy == "force":
             return True
-        elif self.reasoning.strategy == "auto":
+        else:  # self.reasoning.strategy == "auto"
             return model_supports_reasoning
-        return model_supports_reasoning
 
     def get_reasoning_config(self) -> dict[str, Any]:
         """Get reasoning-specific configuration for API requests."""
-        config = {}
+        config: dict[str, Any] = {}
 
         if self.reasoning.max_tokens is not None:
             if self.reasoning.max_tokens == 0:
                 config["reasoning"] = {"exclude": True}
             else:
                 config["reasoning"] = {
-                    "max_reasoning_tokens": self.reasoning.max_tokens
+                    "max_reasoning_tokens": self.reasoning.max_tokens,
+                    "exclude": False,
                 }
 
         return config

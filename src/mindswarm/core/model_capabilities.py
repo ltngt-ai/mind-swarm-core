@@ -364,7 +364,7 @@ def get_model_capabilities(
     # Check model registry first if enabled
     if use_registry:
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             registry = get_model_registry()
             enhanced_caps = registry.get_enhanced_capabilities(model_name)
@@ -406,7 +406,7 @@ def supports_multi_tool(model_name: str) -> bool:
         True if model supports multi-tool calling
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("multi_tool", False)
+    return bool(capabilities.get("multi_tool", False))
 
 
 def supports_structured_output(model_name: str) -> bool:
@@ -420,7 +420,7 @@ def supports_structured_output(model_name: str) -> bool:
         True if model supports structured output
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("structured_output", False)
+    return bool(capabilities.get("structured_output", False))
 
 
 def has_quirk(model_name: str, quirk_name: str) -> bool:
@@ -436,7 +436,7 @@ def has_quirk(model_name: str, quirk_name: str) -> bool:
     """
     capabilities = get_model_capabilities(model_name)
     quirks = capabilities.get("quirks", {})
-    return quirks.get(quirk_name, False)
+    return bool(quirks.get(quirk_name, False))
 
 
 def get_model_context_length(model_name: str) -> int:
@@ -450,7 +450,7 @@ def get_model_context_length(model_name: str) -> int:
         Context length in tokens
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("context_length", 4096)
+    return int(capabilities.get("context_length", 4096))
 
 
 def get_model_pricing(model_name: str) -> dict[str, float]:
@@ -464,7 +464,9 @@ def get_model_pricing(model_name: str) -> dict[str, float]:
         Dictionary with 'prompt', 'completion', and 'image' prices per 1M tokens
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("pricing", {"prompt": 0.0, "completion": 0.0, "image": 0.0})
+    pricing = capabilities.get("pricing", {"prompt": 0.0, "completion": 0.0, "image": 0.0})
+    # Ensure return type is dict[str, float]
+    return {str(k): float(v) for k, v in pricing.items()}
 
 
 def supports_reasoning(model_name: str) -> bool:
@@ -478,7 +480,7 @@ def supports_reasoning(model_name: str) -> bool:
         True if model supports reasoning
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("supports_reasoning", False)
+    return bool(capabilities.get("supports_reasoning", False))
 
 
 def supports_vision(model_name: str) -> bool:
@@ -492,4 +494,4 @@ def supports_vision(model_name: str) -> bool:
         True if model supports vision
     """
     capabilities = get_model_capabilities(model_name)
-    return capabilities.get("supports_vision", False)
+    return bool(capabilities.get("supports_vision", False))

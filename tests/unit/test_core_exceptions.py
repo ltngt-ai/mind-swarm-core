@@ -2,7 +2,6 @@
 Tests for core exception classes.
 """
 
-
 from mindswarm.core.exceptions import (
     AuthenticationError,
     AuthorizationError,

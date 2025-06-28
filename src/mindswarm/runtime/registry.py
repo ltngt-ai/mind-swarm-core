@@ -9,7 +9,7 @@ import threading
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.exceptions import ComponentError
 from mindswarm.core.logging import get_logger
@@ -24,13 +24,13 @@ class ComponentRegistration:
     id: str
     type: str  # agent, tool, template, knowledge
     name: str
-    version: Optional[str]
+    version: str | None
     data: dict[str, Any]
     dependencies: list[str] = field(default_factory=list)
     dependents: set[str] = field(default_factory=set)
     loaded_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     metadata: dict[str, Any] = field(default_factory=dict)
-    module: Optional[Any] = None  # For Python modules
+    module: Any | None = None  # For Python modules
 
 
 class RuntimeRegistry:
@@ -63,10 +63,10 @@ class RuntimeRegistry:
         component_type: str,
         component_id: str,
         component_data: dict[str, Any],
-        module: Optional[Any] = None,
-        dependencies: Optional[list[str]] = None,
-        version: Optional[str] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        module: Any | None = None,
+        dependencies: list[str] | None = None,
+        version: str | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> str:
         """
         Register a component with the registry.
@@ -206,7 +206,7 @@ class RuntimeRegistry:
 
             return True
 
-    def get_component(self, component_id: str) -> Optional[ComponentRegistration]:
+    def get_component(self, component_id: str) -> ComponentRegistration | None:
         """
         Get a component by ID.
 
@@ -220,18 +220,18 @@ class RuntimeRegistry:
             self._stats["lookups"] += 1
             return self._components.get(component_id)
 
-    def get_component_data(self, component_id: str) -> Optional[dict[str, Any]]:
+    def get_component_data(self, component_id: str) -> dict[str, Any] | None:
         """Get component data by ID."""
         registration = self.get_component(component_id)
         return registration.data if registration else None
 
-    def get_component_module(self, component_id: str) -> Optional[Any]:
+    def get_component_module(self, component_id: str) -> Any | None:
         """Get component Python module by ID."""
         registration = self.get_component(component_id)
         return registration.module if registration else None
 
     def list_components(
-        self, component_type: Optional[str] = None, name_pattern: Optional[str] = None
+        self, component_type: str | None = None, name_pattern: str | None = None
     ) -> list[ComponentRegistration]:
         """
         List all components, optionally filtered.
@@ -374,8 +374,8 @@ class RuntimeRegistry:
         """
         with self._lock:
             # Build dependency graph
-            graph = {}
-            in_degree = {}
+            graph: dict[str, list[str]] = {}
+            in_degree: dict[str, int] = {}
 
             # Initialize with requested components
             for comp_id in component_ids:

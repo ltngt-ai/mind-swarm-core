@@ -8,7 +8,7 @@ with core interfaces.
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import jsonschema
 import yaml
@@ -37,15 +37,15 @@ class ComponentValidator:
     conform to the expected interfaces and schemas.
     """
 
-    def __init__(self, runtime_paths: Optional[list[Path]] = None):
+    def __init__(self, runtime_paths: list[Path] | None = None):
         """Initialize validator with runtime paths for schema loading."""
         self.runtime_paths = runtime_paths or []
-        self._schemas = {}
+        self._schemas: dict[str, Any] = {}
         self._load_schemas()
 
         logger.info("Component validator initialized")
 
-    def _load_schemas(self):
+    def _load_schemas(self) -> None:
         """Load schemas from runtime repositories."""
         # Try to load schemas from runtime paths
         for runtime_path in self.runtime_paths:
@@ -55,7 +55,7 @@ class ComponentValidator:
         if not self._schemas:
             self._set_fallback_schemas()
 
-    def _load_schemas_from_runtime(self, runtime_path: Path):
+    def _load_schemas_from_runtime(self, runtime_path: Path) -> None:
         """Load schemas from a runtime repository."""
         # Map directory names to schema keys
         component_mappings = {
@@ -82,16 +82,16 @@ class ComponentValidator:
                 except Exception as e:
                     logger.warning(f"Failed to load schema from {schema_path}: {e}")
 
-    def _set_fallback_schemas(self):
+    def _set_fallback_schemas(self) -> None:
         """Set fallback schemas if none were loaded from runtime."""
         logger.info("Using fallback schemas")
 
-        # Legacy agent schema for backward compatibility
-        self._schemas["agent"] = {
+        # Agent type schema (not agent instance)
+        self._schemas["agent_type"] = {
             "type": "object",
-            "required": ["id", "name", "description", "system_prompt"],
+            "required": ["agent_type", "name", "description", "system_prompt"],
             "properties": {
-                "id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
+                "agent_type": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
                 "name": {"type": "string"},
                 "description": {"type": "string"},
                 "system_prompt": {"type": "string"},
@@ -168,8 +168,8 @@ class ComponentValidator:
         Returns:
             ValidationResult with validation status and any errors/warnings
         """
-        errors = []
-        warnings = []
+        errors: list[str] = []
+        warnings: list[str] = []
 
         # Get component ID for reporting
         component_id = component_data.get("id") or component_data.get("name", "unknown")
@@ -204,7 +204,7 @@ class ComponentValidator:
             )
 
         # Additional type-specific validation
-        if component_type == "agent":
+        if component_type == "agent_type":
             self._validate_agent(component_data, errors, warnings)
         elif component_type == "tool":
             self._validate_tool(component_data, errors, warnings)

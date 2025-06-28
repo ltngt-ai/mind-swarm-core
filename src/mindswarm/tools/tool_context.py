@@ -4,6 +4,7 @@ Enhanced context for tool execution with service access.
 Provides a structured context that includes agent information, user context,
 and direct access to core services via the ServiceRegistry.
 """
+
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional
@@ -27,22 +28,22 @@ class ToolContext:
     agent_id: str
 
     # Agent information (optional)
-    agent_name: Optional[str] = None
-    agent_email: Optional[str] = None
-    project_id: Optional[str] = None
+    agent_name: str | None = None
+    agent_email: str | None = None
+    project_id: str | None = None
 
     # User context (for UI agents)
-    user_email: Optional[str] = None
-    user_id: Optional[str] = None
+    user_email: str | None = None
+    user_id: str | None = None
 
     # Session context
-    current_project_id: Optional[str] = None
+    current_project_id: str | None = None
 
     # Project path (optional for now during migration)
-    project_path: Optional[Path] = None
+    project_path: Path | None = None
 
     # Model information
-    model_name: Optional[str] = None
+    model_name: str | None = None
 
     # Additional metadata
     metadata: dict[str, Any] = field(default_factory=dict)

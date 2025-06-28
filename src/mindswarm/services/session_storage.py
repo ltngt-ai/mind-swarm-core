@@ -11,7 +11,7 @@ import sqlite3
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -22,19 +22,19 @@ class StoredSession:
 
     user_id: str
     username: str  # User's username (often looks like email)
-    current_project_id: Optional[str]
-    current_workspace_id: Optional[str]
+    current_project_id: str | None
+    current_workspace_id: str | None
     last_activity: str  # ISO format timestamp
     preferences: str  # JSON string
     custom_aliases: str  # JSON string
     # Auth fields
-    auth_token: Optional[str] = None
-    refresh_token: Optional[str] = None
-    expires_at: Optional[str] = None
-    roles: Optional[str] = None  # JSON array
+    auth_token: str | None = None
+    refresh_token: str | None = None
+    expires_at: str | None = None
+    roles: str | None = None  # JSON array
 
     @classmethod
-    def from_user_session(cls, session) -> "StoredSession":
+    def from_user_session(cls, session: Any) -> "StoredSession":
         """Convert UserSession to StoredSession for persistence."""
         return cls(
             user_id=session.user_id,
@@ -50,29 +50,34 @@ class StoredSession:
             roles=json.dumps(session.roles),
         )
 
-    def to_user_session(self):
+    def to_user_session(self) -> Any:
         """Convert StoredSession back to UserSession."""
         # Import here to avoid circular dependency
         from mindswarm.auth.models import SecurityLevel
-        from mindswarm.schemas.session import UserSession
+        from mindswarm.schemas.session import Session
 
-        session = UserSession(
+        session = Session(
             user_id=self.user_id,
             username=self.username,
             current_project_id=self.current_project_id,
-            current_workspace_id=self.current_workspace_id,
             last_activity=datetime.fromisoformat(
                 self.last_activity.replace("Z", "+00:00")
             ),
-            preferences=json.loads(self.preferences),
-            custom_aliases=json.loads(self.custom_aliases),
             auth_token=self.auth_token,
-            refresh_token=self.refresh_token,
-            expires_at=datetime.fromisoformat(self.expires_at)
-            if self.expires_at
-            else None,
-            roles=json.loads(self.roles) if self.roles else [],
-            security_level=SecurityLevel.USER,  # Default level
+            expires_at=(
+                datetime.fromisoformat(self.expires_at) if self.expires_at else None
+            ),
+        )
+        # Store additional fields in metadata
+        session.metadata.update(
+            {
+                "current_workspace_id": self.current_workspace_id,
+                "preferences": json.loads(self.preferences),
+                "custom_aliases": json.loads(self.custom_aliases),
+                "refresh_token": self.refresh_token,
+                "roles": json.loads(self.roles) if self.roles else [],
+                "security_level": SecurityLevel.USER.value,  # Default level
+            }
         )
         return session
 
@@ -85,7 +90,7 @@ class SessionStorage:
     future authentication features.
     """
 
-    def __init__(self, db_path: Optional[Path] = None):
+    def __init__(self, db_path: Path | None = None):
         """
         Initialize session storage.
 
@@ -104,7 +109,7 @@ class SessionStorage:
 
         self._init_database()
 
-    def _init_database(self):
+    def _init_database(self) -> None:
         """Initialize the database schema."""
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
@@ -154,7 +159,7 @@ class SessionStorage:
 
         logger.info(f"Session storage initialized at {self.db_path}")
 
-    def _migrate_schema(self, conn):
+    def _migrate_schema(self, conn: Any) -> None:
         """Migrate database schema to add email field if it doesn't exist."""
         try:
             # Check if we need to migrate from email to username
@@ -188,7 +193,7 @@ class SessionStorage:
         except Exception as e:
             logger.warning(f"Schema migration check failed: {e}")
 
-    def save_session(self, session) -> bool:
+    def save_session(self, session: Any) -> bool:
         """
         Save or update a user session.
 
@@ -234,7 +239,7 @@ class SessionStorage:
             logger.error(f"Failed to save session for {session.user_id}: {e}")
             return False
 
-    def load_session(self, user_id: str):
+    def load_session(self, user_id: str) -> Any:
         """
         Load a user session from storage.
 
@@ -261,9 +266,11 @@ class SessionStorage:
             # Convert row to StoredSession
             stored = StoredSession(
                 user_id=row["user_id"],
-                username=row["username"]
-                if "username" in row.keys()
-                else (row["email"] if "email" in row.keys() else ""),
+                username=(
+                    row["username"]
+                    if "username" in row.keys()
+                    else (row["email"] if "email" in row.keys() else "")
+                ),
                 current_project_id=row["current_project_id"],
                 current_workspace_id=row["current_workspace_id"],
                 last_activity=row["last_activity"],
@@ -284,7 +291,7 @@ class SessionStorage:
             logger.error(f"Failed to load session for {user_id}: {e}")
             return None
 
-    def load_session_by_token(self, auth_token: str):
+    def load_session_by_token(self, auth_token: str) -> Any:
         """
         Load a user session by auth token.
 
@@ -311,9 +318,11 @@ class SessionStorage:
             # Convert row to StoredSession
             stored = StoredSession(
                 user_id=row["user_id"],
-                username=row["username"]
-                if "username" in row.keys()
-                else (row["email"] if "email" in row.keys() else ""),
+                username=(
+                    row["username"]
+                    if "username" in row.keys()
+                    else (row["email"] if "email" in row.keys() else "")
+                ),
                 current_project_id=row["current_project_id"],
                 current_workspace_id=row["current_workspace_id"],
                 last_activity=row["last_activity"],
@@ -372,7 +381,8 @@ class SessionStorage:
         try:
             with sqlite3.connect(self.db_path) as conn:
                 cursor = conn.execute("SELECT COUNT(*) FROM user_sessions")
-                count = cursor.fetchone()[0]
+                result = cursor.fetchone()
+                count = int(result[0]) if result else 0
 
                 conn.execute("DELETE FROM user_sessions")
                 conn.commit()
@@ -403,9 +413,11 @@ class SessionStorage:
             for row in rows:
                 stored = StoredSession(
                     user_id=row["user_id"],
-                    username=row["username"]
-                    if "username" in row.keys()
-                    else (row["email"] if "email" in row.keys() else ""),
+                    username=(
+                        row["username"]
+                        if "username" in row.keys()
+                        else (row["email"] if "email" in row.keys() else "")
+                    ),
                     current_project_id=row["current_project_id"],
                     current_workspace_id=row["current_workspace_id"],
                     last_activity=row["last_activity"],

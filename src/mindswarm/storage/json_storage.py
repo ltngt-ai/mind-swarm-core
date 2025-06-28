@@ -8,7 +8,7 @@ import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Optional, TypeVar
+from typing import Any, TypeVar
 
 from ..core import get_logger
 from ..schemas.base import BaseSchema
@@ -22,7 +22,7 @@ T = TypeVar("T", bound=BaseSchema)
 class DateTimeEncoder(json.JSONEncoder):
     """JSON encoder that handles datetime objects."""
 
-    def default(self, obj):
+    def default(self, obj: Any) -> Any:
         if isinstance(obj, datetime):
             return obj.isoformat()
         return super().default(obj)
@@ -71,7 +71,7 @@ class JSONStorage(BaseStorage[T]):
             logger.error(f"Failed to save item {item_id}: {e}")
             raise StorageError(f"Failed to save item: {e}") from e
 
-    async def load(self, item_id: str, item_class: type[T]) -> Optional[T]:
+    async def load(self, item_id: str, item_class: type[T]) -> T | None:
         """Load an item from storage."""
         try:
             file_path = self._get_file_path(item_id)

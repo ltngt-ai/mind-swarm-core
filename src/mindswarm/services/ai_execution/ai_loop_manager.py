@@ -35,7 +35,7 @@ class AILoopManager:
     with potentially different AI models and configurations.
     """
 
-    def __init__(self, default_config: Optional[dict[str, Any]] = None):
+    def __init__(self, default_config: dict[str, Any] | None = None):
         """
         Initialize the AI Loop Manager.
 
@@ -51,9 +51,9 @@ class AILoopManager:
         self,
         agent_id: str,
         agent_config: Optional["AgentConfig"] = None,
-        fallback_config: Optional[dict[str, Any]] = None,
-        project_id: Optional[str] = None,
-        template_vars: Optional[dict[str, str]] = None,
+        fallback_config: dict[str, Any] | None = None,
+        project_id: str | None = None,
+        template_vars: dict[str, str] | None = None,
     ) -> AILoop:
         """
         Get existing AI loop for agent or create a new one.
@@ -94,7 +94,7 @@ class AILoopManager:
             )
 
         # Create agent context with project_id
-        agent_context = {
+        agent_context: dict[str, Any] = {
             "agent_id": agent_id,
             "agent_name": agent_id,  # Use agent_id as name since we removed name field
             "project_id": project_id,
@@ -224,7 +224,7 @@ class AILoopManager:
             return True
         return False
 
-    def get_ai_loop(self, agent_id: str) -> Optional[AILoop]:
+    def get_ai_loop(self, agent_id: str) -> AILoop | None:
         """
         Get AI loop for an agent without creating.
 
@@ -248,7 +248,7 @@ class AILoopManager:
             agent_id: entry.config.model for agent_id, entry in self._ai_loops.items()
         }
 
-    def cleanup(self):
+    def cleanup(self) -> None:
         """Clean up all AI loops."""
         for agent_id in list(self._ai_loops.keys()):
             self.remove_ai_loop(agent_id)

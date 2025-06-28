@@ -8,7 +8,7 @@ and how they should be processed and included in agent prompts.
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import yaml
 
@@ -21,10 +21,10 @@ logger = get_logger(__name__)
 class PromptContext:
     """Context information for prompt processing."""
 
-    model_name: Optional[str] = None
-    agent_type: Optional[str] = None
-    temperature: Optional[float] = None
-    metadata: Optional[dict[str, Any]] = None
+    model_name: str | None = None
+    agent_type: str | None = None
+    temperature: float | None = None
+    metadata: dict[str, Any] | None = None
 
 
 class PromptType(ABC):
@@ -52,7 +52,8 @@ class SimplePrompt(PromptType):
             raise ValueError("Simple prompt must have 'content' field")
 
     def process(self, data: dict[str, Any], context: PromptContext) -> str:
-        return data["content"]
+        content = data["content"]
+        return str(content)
 
 
 class ProtocolPrompt(PromptType):
@@ -128,10 +129,11 @@ class ConditionalPrompt(PromptType):
         # Process variants in order
         for variant in data["variants"]:
             if self._matches_conditions(variant.get("conditions", {}), context):
-                return variant["content"]
+                content = variant["content"]
+                return str(content)
 
         # Return default if no variant matches
-        return default_content
+        return str(default_content)
 
     def _matches_conditions(
         self, conditions: dict[str, Any], context: PromptContext
@@ -174,8 +176,9 @@ class ConditionalPrompt(PromptType):
             elif key == "agent_type":
                 actual_value = context.agent_type
             elif key == "temperature":
-                actual_value = context.temperature
-            elif key in (context.metadata or {}):
+                # Temperature is a float, but conditions might use string comparisons
+                actual_value = str(context.temperature) if context.temperature is not None else None
+            elif context.metadata and key in context.metadata:
                 actual_value = context.metadata[key]
 
             # Check if it matches

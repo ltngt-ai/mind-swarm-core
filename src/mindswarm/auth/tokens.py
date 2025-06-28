@@ -2,16 +2,15 @@
 
 import os
 from datetime import datetime, timedelta, timezone
-from typing import Optional
 
 try:
     from jose import JWTError, jwt
     from jose.exceptions import ExpiredSignatureError
-except ImportError:
+except ImportError as err:
     raise ImportError(
         "python-jose is required for token management. "
         "Install with: pip install python-jose[cryptography]"
-    )
+    ) from err
 
 from .models import SecurityLevel
 
@@ -19,13 +18,14 @@ from .models import SecurityLevel
 class TokenManager:
     """Handles JWT token generation and validation."""
 
-    def __init__(self, secret_key: Optional[str] = None):
+    def __init__(self, secret_key: str | None = None):
         """Initialize token manager with secret key.
 
         Args:
             secret_key: Secret key for signing tokens. If not provided, uses environment variable.
         """
-        self.secret_key = secret_key or os.environ.get("MINDSWARM_JWT_SECRET", "")
+        env_secret = os.environ.get("MINDSWARM_JWT_SECRET", "")
+        self.secret_key: str = secret_key or env_secret
 
         if not self.secret_key:
             raise ValueError(
@@ -58,7 +58,9 @@ class TokenManager:
             "exp": datetime.now(timezone.utc) + self.access_token_expiry,
         }
 
-        return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        result = jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        assert isinstance(result, str)
+        return result
 
     def generate_refresh_token(self, user_id: str) -> str:
         """Generate a JWT refresh token.
@@ -76,9 +78,11 @@ class TokenManager:
             "exp": datetime.now(timezone.utc) + self.refresh_token_expiry,
         }
 
-        return jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        result = jwt.encode(payload, self.secret_key, algorithm=self.algorithm)
+        assert isinstance(result, str)
+        return result
 
-    def verify_access_token(self, token: str) -> tuple[bool, Optional[dict]]:
+    def verify_access_token(self, token: str) -> tuple[bool, dict | None]:
         """Verify and decode a JWT access token.
 
         Args:
@@ -103,7 +107,7 @@ class TokenManager:
         except Exception as e:
             return False, {"error": str(e)}
 
-    def verify_refresh_token(self, token: str) -> tuple[bool, Optional[dict]]:
+    def verify_refresh_token(self, token: str) -> tuple[bool, dict | None]:
         """Verify and decode a JWT refresh token.
 
         Args:
@@ -128,7 +132,7 @@ class TokenManager:
         except Exception as e:
             return False, {"error": str(e)}
 
-    def extract_user_info(self, token: str) -> Optional[dict]:
+    def extract_user_info(self, token: str) -> dict | None:
         """Extract user information from a token without full verification.
 
         Args:
@@ -156,7 +160,7 @@ class TokenManager:
         except Exception:
             return None
 
-    def rotate_refresh_token(self, old_token: str) -> Optional[str]:
+    def rotate_refresh_token(self, old_token: str) -> str | None:
         """Rotate a refresh token by generating a new one.
 
         Args:

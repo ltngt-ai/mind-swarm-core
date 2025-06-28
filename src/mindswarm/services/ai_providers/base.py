@@ -1,16 +1,16 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from typing import Any, Optional
+from typing import Any
 
 
 class AIStreamChunk:
     def __init__(
         self,
-        delta_content: Optional[str] = None,
-        delta_tool_call_part: Optional[Any] = None,
-        finish_reason: Optional[str] = None,
-        delta_reasoning: Optional[str] = None,
-        usage: Optional[dict[str, int]] = None,
+        delta_content: str | None = None,
+        delta_tool_call_part: Any | None = None,
+        finish_reason: str | None = None,
+        delta_reasoning: str | None = None,
+        usage: dict[str, int] | None = None,
     ):
         self.delta_content = delta_content
         self.delta_tool_call_part = delta_tool_call_part
@@ -19,7 +19,7 @@ class AIStreamChunk:
         self.usage = usage  # Token usage data (usually sent with the final chunk)
         # May need chunk index or ID if multiple tool calls can be streamed interleaved.
 
-    def __eq__(self, other):
+    def __eq__(self, other: object) -> bool:
         if not isinstance(other, AIStreamChunk):
             return False
         return (
@@ -29,7 +29,7 @@ class AIStreamChunk:
             and self.finish_reason == other.finish_reason
         )
 
-    def __repr__(self):
+    def __repr__(self) -> str:
         parts = []
         if self.delta_content:
             parts.append(f"content={self.delta_content!r}")
@@ -47,7 +47,7 @@ class AIService(ABC):
     async def stream_chat_completion(
         self,
         messages: list[dict[str, Any]],
-        tools: Optional[list[dict[str, Any]]] = None,
-        **kwargs,  # For model-specific params like temperature, max_tokens
+        tools: list[dict[str, Any]] | None = None,
+        **kwargs: Any,  # For model-specific params like temperature, max_tokens
     ) -> AsyncIterator[AIStreamChunk]:
         pass

@@ -15,7 +15,7 @@ import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 
 class LogViewer:
@@ -25,7 +25,7 @@ class LogViewer:
         self.filters = {}
         self.time_filters = {"since": None, "until": None}
 
-    def parse_log_line(self, line: str) -> Optional[dict[str, Any]]:
+    def parse_log_line(self, line: str) -> dict[str, Any] | None:
         """Parse a single log line (JSON format)."""
         try:
             return json.loads(line.strip())
@@ -41,7 +41,7 @@ class LogViewer:
         except (ValueError, TypeError):
             return timestamp[:19] if timestamp else ""
 
-    def parse_time_filter(self, time_str: str) -> Optional[datetime]:
+    def parse_time_filter(self, time_str: str) -> datetime | None:
         """Parse time string to datetime object."""
         if not time_str:
             return None
@@ -243,7 +243,7 @@ class LogViewer:
                     print("\nStopped following log")
 
 
-def find_latest_server_log() -> Optional[Path]:
+def find_latest_server_log() -> Path | None:
     """Find the most recent server log."""
     log_dir = Path("logs")
 
@@ -279,7 +279,6 @@ def find_latest_server_log() -> Optional[Path]:
             print(
                 "Note: Using server.log (raw output). Restart server for structured logs."
             )
-
         return Path("server.log")
 
     return None
@@ -458,7 +457,7 @@ Examples:
         print(f"Searching for '{args.grep}' in {logpath.name}...\n")
         regex = re.compile(args.grep, re.IGNORECASE)
         with open(logpath) as f:
-            for i, line in enumerate(f):
+            for _i, line in enumerate(f):
                 if regex.search(line):
                     entry = viewer.parse_log_line(line)
                     if entry:

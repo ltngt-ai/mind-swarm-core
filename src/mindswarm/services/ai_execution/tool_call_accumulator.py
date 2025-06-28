@@ -37,7 +37,7 @@ class ToolCallAccumulator:
     Returns raw dictionaries by default, or ToolCall objects via get_tool_call_objects().
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.tool_calls: dict[int, dict[str, Any]] = {}
 
     def add_chunk(self, delta_tool_calls: list[dict[str, Any]]) -> None:

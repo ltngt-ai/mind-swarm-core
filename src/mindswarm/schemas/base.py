@@ -49,7 +49,9 @@ class BaseSchema(ABC):
             JSON-serializable dictionary
         """
         data = self.to_dict()
-        return self._convert_to_json_safe(data)
+        result = self._convert_to_json_safe(data)
+        assert isinstance(result, dict)
+        return result
 
     def _convert_to_json_safe(self, obj: Any) -> Any:
         """

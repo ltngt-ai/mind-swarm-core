@@ -1,7 +1,5 @@
 """Permission checking for MindSwarm authentication."""
 
-from typing import Optional
-
 from .models import SecurityLevel
 
 
@@ -54,7 +52,7 @@ class PermissionChecker:
         "public_data": SecurityLevel.AGENT,
     }
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize permission checker."""
         # Build cumulative permissions for each level
         self._cumulative_permissions = self._build_cumulative_permissions()
@@ -141,8 +139,8 @@ class PermissionChecker:
     def check_project_access(
         self,
         security_level: SecurityLevel,
-        user_project: Optional[str],
-        target_project: Optional[str],
+        user_project: str | None,
+        target_project: str | None,
     ) -> bool:
         """Check if a user can access a specific project.
 
@@ -170,7 +168,8 @@ class PermissionChecker:
         if security_level == SecurityLevel.AGENT:
             return user_project == target_project
 
-        return False
+        # This should never be reached given current SecurityLevel enum
+        raise ValueError(f"Unknown security level: {security_level}")
 
     def get_permission_context(self, security_level: SecurityLevel) -> dict:
         """Get full permission context for a security level.

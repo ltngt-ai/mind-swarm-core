@@ -8,10 +8,10 @@ across all AI service providers and agents.
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
-from mindswarm.core.structured_logging import get_logger
-from mindswarm.model_capabilities import get_model_pricing
+from mindswarm.core.logging import get_logger
+from mindswarm.core.model_capabilities import get_model_pricing
 
 logger = get_logger(__name__)
 
@@ -25,8 +25,8 @@ class TokenUsage:
     reasoning_tokens: int = 0
     image_tokens: int = 0
     cached_tokens: int = 0  # Tokens served from cache
-    total_tokens: Optional[int] = None  # Explicitly provided total
-    pricing: Optional[dict[str, float]] = None  # Per-token pricing information
+    total_tokens: int | None = None  # Explicitly provided total
+    pricing: dict[str, float] | None = None  # Per-token pricing information
 
     @property
     def calculated_total(self) -> int:
@@ -65,7 +65,7 @@ class TokenUsage:
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary"""
-        result = {
+        result: dict[str, Any] = {
             "prompt_tokens": self.prompt_tokens,
             "completion_tokens": self.completion_tokens,
             "reasoning_tokens": self.reasoning_tokens,
@@ -116,7 +116,7 @@ class TokenUsageTracker:
     reports for billing and monitoring purposes.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Current session usage by agent
         self._agent_usage: dict[str, TokenUsage] = defaultdict(TokenUsage)
 
@@ -146,8 +146,8 @@ class TokenUsageTracker:
         reasoning_tokens: int = 0,
         image_tokens: int = 0,
         cached_tokens: int = 0,
-        total_tokens: Optional[int] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        total_tokens: int | None = None,
+        metadata: dict[str, Any] | None = None,
     ) -> UsageRecord:
         """
         Record token usage for an AI interaction.
@@ -213,9 +213,7 @@ class TokenUsageTracker:
 
         return record
 
-    def _get_model_pricing(
-        self, model: str, provider: str
-    ) -> Optional[dict[str, float]]:
+    def _get_model_pricing(self, model: str, provider: str) -> dict[str, float] | None:
         """
         Get pricing information for a model from the model registry.
 
@@ -227,10 +225,12 @@ class TokenUsageTracker:
             Dictionary with per-token pricing or None if not available
         """
         try:
-            from mindswarm.model_registry import get_model_registry
+            from mindswarm.core.model_registry import get_model_registry
 
             registry = get_model_registry()
-            model_info = registry.get_model_info(model, provider)
+            # Construct model_id from provider and model
+            model_id = f"{provider}/{model}" if provider and model else model
+            model_info = registry.get_model_info(model_id)
 
             if model_info:
                 return {
@@ -257,12 +257,12 @@ class TokenUsageTracker:
         pricing = get_model_pricing(model)
 
         # Helper to extract price from various formats
-        def extract_price(price_value, max_depth=5):
+        def extract_price(price_value: Any, max_depth: int = 5) -> float:
             """Extract price from various formats with protection against deep nesting."""
             if max_depth <= 0:
                 return 0.0
 
-            if isinstance(price_value, (int, float)):
+            if isinstance(price_value, int | float):
                 return float(price_value)
             elif isinstance(price_value, str):
                 try:
@@ -328,7 +328,7 @@ class TokenUsageTracker:
             Dictionary with usage and cost information
         """
         # Get agent breakdown for this project
-        agent_breakdown = {}
+        agent_breakdown: dict[str, dict[str, Any]] = {}
         for record in self._usage_history:
             if record.project_id == project_id:
                 if record.agent_id not in agent_breakdown:
@@ -380,10 +380,10 @@ class TokenUsageTracker:
 
     def get_usage_report(
         self,
-        start_time: Optional[datetime] = None,
-        end_time: Optional[datetime] = None,
-        agent_id: Optional[str] = None,
-        project_id: Optional[str] = None,
+        start_time: datetime | None = None,
+        end_time: datetime | None = None,
+        agent_id: str | None = None,
+        project_id: str | None = None,
     ) -> dict[str, Any]:
         """
         Generate a comprehensive usage report.
@@ -416,10 +416,10 @@ class TokenUsageTracker:
         # Aggregate statistics
         total_usage = TokenUsage()
         total_cost = 0.0
-        model_breakdown = defaultdict(
+        model_breakdown: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"usage": TokenUsage(), "cost": 0.0, "count": 0}
         )
-        provider_breakdown = defaultdict(
+        provider_breakdown: dict[str, dict[str, Any]] = defaultdict(
             lambda: {"usage": TokenUsage(), "cost": 0.0, "count": 0}
         )
 
@@ -467,7 +467,7 @@ class TokenUsageTracker:
             },
         }
 
-    def clear_session_data(self):
+    def clear_session_data(self) -> None:
         """Clear current session data (but keep history)"""
         self._agent_usage.clear()
         self._project_usage.clear()
@@ -482,7 +482,7 @@ class TokenUsageTracker:
 
 
 # Global tracker instance
-_usage_tracker: Optional[TokenUsageTracker] = None
+_usage_tracker: TokenUsageTracker | None = None
 
 
 def get_usage_tracker() -> TokenUsageTracker:

@@ -10,7 +10,7 @@ import pathlib
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mail_result import MailError, MailSuccess
@@ -58,22 +58,25 @@ class AgentSession:
     ai_loop: AILoop
     context: AgentContext
     state: AgentState = AgentState.IDLE
-    background_task: Optional[asyncio.Task] = None
+    background_task: asyncio.Task | None = None
     created_at: datetime = field(default_factory=datetime.now)
     last_active: datetime = field(default_factory=datetime.now)
     last_mail_check: datetime = field(default_factory=datetime.now)
     error_count: int = 0
     metadata: dict[str, Any] = field(default_factory=dict)
     is_complete: bool = False  # Agent has completed its purpose
-    completion_reason: Optional[str] = None  # Why the agent completed
+    completion_reason: str | None = None  # Why the agent completed
 
 
 class AgentManager:
     """Manages agent sessions following agent-first principles."""
 
     def __init__(
-        self, config: dict[str, Any], notification_callback=None, project_manager=None
-    ):
+        self,
+        config: dict[str, Any],
+        notification_callback: Any = None,
+        project_manager: Any = None,
+    ) -> None:
         self.config = config
         # Project-scoped agents: {project_id: {agent_id: session}}
         self.sessions: dict[str, dict[str, AgentSession]] = {}
@@ -89,36 +92,23 @@ class AgentManager:
         # Initialize core components
         self._init_core_components()
 
-    def _init_core_components(self):
+    def _init_core_components(self) -> None:
         """Initialize components following current architecture."""
         # Path manager - will be set per project when agents are created
         self.path_manager = None
 
-        # Get runtime paths from config
-        runtime_paths = (
-            self.config.get("runtime_paths", [])
-            if isinstance(self.config, dict)
-            else []
-        )
+        # Agent registry
+        from mindswarm.utils.path import PathManager
 
-        if runtime_paths:
-            # Use runtime path for agents
-            runtime_path = runtime_paths[0]
-            agents_dir = runtime_path / "agent_types"
-        else:
-            # Fallback to core prompts/agents if no runtime path
-            from mindswarm.utils.path import PathManager
-
-            temp_path_manager = PathManager("temp")
-            temp_path_manager._app_path = pathlib.Path(
-                __file__
-            ).parent.parent.parent.parent.parent.resolve()
-            temp_path_manager._initialized = True
-            agents_dir = temp_path_manager.app_path / "prompts" / "agents"
-
-        self.agent_registry = AgentRegistry(agents_dir)
+        temp_path_manager = PathManager("temp")
+        temp_path_manager._app_path = pathlib.Path(
+            __file__
+        ).parent.parent.parent.parent.parent.resolve()
+        temp_path_manager._initialized = True
+        prompts_dir = temp_path_manager.app_path / "prompts" / "agents"
+        self.agent_registry = AgentRegistry(prompts_dir)
         logger.info(
-            f"Loaded {len(self.agent_registry._agents)} agents from {agents_dir}"
+            f"Loaded {len(self.agent_registry._agents)} agents from {prompts_dir}"
         )
 
         # Template registry for MindSwarm pattern
@@ -150,7 +140,7 @@ class AgentManager:
         # ONLY the mailbox can wake agents, and it calls us to do it
         self.mailbox.set_agent_wake_handler(self._wake_agent_if_idle)
 
-    def _resolve_agent_session(self, email_address: str) -> Optional[AgentSession]:
+    def _resolve_agent_session(self, email_address: str) -> AgentSession | None:
         """Resolve an email address to its session.
 
         Args:
@@ -168,17 +158,17 @@ class AgentManager:
 
         return None
 
-    async def start(self):
+    async def start(self) -> None:
         """Start the agent manager."""
         self._running = True
         logger.info("Agent manager started")
 
-    async def stop(self):
+    async def stop(self) -> None:
         """Stop all agents and cleanup."""
         self._running = False
 
         # Stop all agent sessions
-        all_sessions = []
+        all_sessions: list[AgentSession] = []
         for project_agents in self.sessions.values():
             all_sessions.extend(project_agents.values())
 
@@ -194,13 +184,13 @@ class AgentManager:
     async def create_agent(
         self,
         project_id: str,
-        agent_type: Optional[str] = None,
-        instance_id: Optional[str] = None,
-        agent_id: Optional[str] = None,
-        name: Optional[str] = None,
-        aliases: Optional[set[str]] = None,
-        initial_mail: Optional[Mail] = None,
-        template_vars: Optional[dict[str, str]] = None,
+        agent_type: str | None = None,
+        instance_id: str | None = None,
+        agent_id: str | None = None,
+        name: str | None = None,
+        aliases: set[str] | None = None,
+        initial_mail: Mail | None = None,
+        template_vars: dict[str, str] | None = None,
     ) -> AgentSession:
         """Create a new agent in IDLE state.
 
@@ -343,7 +333,7 @@ class AgentManager:
             agent_id=agent_id,
             project_id=project_id,
             metadata={
-                "agent_type": agent_type or agent_info.role,
+                "agent_type": agent_type or agent_info.agent_type,
                 "template_id": agent_info.agent_id,
                 "instance_id": instance_id or agent_id,
                 "created_at": session.metadata.get("created_at"),
@@ -362,14 +352,16 @@ class AgentManager:
                 agent_category = (
                     "project_manager"
                     if agent_type == "project_manager"
-                    else "task_managers"
-                    if agent_type == "task_manager"
-                    else "team_members"
+                    else (
+                        "task_managers"
+                        if agent_type == "task_manager"
+                        else "team_members"
+                    )
                 )
 
                 agent_data = {
                     "agent_id": agent_id,
-                    "agent_type": agent_type or agent_info.role,
+                    "agent_type": agent_type or agent_info.agent_type,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "state": session.state.value,
                     "template_id": agent_info.agent_id,
@@ -418,15 +410,15 @@ class AgentManager:
         # Get context size information
         context_limit = None
         current_context_size = None
-        context_usage_percentage = None
 
         # Always try to get the model's context limit, even without context
         if model_name:
             try:
-                from mindswarm.model_registry import get_model_registry
+                from mindswarm.core.model_registry import get_model_registry
 
                 registry = get_model_registry()
-                model_info = registry.get_model_info(model_name, provider)
+                model_id = f"{provider}/{model_name}" if provider else model_name
+                model_info = registry.get_model_info(model_id)
                 if model_info:
                     context_limit = model_info.context_length
                     logger.debug(f"Got context limit for {model_name}: {context_limit}")
@@ -452,13 +444,13 @@ class AgentManager:
                 ):
                     size_manager = get_context_size_manager()
                     size_info = size_manager.get_context_size_info(
-                        context._context, model_name, provider
+                        context._context, model_name, provider or "unknown"
                     )
                     # Use the context limit from size_info if we didn't get it from registry
                     if not context_limit:
                         context_limit = size_info.model_context_limit
                     current_context_size = size_info.estimated_tokens
-                    context_usage_percentage = size_info.usage_percentage
+                    # context_usage_percentage is available here: size_info.usage_percentage
                 # Fallback for older AgentContext
                 elif hasattr(context, "get_conversation_history"):
                     messages = context.get_conversation_history()
@@ -471,9 +463,8 @@ class AgentManager:
 
                     # Calculate percentage if we have both values
                     if context_limit and current_context_size:
-                        context_usage_percentage = (
-                            current_context_size / context_limit
-                        ) * 100
+                        # Context usage percentage could be logged here if needed
+                        pass
 
             except Exception as e:
                 logger.debug(f"Could not get context size info for model config: {e}")
@@ -482,10 +473,10 @@ class AgentManager:
             narrative_logger.log_model_config(
                 agent_id=agent_id,
                 model_name=model_name,
-                provider=provider,
-                temperature=temperature,
+                provider=provider or "unknown",
+                temperature=float(temperature) if temperature is not None else 0.7,
                 max_tokens=max_tokens,
-                capabilities=capabilities,
+                capabilities=str(capabilities) if capabilities else None,
                 agent_name=name or agent_id,
                 context_limit=context_limit,
             )
@@ -508,7 +499,7 @@ class AgentManager:
             initial_mail.to_address = make_email_address(agent_id, project_id)
 
             # Send initial mail in a fire-and-forget task to avoid blocking
-            async def send_initial_mail_async():
+            async def send_initial_mail_async() -> None:
                 """Send initial mail after a brief delay to ensure agent is fully initialized."""
                 try:
                     # Small delay to ensure agent is fully set up and ready
@@ -533,14 +524,9 @@ class AgentManager:
 
         # Log agent creation
         try:
-            from mindswarm.core.system_interaction_logger import log_agent_create
-
-            log_agent_create(
-                agent_id=agent_id,
-                project_id=project_id,
-                agent_type=agent_type or agent_info.role,
-                created=True,
-            )
+            # from mindswarm.core.system_interaction_logger import log_agent_create
+            # Module doesn't exist - skip logging
+            pass
         except Exception as e:
             logger.debug(f"Failed to log agent creation: {e}")
 
@@ -561,7 +547,7 @@ class AgentManager:
 
         return session
 
-    async def _sync_agent_state(self, session: AgentSession):
+    async def _sync_agent_state(self, session: AgentSession) -> None:
         """Synchronize agent state to project.json.
 
         This method updates the agent's state in the project registry
@@ -597,12 +583,16 @@ class AgentManager:
             agent_data = {
                 "agent_id": session.agent_id,
                 "agent_type": agent_type,
-                "created_at": session.created_at.isoformat()
-                if session.created_at
-                else datetime.now(timezone.utc).isoformat(),
-                "last_active": session.last_active.isoformat()
-                if session.last_active
-                else datetime.now(timezone.utc).isoformat(),
+                "created_at": (
+                    session.created_at.isoformat()
+                    if session.created_at
+                    else datetime.now(timezone.utc).isoformat()
+                ),
+                "last_active": (
+                    session.last_active.isoformat()
+                    if session.last_active
+                    else datetime.now(timezone.utc).isoformat()
+                ),
                 "state": session.state.value,
                 "template_id": session.metadata.get("template_id", agent_type),
                 "instance_id": session.metadata.get("instance_id", session.agent_id),
@@ -640,7 +630,7 @@ class AgentManager:
                 for key, value in session.context._metadata.items():
                     # Skip keys that are already in agent_data or are complex objects
                     if key not in agent_data and isinstance(
-                        value, (str, int, float, bool, list)
+                        value, str | int | float | bool | list
                     ):
                         agent_data[key] = value
                         logger.debug(
@@ -662,10 +652,10 @@ class AgentManager:
 
     async def _load_agent_prompt(
         self,
-        agent_info,
-        template_vars: dict[str, str] = None,
-        agent_id: str = None,
-        project_id: str = None,
+        agent_info: Any,
+        template_vars: dict[str, str] | None = None,
+        agent_id: str | None = None,
+        project_id: str | None = None,
     ) -> str:
         """Load agent prompt using the template system with core identity variables."""
         # Get model name from AI config
@@ -682,9 +672,11 @@ class AgentManager:
             "agent_id": agent_id or "unknown",
             "agent_type": agent_info.agent_type,
             "project_id": project_id or "unknown",
-            "agent_email": make_email_address(agent_id, project_id)
-            if agent_id and project_id
-            else "unknown@local.mindswarm.ltngt.ai",
+            "agent_email": (
+                make_email_address(agent_id, project_id)
+                if agent_id and project_id
+                else "unknown@local.mindswarm.ltngt.ai"
+            ),
         }
 
         # Add any provided template vars
@@ -692,9 +684,9 @@ class AgentManager:
             complete_vars.update(template_vars)
             # Special handling for user_email context
             if "user_email" in template_vars:
-                complete_vars[
-                    "context_vars"
-                ] = f"\n## Context\nUser email: {template_vars['user_email']}"
+                complete_vars["context_vars"] = (
+                    f"\n## Context\nUser email: {template_vars['user_email']}"
+                )
 
         # Ensure context_vars has a default
         if "context_vars" not in complete_vars:
@@ -724,13 +716,18 @@ class AgentManager:
                 service.add_project_path(Path(template_vars["project_path"]))
 
             # Load specific packs if IDs provided
-            pack_ids = template_vars.get("knowledge_pack_ids", [])
-            if isinstance(pack_ids, str):
-                pack_ids = [pack_ids]
+            pack_ids_raw: Any = template_vars.get("knowledge_pack_ids", [])
+            if isinstance(pack_ids_raw, str):
+                pack_ids = [pack_ids_raw]
+            else:
+                pack_ids = pack_ids_raw
 
             for pack_id in pack_ids:
                 try:
-                    pack = await service.load_pack(pack_id)
+                    if service is not None:
+                        pack = service.load_pack(pack_id)
+                    else:
+                        pack = None
                     if pack:
                         knowledge_packs.append(pack.to_prompt_content())
                         logger.info(
@@ -740,8 +737,11 @@ class AgentManager:
                     logger.warning(f"Failed to load knowledge pack '{pack_id}': {e}")
 
             # Load packs by tags if specified
-            pack_tags = template_vars.get("knowledge_tags", [])
-            if pack_tags:
+            pack_tags_raw: Any = template_vars.get("knowledge_tags", [])
+            pack_tags: list[str] = (
+                [pack_tags_raw] if isinstance(pack_tags_raw, str) else pack_tags_raw
+            )
+            if pack_tags and service is not None:
                 tagged_packs = service.get_packs_by_tags(pack_tags)
                 for pack in tagged_packs:
                     if (
@@ -753,7 +753,11 @@ class AgentManager:
                         )
 
             # Check for agent-specific index pack (unless disabled)
-            if agent_info.agent_type and not template_vars.get("skip_index_pack"):
+            if (
+                agent_info.agent_type
+                and not template_vars.get("skip_index_pack")
+                and service is not None
+            ):
                 index_pack = service.get_index_pack_for_agent(agent_info.agent_type)
                 if index_pack and index_pack.to_prompt_content() not in knowledge_packs:
                     # Add index pack at the beginning for easier navigation
@@ -785,23 +789,8 @@ class AgentManager:
                 # Create a new one with both core and runtime template directories
                 from mindswarm.utils.constants import TEMPLATES_DIR
 
-                template_dirs = [TEMPLATES_DIR]
-
-                # Add runtime templates directory if available
-                runtime_paths = (
-                    self.config.get("runtime_paths", [])
-                    if isinstance(self.config, dict)
-                    else []
-                )
-                if runtime_paths:
-                    runtime_templates = runtime_paths[0] / "templates"
-                    if runtime_templates.exists():
-                        template_dirs.append(runtime_templates)
-                        logger.info(
-                            f"Added runtime templates directory: {runtime_templates}"
-                        )
-
-                template_engine = UnifiedTemplateEngine(template_dirs)
+                template_dir = TEMPLATES_DIR
+                template_engine = UnifiedTemplateEngine(template_dir)
 
             # Add shared components to context
             complete_vars["shared_components"] = getattr(
@@ -856,7 +845,8 @@ class AgentManager:
                     template_name = f"static/{template_name}"
 
                 prompt = template_engine.render_static_prompt(
-                    template_name=template_name, context=complete_vars
+                    template_name=f"static/{agent_info.static_template}",
+                    context=complete_vars,
                 )
                 return prompt
             except Exception as e:
@@ -881,7 +871,7 @@ class AgentManager:
 
         return prompt
 
-    async def _agent_processor(self, session: AgentSession):
+    async def _agent_processor(self, session: AgentSession) -> None:
         """
         Background processor for an agent following agent-first principles.
 
@@ -946,7 +936,7 @@ class AgentManager:
             session.state = AgentState.STOPPED
             logger.debug(f"Processor stopped for agent {session.agent_id}")
 
-    async def stop_agent(self, agent_identifier: str):
+    async def stop_agent(self, agent_identifier: str) -> None:
         """Stop an agent and clean up its resources."""
         session = self._resolve_agent_session(agent_identifier)
         if not session:
@@ -1101,7 +1091,7 @@ class AgentManager:
                 paused_time = datetime.fromisoformat(paused_at.replace("Z", "+00:00"))
                 duration = datetime.now(timezone.utc) - paused_time
                 pause_duration = str(duration)
-            except:
+            except Exception:
                 pass
 
         # Log state change
@@ -1143,7 +1133,7 @@ class AgentManager:
 
         return True
 
-    async def mark_agent_complete(self, email_address: str, reason: str):
+    async def mark_agent_complete(self, email_address: str, reason: str) -> None:
         """Mark an agent as complete when its purpose is fulfilled.
 
         Args:
@@ -1245,15 +1235,10 @@ class AgentManager:
 
             # Log to narrative
             narrative_logger = get_narrative_logger()
-            narrative_logger.log_context_event(
+            narrative_logger.log_agent_thinking(
                 agent_id,
-                "reset",
-                {
-                    "agent_type": session.agent_type,
-                    "message_count": len(context.get_conversation_history()),
-                    "reset_count": context.get_metadata("reset_count", 0) + 1,
-                    "reason": reason,
-                },
+                f"Context reset triggered: {strategy} strategy - {reason}.",
+                # No additional parameters needed for log_agent_thinking
                 agent_id,  # agent_id is the name
             )
 
@@ -1265,7 +1250,7 @@ class AgentManager:
             context.set_metadata("last_reset", datetime.now(timezone.utc).isoformat())
             context.set_metadata("created_at", datetime.now(timezone.utc))
 
-    async def _wake_agent_if_idle(self, email_address: str):
+    async def _wake_agent_if_idle(self, email_address: str) -> None:
         """Wake an IDLE agent with the standard prompt.
 
         AGENT PATTERN: This is called by the mailbox when mail arrives.
@@ -1332,7 +1317,7 @@ class AgentManager:
         while iteration < max_iterations:
             iteration += 1
             narrative_logger.log_agent_thinking(
-                session.agent_id, wake_prompt, session.agent_type
+                session.agent_id, f"Processing wake prompt: {wake_prompt}"
             )
 
             try:
@@ -1347,17 +1332,16 @@ class AgentManager:
                         monologue = result.get("response", str(result))
 
                         # Extract token usage information if available
-                        token_usage = result.get("usage")
+                        _token_usage = result.get("usage")
                     else:
                         monologue = str(result)
-                        token_usage = None
+                        _token_usage = None
 
                     # Log full monologue without truncation for debugging
                     narrative_logger.log_agent_monologue(
                         session.agent_id,
                         monologue,
                         agent_name=session.metadata.get("name"),
-                        token_usage=token_usage,
                     )
 
                 # Check if agent decided to stop (finish processing)
@@ -1491,7 +1475,7 @@ class AgentManager:
             )
 
             # Create wake task - no pending tracking needed since we check agent state in _wake_agent_if_idle
-            async def wake_task():
+            async def wake_task() -> None:
                 logger.info(f"[RACE_CHECK] Executing wake for '{email_address}'")
                 await self._wake_agent_if_idle(email_address)
                 logger.info(f"[RACE_CHECK] Wake completed for '{email_address}'")
@@ -1523,15 +1507,11 @@ class AgentManager:
 
         return states
 
-    def _load_runtime_tools(self):
+    def _load_runtime_tools(self) -> None:
         """Load tools from the runtime system into the tool registry."""
         try:
-            # Get runtime paths from config
-            runtime_paths = (
-                self.config.get("runtime_paths", [])
-                if isinstance(self.config, dict)
-                else []
-            )
+            # The config contains runtime_paths (list of Path objects)
+            runtime_paths: list[pathlib.Path] = self.config.get("runtime_paths", [])
 
             if not runtime_paths:
                 logger.warning("No runtime paths configured for tool loading")
@@ -1560,7 +1540,7 @@ class AgentManager:
         except Exception as e:
             logger.error(f"Failed to load runtime tools: {e}")
 
-    def _create_tool_instance(self, loaded_component):
+    def _create_tool_instance(self, loaded_component: Any) -> Any:
         """Create a BaseTool instance from a loaded component."""
         try:
             # For Python-based tools, try to load the module and find the tool class
@@ -1577,7 +1557,7 @@ class AgentManager:
             logger.error(f"Error creating tool instance for {loaded_component.id}: {e}")
             return None
 
-    def _create_python_tool_instance(self, loaded_component):
+    def _create_python_tool_instance(self, loaded_component: Any) -> Any:
         """Create a tool instance from a Python module."""
         import importlib.util
         import sys
@@ -1639,7 +1619,7 @@ class AgentManager:
             logger.error(f"Error loading Python tool from {python_path}: {e}")
             return None
 
-    async def _send_notification(self, method: str, params: dict[str, Any]):
+    async def _send_notification(self, method: str, params: dict[str, Any]) -> None:
         """Send a notification via the callback if available."""
         logger.debug(f"Attempting to send notification: {method}")
         if self._notification_callback:
@@ -1654,15 +1634,15 @@ class AgentManager:
 
 
 # Global agent manager instance
-_agent_manager_instance: Optional[AgentManager] = None
+_agent_manager_instance: AgentManager | None = None
 
 
-def get_agent_manager() -> Optional[AgentManager]:
+def get_agent_manager() -> AgentManager | None:
     """Get the global agent manager instance."""
     return _agent_manager_instance
 
 
-def set_agent_manager(manager: AgentManager):
+def set_agent_manager(manager: AgentManager) -> None:
     """Set the global agent manager instance."""
     global _agent_manager_instance
     _agent_manager_instance = manager

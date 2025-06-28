@@ -7,7 +7,7 @@ This enables agents to survive server restarts and project rejoining.
 
 import logging
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.communication.mail_result import MailSuccess
 from mindswarm.core.communication.mailbox import (
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 class AgentResurrectionService:
     """Service for resurrecting agents from persisted state."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         self.agent_manager = get_agent_manager()
 
     async def resurrect_project_agents(self, project_id: str) -> dict[str, Any]:
@@ -37,7 +37,7 @@ class AgentResurrectionService:
         Returns:
             Dict with resurrection results
         """
-        results = {
+        results: dict[str, Any] = {
             "project_id": project_id,
             "resurrected": [],
             "already_active": [],
@@ -69,14 +69,19 @@ class AgentResurrectionService:
                 agents_in_category = agents_registry.get(category, {})
 
                 for agent_id, agent_data in agents_in_category.items():
-                    results["total"] += 1
+                    total = results.get("total", 0)
+                    if isinstance(total, int):
+                        results["total"] = total + 1
 
                     # Check if agent already exists in sessions
                     if (
-                        project_id in self.agent_manager.sessions
+                        self.agent_manager is not None
+                        and project_id in self.agent_manager.sessions
                         and agent_id in self.agent_manager.sessions[project_id]
                     ):
-                        results["already_active"].append(agent_id)
+                        already_active = results.get("already_active", [])
+                        if isinstance(already_active, list):
+                            already_active.append(agent_id)
                         logger.info(
                             f"Agent {agent_id} already active in project {project_id}"
                         )
@@ -90,16 +95,18 @@ class AgentResurrectionService:
                             agent_data=agent_data,
                             project_path=project.path,
                         )
-                        results["resurrected"].append(agent_id)
+                        resurrected = results.get("resurrected", [])
+                        if isinstance(resurrected, list):
+                            resurrected.append(agent_id)
                         logger.info(
                             f"Resurrected agent {agent_id} in project {project_id}"
                         )
 
                     except Exception as e:
                         logger.error(f"Failed to resurrect agent {agent_id}: {e}")
-                        results["failed"].append(
-                            {"agent_id": agent_id, "error": str(e)}
-                        )
+                        failed = results.get("failed", [])
+                        if isinstance(failed, list):
+                            failed.append({"agent_id": agent_id, "error": str(e)})
 
         except Exception as e:
             logger.error(
@@ -115,7 +122,7 @@ class AgentResurrectionService:
         agent_id: str,
         agent_data: dict[str, Any],
         project_path: str,
-    ):
+    ) -> None:
         """
         Resurrect a single agent.
 
@@ -170,9 +177,9 @@ This resurrection notice is from: {sender_role}
         )
 
         # Prepare template_vars with any persisted context metadata
-        template_vars = {
+        template_vars: dict[str, str] = {
             "project_path": project_path,
-            "resurrection_context": agent_data,
+            "resurrection_context": str(agent_data),
         }
 
         # Restore context metadata from persisted data
@@ -193,12 +200,16 @@ This resurrection notice is from: {sender_role}
 
         for key, value in agent_data.items():
             if key not in known_fields and key not in template_vars:
-                template_vars[key] = value
+                # Convert value to string for template_vars
+                template_vars[key] = str(value)
                 logger.debug(
                     f"Restoring context metadata for {agent_id}: {key}={value}"
                 )
 
         # Create the agent with the same ID
+        if self.agent_manager is None:
+            raise Exception("Agent manager not available")
+
         session = await self.agent_manager.create_agent(
             project_id=project_id,
             agent_type=agent_type,
@@ -236,7 +247,8 @@ This resurrection notice is from: {sender_role}
         # Check if PM already exists
         pm_id = "project_manager"
         if (
-            project_id in self.agent_manager.sessions
+            self.agent_manager is not None
+            and project_id in self.agent_manager.sessions
             and pm_id in self.agent_manager.sessions[project_id]
         ):
             return True
@@ -251,7 +263,7 @@ This resurrection notice is from: {sender_role}
 
     async def _restore_task_manager_assignments(
         self, agent_id: str, project_id: str, task_ids: list[str]
-    ):
+    ) -> None:
         """
         Restore task assignments for a resurrected task manager.
 
@@ -307,7 +319,7 @@ The task files are in .mindswarm/tasks/ directory.
 
 
 # Singleton instance
-_resurrection_service: Optional[AgentResurrectionService] = None
+_resurrection_service: AgentResurrectionService | None = None
 
 
 def get_resurrection_service() -> AgentResurrectionService:

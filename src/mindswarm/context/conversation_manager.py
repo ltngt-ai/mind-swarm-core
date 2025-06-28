@@ -1,5 +1,7 @@
 # src/mindswarm/context_management.py
 
+from typing import Any
+
 
 class ContextManager:
     """
@@ -9,13 +11,15 @@ class ContextManager:
     centralizing message history management for reusable AI loop components.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """
         Initializes a new instance of the ContextManager with per-agent conversation histories.
         """
-        self._agent_histories = {}  # {agent_id: [messages]}
+        self._agent_histories: dict[str, list[dict[str, Any]]] = (
+            {}
+        )  # {agent_id: [messages]}
 
-    def add_message(self, message: dict, agent_id: str = None):
+    def add_message(self, message: dict[str, Any], agent_id: str | None = None) -> None:
         """
         Adds a new message dictionary to the end of the conversation history for the given agent.
 
@@ -32,7 +36,9 @@ class ContextManager:
             self._agent_histories[agent_id] = []
         self._agent_histories[agent_id].append(message)
 
-    def get_history(self, agent_id: str = None, limit: int = None) -> list[dict]:
+    def get_history(
+        self, agent_id: str | None = None, limit: int | None = None
+    ) -> list[dict[str, Any]]:
         """
         Retrieves the conversation history for a specific agent.
 
@@ -53,7 +59,7 @@ class ContextManager:
             return history
         return history[-limit:]
 
-    def clear_history(self, agent_id: str = None):
+    def clear_history(self, agent_id: str | None = None) -> None:
         """
         Clears the conversation history for a specific agent, or all if agent_id is None.
         """

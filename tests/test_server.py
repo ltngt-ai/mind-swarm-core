@@ -1,6 +1,7 @@
 """Tests for the MindSwarm server infrastructure."""
 
 from fastapi.testclient import TestClient
+
 from mindswarm.server import create_app
 
 

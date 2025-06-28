@@ -4,10 +4,11 @@ This special agent type allows external AI systems (like Claude Desktop)
 to participate in the MindSwarm as if they were native agents.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mailbox import Mail, get_mailbox
+from mindswarm.core.communication.mail_result import MailSuccess, MailError
 from mindswarm.core.logging import get_logger
 from mindswarm.services.agents.agent import Agent
 from mindswarm.services.agents.config import AgentConfig
@@ -105,14 +106,14 @@ class MCPUserAgent(Agent):
 
             # Send mail
             mailbox = get_mailbox()
-            result = await mailbox.send(mail)
+            result = mailbox.send_mail(mail)
 
-            if result.success:
+            if isinstance(result, MailSuccess):
                 # Wait for response (with timeout)
                 response = await self._wait_for_tool_response(tool_name)
                 return response
             else:
-                return {"error": f"Failed to send request: {result.error}"}
+                return {"error": f"Failed to send request: {result.message if isinstance(result, MailError) else 'Unknown error'}"}
 
         except Exception as e:
             logger.error(f"Error processing MCP tool call: {e}")
@@ -138,12 +139,12 @@ class MCPUserAgent(Agent):
             )
 
             mailbox = get_mailbox()
-            result = await mailbox.send(mail)
+            result = mailbox.send_mail(mail)
 
-            if result.success:
+            if isinstance(result, MailSuccess):
                 return {"success": True, "message": f"Mail sent to {to_address}"}
             else:
-                return {"success": False, "error": result.error}
+                return {"success": False, "error": result.message if isinstance(result, MailError) else "Unknown error"}
 
         except Exception as e:
             return {"error": str(e)}
@@ -152,22 +153,23 @@ class MCPUserAgent(Agent):
         """Handle check_mail tool call."""
         try:
             mailbox = get_mailbox()
-            inbox = mailbox.get_inbox(
-                f"{self.agent_id}@{self.context.project_id}.local"
-            )
-
-            # Get unread mail
+            my_address = f"{self.agent_id}@{self.context.project_id}.local"
+            
+            # Get all mail for this agent
+            all_mail = mailbox.get_all_mail(my_address, include_read=False)
+            
+            # Format unread mail
             unread_mail = [
                 {
-                    "id": mail.id,
+                    "id": mail.message_id,
                     "from": mail.from_address,
                     "subject": mail.subject,
-                    "timestamp": mail.timestamp.isoformat(),
-                    "preview": mail.body[:100] + "..."
-                    if len(mail.body) > 100
-                    else mail.body,
+                    "timestamp": mail.timestamp.isoformat() if mail.timestamp else "",
+                    "preview": (
+                        mail.body[:100] + "..." if len(mail.body) > 100 else mail.body
+                    ),
                 }
-                for mail in inbox.get_unread_mail()
+                for mail in all_mail
             ]
 
             return {"unread_count": len(unread_mail), "mail": unread_mail}
@@ -196,7 +198,7 @@ class MCPUserAgent(Agent):
 
     def _determine_target_agent(
         self, tool_name: str, arguments: dict[str, Any]
-    ) -> Optional[str]:
+    ) -> str | None:
         """Determine which agent should handle a tool request.
 
         This is a simplified version - in practice, this would use
@@ -225,15 +227,16 @@ class MCPUserAgent(Agent):
 
         while asyncio.get_event_loop().time() - start_time < timeout:
             # Check for response mail
-            inbox = mailbox.get_inbox(my_address)
-            for mail in inbox.get_unread_mail():
+            all_mail = mailbox.get_all_mail(my_address, include_read=False)
+            for mail in all_mail:
                 if mail.metadata and mail.metadata.get("tool_response"):
                     if mail.metadata.get("tool_name") == tool_name:
-                        # Mark as read
-                        inbox.mark_as_read(mail.id)
+                        # Mark as read by archiving it
+                        mailbox.archive_mail(mail.message_id)
 
                         # Extract response
-                        return mail.metadata.get("tool_result", {"content": mail.body})
+                        result = mail.metadata.get("tool_result", {"content": mail.body})
+                        return result  # type: ignore[no-any-return]
 
             # Wait a bit before checking again
             await asyncio.sleep(0.5)

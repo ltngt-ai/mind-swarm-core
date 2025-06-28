@@ -8,17 +8,21 @@ import json
 import logging
 from collections import defaultdict, deque
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import WebSocket
 
-# Note: Event models need to be created or imported from correct location
-# from mindswarm.server.models.event import (
-#     EventSubscription, EventSubscriptionCreate, EnhancedEvent,
-#     EventFilters, EventContext, EventMetadata, SuggestedAction,
-#     EventHistoryRequest, EventHistoryResponse
-# )
-
+from mindswarm.server.models.event import (  # type: ignore[import-not-found]
+    EnhancedEvent,
+    EventContext,
+    EventFilters,
+    EventHistoryRequest,
+    EventHistoryResponse,
+    EventMetadata,
+    EventSubscription,
+    EventSubscriptionCreate,
+    SuggestedAction,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -70,8 +74,8 @@ class EventService:
     async def subscribe(
         self,
         subscription_data: EventSubscriptionCreate,
-        connection_id: Optional[str] = None,
-        websocket: Optional[WebSocket] = None,
+        connection_id: str | None = None,
+        websocket: WebSocket | None = None,
     ) -> EventSubscription:
         """Create or update an event subscription."""
         # Validate event types
@@ -206,7 +210,7 @@ class EventService:
             self.event_history.append(event)
 
             # Find matching subscriptions
-            for sub_id, subscription in self.subscriptions.items():
+            for _, subscription in self.subscriptions.items():
                 if subscription.status != "active":
                     continue
 
@@ -239,10 +243,10 @@ class EventService:
         event_type: str,
         source: str,
         description: str,
-        context: Optional[dict[str, Any]] = None,
-        data: Optional[dict[str, Any]] = None,
-        metadata: Optional[dict[str, Any]] = None,
-        details: Optional[str] = None,
+        context: dict[str, Any] | None = None,
+        data: dict[str, Any] | None = None,
+        metadata: dict[str, Any] | None = None,
+        details: str | None = None,
     ) -> EnhancedEvent:
         """Helper to create and emit an event."""
         # Build context
@@ -273,7 +277,7 @@ class EventService:
         workspace_id: str,
         workspace_name: str,
         description: str,
-        data: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
     ) -> EnhancedEvent:
         """Emit a workspace-related event."""
         return await self.create_and_emit_event(
@@ -290,9 +294,9 @@ class EventService:
         event_type: str,
         project_id: str,
         project_name: str,
-        workspace_id: Optional[str] = None,
+        workspace_id: str | None = None,
         description: str = "",
-        data: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
         severity: str = "info",
     ) -> EnhancedEvent:
         """Emit a project-related event."""
@@ -315,8 +319,8 @@ class EventService:
         task_id: str,
         project_id: str,
         description: str,
-        agent_id: Optional[str] = None,
-        data: Optional[dict[str, Any]] = None,
+        agent_id: str | None = None,
+        data: dict[str, Any] | None = None,
         severity: str = "info",
     ) -> EnhancedEvent:
         """Emit a task-related event."""
@@ -338,9 +342,9 @@ class EventService:
         event_type: str,
         agent_id: str,
         agent_name: str,
-        project_id: Optional[str] = None,
+        project_id: str | None = None,
         description: str = "",
-        data: Optional[dict[str, Any]] = None,
+        data: dict[str, Any] | None = None,
     ) -> EnhancedEvent:
         """Emit an agent-related event."""
         context = {"agent_id": agent_id, "agent_name": agent_name}
@@ -360,9 +364,9 @@ class EventService:
         self,
         severity: str,
         description: str,
-        details: Optional[str] = None,
-        data: Optional[dict[str, Any]] = None,
-        suggested_actions: Optional[list[dict[str, Any]]] = None,
+        details: str | None = None,
+        data: dict[str, Any] | None = None,
+        suggested_actions: list[dict[str, Any]] | None = None,
     ) -> EnhancedEvent:
         """Emit a system-level event."""
         actions = []

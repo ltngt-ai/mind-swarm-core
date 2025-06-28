@@ -6,8 +6,9 @@ context providers throughout the system.
 """
 
 import hashlib
+from collections.abc import Callable
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 
 from ..core.logging import get_logger
 from ..services.service_registry import ServiceRegistry
@@ -34,8 +35,8 @@ class UnifiedContextProvider(ContextProvider):
         self,
         agent_id: str,
         project_id: str,
-        user_id: Optional[str] = None,
-        session_id: Optional[str] = None,
+        user_id: str | None = None,
+        session_id: str | None = None,
     ) -> UnifiedContext:
         """Get existing context or create a new one."""
         # Use agent_id as the primary key for now
@@ -64,12 +65,20 @@ class UnifiedContextProvider(ContextProvider):
             if project_id:
                 # Get workspace path from project
                 try:
-                    project_service = self.service_registry.get_project_manager()
-                    projects = project_service.list_projects()
-                    project = next((p for p in projects if p.id == project_id), None)
-                    if project:
-                        context.set_metadata("workspace_path", str(project.workspace))
-                        context.set_metadata("project_path", str(project.path))
+                    # Get project service through registry
+                    from mindswarm.services.project_service import ProjectService
+
+                    project_service = self.service_registry.get(ProjectService)
+                    if project_service:
+                        projects = project_service.list_projects()
+                        project = next(
+                            (p for p in projects if p.id == project_id), None
+                        )
+                        if project and hasattr(project, "workspace"):
+                            context.set_metadata(
+                                "workspace_path", str(project.workspace)
+                            )
+                            context.set_metadata("project_path", str(project.path))
                 except Exception as e:
                     logger.warning(f"Failed to get project info: {e}")
 
@@ -135,7 +144,7 @@ class UnifiedContextProvider(ContextProvider):
         context.track_file(path=file_path, content_hash=content_hash, size=len(content))
 
     def register_dynamic_content(
-        self, agent_id: str, name: str, provider: callable
+        self, agent_id: str, name: str, provider: Callable[[], Any]
     ) -> None:
         """Register a dynamic content provider for an agent."""
         if agent_id in self._contexts:
@@ -147,7 +156,7 @@ class UnifiedContextProvider(ContextProvider):
         # This method remains for backward compatibility
         return 0
 
-    def get_context(self, agent_id: str) -> Optional[UnifiedContext]:
+    def get_context(self, agent_id: str) -> UnifiedContext | None:
         """Get context for a specific agent."""
         return self._contexts.get(agent_id)
 
@@ -193,7 +202,7 @@ class UnifiedContextProvider(ContextProvider):
 
     def _group_by_project(self) -> dict[str, int]:
         """Group contexts by project."""
-        by_project = {}
+        by_project: dict[str, int] = {}
         for ctx in self._contexts.values():
             project = ctx.project_id or "none"
             by_project[project] = by_project.get(project, 0) + 1

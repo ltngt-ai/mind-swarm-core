@@ -5,8 +5,6 @@ This module provides middleware for authenticating WebSocket connections
 and HTTP requests using JWT tokens.
 """
 
-from typing import Optional
-
 from fastapi import HTTPException, Request, WebSocket, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
@@ -28,7 +26,7 @@ class AuthMiddleware:
         self.token_manager = token_manager
         self.bearer_scheme = HTTPBearer(auto_error=False)
 
-    def extract_token_from_request(self, request: Request) -> Optional[str]:
+    def extract_token_from_request(self, request: Request) -> str | None:
         """Extract JWT token from HTTP request.
 
         Checks in order:
@@ -59,7 +57,7 @@ class AuthMiddleware:
 
         return None
 
-    async def extract_token_from_websocket(self, websocket: WebSocket) -> Optional[str]:
+    async def extract_token_from_websocket(self, websocket: WebSocket) -> str | None:
         """Extract JWT token from WebSocket connection.
 
         Checks in order:
@@ -90,7 +88,7 @@ class AuthMiddleware:
 
         return None
 
-    def verify_token(self, token: str) -> tuple[bool, Optional[AuthenticatedSession]]:
+    def verify_token(self, token: str) -> tuple[bool, AuthenticatedSession | None]:
         """Verify a JWT token and create session.
 
         Args:
@@ -101,7 +99,7 @@ class AuthMiddleware:
         """
         is_valid, payload = self.token_manager.verify_access_token(token)
 
-        if not is_valid:
+        if not is_valid or not payload:
             return False, None
 
         # Create authenticated session
@@ -160,7 +158,7 @@ class AuthMiddleware:
 
     async def authenticate_websocket(
         self, websocket: WebSocket, required_level: SecurityLevel = SecurityLevel.USER
-    ) -> Optional[AuthenticatedSession]:
+    ) -> AuthenticatedSession | None:
         """Authenticate a WebSocket connection.
 
         Args:
@@ -244,7 +242,7 @@ class RequireAuth:
 class WebSocketAuthMiddleware:
     """Simplified WebSocket authentication middleware for compatibility."""
 
-    def __init__(self, token_manager: Optional[TokenManager] = None):
+    def __init__(self, token_manager: TokenManager | None = None):
         """Initialize the WebSocket auth middleware.
 
         Args:
@@ -255,7 +253,7 @@ class WebSocketAuthMiddleware:
 
     async def authenticate_websocket(
         self, websocket: WebSocket
-    ) -> tuple[bool, Optional[AuthenticatedSession], str]:
+    ) -> tuple[bool, AuthenticatedSession | None, str]:
         """Authenticate a WebSocket connection.
 
         Args:

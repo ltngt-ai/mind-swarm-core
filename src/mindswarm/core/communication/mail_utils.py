@@ -2,7 +2,7 @@
 Utility functions for mail operations.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from .mail_result import MailError, MailResult, MailSuccess
 
@@ -26,14 +26,11 @@ def handle_mail_result(
             "error": result.message,
             "error_type": result.error_type.value,
         }
-    elif isinstance(result, MailSuccess):
-        return {"status": "success", "message_id": result.message_id}
-    else:
-        # Shouldn't happen, but handle gracefully
-        return {"status": "error", "error": f"Unexpected result from {operation}"}
+    # result must be MailSuccess due to union type
+    return {"status": "success", "message_id": result.message_id}
 
 
-def extract_message_id(result: MailResult) -> Optional[str]:
+def extract_message_id(result: MailResult) -> str | None:
     """
     Extract message ID from a MailResult.
 

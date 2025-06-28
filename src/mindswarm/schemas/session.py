@@ -7,7 +7,7 @@ user authentication and context.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Optional
+from typing import Any
 from uuid import uuid4
 
 from .base import BaseSchema
@@ -23,11 +23,11 @@ class Session(BaseSchema):
     username: str = ""
 
     # Authentication
-    auth_token: Optional[str] = None
-    expires_at: Optional[datetime] = None
+    auth_token: str | None = None
+    expires_at: datetime | None = None
 
     # Context
-    current_project_id: Optional[str] = None
+    current_project_id: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     # Timestamps

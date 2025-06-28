@@ -8,17 +8,17 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mindswarm.core.logging import setup_logging
-from mindswarm.runtime.loader import RuntimeLoader
+from mindswarm.core.logging import setup_logging  # noqa: E402
+from mindswarm.runtime.loader import RuntimeLoader  # noqa: E402
 
 
-def main():
+def main() -> None:
     # Setup logging
     setup_logging()
 
     # Get runtime path - default to ../mindswarm-runtime
-    runtime_path = os.environ.get("MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime")
-    runtime_path = Path(runtime_path).resolve()
+    runtime_path_str = os.environ.get("MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime")
+    runtime_path = Path(runtime_path_str).resolve()
 
     print(f"Using runtime path: {runtime_path}")
     print(f"Runtime path exists: {runtime_path.exists()}")

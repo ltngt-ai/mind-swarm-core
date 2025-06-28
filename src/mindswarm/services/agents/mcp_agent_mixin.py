@@ -4,13 +4,17 @@ This mixin allows agents to expose their tools via MCP, enabling external
 AI systems to discover and use agent capabilities.
 """
 
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Protocol
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server
+from mindswarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server  # type: ignore[import-not-found]
 
 if TYPE_CHECKING:
-    pass
+
+    class AgentProtocol(Protocol):
+        agent_id: str
+        agent_registry_info: Any
+
 
 logger = get_logger(__name__)
 
@@ -22,14 +26,14 @@ class MCPAgentMixin:
     AI systems to interact with the agent's capabilities.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize MCP support."""
         super().__init__(*args, **kwargs)
-        self._mcp_server: Optional[MindSwarmMCPTransportServer] = None
+        self._mcp_server: MindSwarmMCPTransportServer | None = None
         self._mcp_enabled = False
-        self._mcp_config: Optional[dict[str, Any]] = None
+        self._mcp_config: dict[str, Any] | None = None
 
-    async def enable_mcp(self, config: Optional[dict[str, Any]] = None) -> bool:
+    async def enable_mcp(self, config: dict[str, Any] | None = None) -> bool:
         """Enable MCP server for this agent.
 
         Args:
@@ -38,22 +42,38 @@ class MCPAgentMixin:
         Returns:
             True if MCP was enabled successfully
         """
+        from typing import cast
+
+        # Type checking hint for mypy
+        agent_self = cast("AgentProtocol", self) if TYPE_CHECKING else self
+
         if self._mcp_enabled:
-            logger.warning(f"MCP already enabled for agent {self.agent_id}")
+            logger.warning(
+                f"MCP already enabled for agent {getattr(self, 'agent_id', 'unknown')}"
+            )
             return True
 
         try:
             # Get agent info for tool configuration
-            agent_info = getattr(self, "agent_registry_info", None)
+            agent_info = (
+                getattr(agent_self, "agent_registry_info", None)
+                if TYPE_CHECKING
+                else getattr(self, "agent_registry_info", None)
+            )
+            agent_id = (
+                getattr(agent_self, "agent_id", "unknown")
+                if TYPE_CHECKING
+                else getattr(self, "agent_id", "unknown")
+            )
             if not agent_info:
-                logger.error(f"No agent registry info for {self.agent_id}")
+                logger.error(f"No agent registry info for {agent_id}")
                 return False
 
             # Build MCP config
             mcp_config = config or {}
-            mcp_config.setdefault("server_name", f"mindswarm-{self.agent_id}")
+            mcp_config.setdefault("server_name", f"mindswarm-{agent_id}")
             mcp_config.setdefault("transport", "stdio")
-            mcp_config.setdefault("port", 8100 + hash(self.agent_id) % 100)
+            mcp_config.setdefault("port", 8100 + hash(agent_id) % 100)
 
             # Configure tool exposure based on agent's tool configuration
             if agent_info.tool_sets:
@@ -72,12 +92,14 @@ class MCPAgentMixin:
             self._mcp_enabled = True
 
             logger.info(
-                f"MCP enabled for agent {self.agent_id} on {mcp_config['transport']} transport"
+                f"MCP enabled for agent {agent_id} on {mcp_config['transport']} transport"
             )
             return True
 
         except Exception as e:
-            logger.error(f"Failed to enable MCP for agent {self.agent_id}: {e}")
+            logger.error(
+                f"Failed to enable MCP for agent {getattr(self, 'agent_id', 'unknown')}: {e}"
+            )
             return False
 
     async def disable_mcp(self) -> None:
@@ -91,21 +113,30 @@ class MCPAgentMixin:
 
         self._mcp_enabled = False
         self._mcp_config = None
-        logger.info(f"MCP disabled for agent {self.agent_id}")
+        logger.info(f"MCP disabled for agent {getattr(self, 'agent_id', 'unknown')}")
 
     def get_mcp_status(self) -> dict[str, Any]:
         """Get MCP server status for this agent."""
         if not self._mcp_enabled:
             return {"enabled": False, "message": "MCP not enabled for this agent"}
 
+        if self._mcp_config is None:
+            return {
+                "enabled": True,
+                "config": None,
+                "error": "MCP config not available",
+            }
+
         return {
             "enabled": True,
             "config": self._mcp_config,
             "server_name": self._mcp_config.get("server_name"),
             "transport": self._mcp_config.get("transport"),
-            "port": self._mcp_config.get("port")
-            if self._mcp_config.get("transport") != "stdio"
-            else None,
+            "port": (
+                self._mcp_config.get("port")
+                if self._mcp_config.get("transport") != "stdio"
+                else None
+            ),
         }
 
     async def handle_mcp_tool_execution(
@@ -126,12 +157,14 @@ class MCPAgentMixin:
         if hasattr(self, "context"):
             # Add agent context to arguments if not present
             if "agent_id" not in arguments:
-                arguments["agent_id"] = self.agent_id
+                arguments["agent_id"] = getattr(self, "agent_id", "unknown")
             if "project_id" not in arguments and hasattr(self.context, "project_id"):
                 arguments["project_id"] = self.context.project_id
 
         # Log the execution
-        logger.info(f"Agent {self.agent_id} executing MCP tool: {tool_name}")
+        logger.info(
+            f"Agent {getattr(self, 'agent_id', 'unknown')} executing MCP tool: {tool_name}"
+        )
 
         # The actual execution is handled by the MCP server's tool registry
         # This method is for adding agent-specific context

@@ -1,6 +1,6 @@
 """AI Provider Factory for creating service instances"""
+
 import threading
-from typing import Optional, Union
 
 from mindswarm.core.exceptions import ConfigError
 from mindswarm.core.logging import get_logger
@@ -28,7 +28,7 @@ class AIProviderFactory:
         Register a new AI provider.
 
         Args:
-            name: Provider identifier (e.g., "openrouter", "claude_max")
+            name: Provider identifier (e.g., "openrouter", "anthropic")
             provider_class: Class implementing AIService interface
         """
         if not issubclass(provider_class, AIService):
@@ -41,8 +41,8 @@ class AIProviderFactory:
     def create_provider(
         cls,
         provider_name: str,
-        config: Union[AIConfig, ValidatedAIConfig, dict],
-        shutdown_event: Optional[threading.Event] = None,
+        config: AIConfig | ValidatedAIConfig | dict,
+        shutdown_event: threading.Event | None = None,
     ) -> AIService:
         """
         Create an AI service provider instance.
@@ -72,7 +72,7 @@ class AIProviderFactory:
                     f"Error converting config dictionary to ValidatedAIConfig: {e}"
                 )
                 raise ConfigError(f"Invalid configuration provided: {e}") from e
-        elif not isinstance(config, (AIConfig, ValidatedAIConfig)):
+        elif not isinstance(config, AIConfig | ValidatedAIConfig):
             raise ConfigError(f"Invalid config type: {type(config)}")
 
         provider_key = provider_name.lower()
@@ -88,7 +88,8 @@ class AIProviderFactory:
 
         try:
             # Create provider instance
-            provider = provider_class(config=config, shutdown_event=shutdown_event)
+            # Note: concrete provider classes have their own constructors
+            provider = provider_class(config=config, shutdown_event=shutdown_event)  # type: ignore[call-arg]
             logger.info(
                 f"Created {provider_name} AI provider for model: {config.model_id}"
             )

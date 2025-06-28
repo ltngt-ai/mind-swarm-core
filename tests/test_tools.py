@@ -16,6 +16,11 @@ class MockTool(BaseTool):
             "properties": {"input": {"type": "string", "description": "Test input"}},
             "required": ["input"],
         }
+        # Add mock YAML metadata for testing
+        self._yaml_metadata = {
+            "ai_prompt": "Use the mock_tool to process test input.",
+            "description": "A mock tool for testing",
+        }
 
     @property
     def name(self) -> str:
@@ -30,14 +35,14 @@ class MockTool(BaseTool):
         return self._parameters_schema
 
     @parameters_schema.setter
-    def parameters_schema(self, value: dict[str, Any]):
+    def parameters_schema(self, value: dict[str, Any]) -> None:
         self._parameters_schema = value
 
     @property
     def category(self) -> str:
         return "test_tools"
 
-    async def execute_async(self, **kwargs) -> dict[str, Any]:
+    async def execute_async(self, **kwargs: Any) -> dict[str, Any]:
         """Execute the mock tool."""
         error = self.validate_parameters(**kwargs)
         if error:
@@ -92,7 +97,10 @@ class TestBaseTool:
 
         context = {"agent_id": "test_agent", "project_id": "test_project"}
         tool.set_context(context)
-        assert tool.context == context
+        # Context is now converted to ToolContext object
+        assert tool.context is not None
+        assert tool.context.agent_id == "test_agent"  # type: ignore[unreachable]
+        assert tool.context.project_id == "test_project"
 
     @pytest.mark.asyncio
     async def test_execute_async(self):

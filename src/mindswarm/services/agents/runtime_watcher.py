@@ -20,9 +20,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Optional
+from typing import Any
 
-from watchdog.events import FileModifiedEvent, FileSystemEventHandler
+from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from mindswarm.core.logging import get_logger
@@ -75,13 +75,14 @@ class RuntimeFileHandler(FileSystemEventHandler):
         self.callback = callback
         self._last_modified: dict[str, float] = {}
 
-    def on_modified(self, event: FileModifiedEvent) -> None:
+    def on_modified(self, event: DirModifiedEvent | FileModifiedEvent) -> None:
         """Handle file modification events."""
         if event.is_directory:
             return
 
         # Watch .yaml, .yml, .py, and .j2 files
-        path = Path(event.src_path)
+        src_path = str(event.src_path)  # Convert to str to handle both bytes and str
+        path = Path(src_path)
         if path.suffix not in [".yaml", ".yml", ".py", ".j2"]:
             return
 
@@ -91,13 +92,13 @@ class RuntimeFileHandler(FileSystemEventHandler):
 
         # Debounce - some editors trigger multiple events
         now = datetime.now().timestamp()
-        last_modified = self._last_modified.get(event.src_path, 0)
+        last_modified = self._last_modified.get(src_path, 0)
         if now - last_modified < 0.5:  # Within 500ms
             return
 
-        self._last_modified[event.src_path] = now
+        self._last_modified[src_path] = now
 
-        logger.info(f"Detected change in: {event.src_path}")
+        logger.info(f"Detected change in: {src_path}")
         self.callback(path, self.runtime_path)
 
 
@@ -120,7 +121,7 @@ class RuntimeWatcher:
         self.runtime_paths = [Path(p).resolve() for p in runtime_paths]
 
         # Observers for each runtime path
-        self._observers: list[Observer] = []
+        self._observers: list[Any] = []  # Using Any to avoid type alias issue
         self._running = False
 
         # Component change listeners
@@ -173,8 +174,9 @@ class RuntimeWatcher:
             return
 
         for observer in self._observers:
-            observer.stop()
-            observer.join()
+            if observer is not None:
+                observer.stop()
+                observer.join()
 
         self._observers.clear()
         self._running = False
@@ -290,21 +292,26 @@ class RuntimeWatcher:
                 except Exception as e:
                     logger.error(f"Error in component listener callback: {e}")
 
-    def __enter__(self):
+    def __enter__(self) -> "RuntimeWatcher":
         """Context manager entry."""
         self.start()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: object | None,
+    ) -> None:
         """Context manager exit."""
         self.stop()
 
 
 # Global instance
-_runtime_watcher: Optional[RuntimeWatcher] = None
+_runtime_watcher: RuntimeWatcher | None = None
 
 
-def get_runtime_watcher(runtime_paths: Optional[list[Path]] = None) -> RuntimeWatcher:
+def get_runtime_watcher(runtime_paths: list[Path] | None = None) -> RuntimeWatcher:
     """
     Get the global runtime watcher instance.
 

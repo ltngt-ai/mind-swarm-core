@@ -30,11 +30,12 @@ Related:
 import re
 import uuid
 from collections import defaultdict
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parseaddr
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -144,10 +145,10 @@ class Mail:
     body: str  # Plain text or structured content
 
     # Optional RFC Headers
-    reply_to: Optional[str] = None  # For easy replies
+    reply_to: str | None = None  # For easy replies
     cc: list[str] = field(default_factory=list)  # Carbon copy
     bcc: list[str] = field(default_factory=list)  # Blind carbon copy
-    in_reply_to: Optional[str] = None  # Message ID this replies to
+    in_reply_to: str | None = None  # Message ID this replies to
     references: list[str] = field(default_factory=list)  # Thread history
 
     # MindSwarm Extensions
@@ -193,9 +194,11 @@ class Mail:
             in_reply_to=data.get("in_reply_to"),
             references=data.get("references", []),
             priority=MessagePriority(data.get("priority", "normal")),
-            timestamp=datetime.fromisoformat(data["timestamp"])
-            if "timestamp" in data
-            else datetime.now(timezone.utc),
+            timestamp=(
+                datetime.fromisoformat(data["timestamp"])
+                if "timestamp" in data
+                else datetime.now(timezone.utc)
+            ),
             status=MessageStatus(data.get("status", "unread")),
             metadata=data.get("metadata", {}),
         )
@@ -266,7 +269,7 @@ class MailboxSystem:
     NO OTHER system should change agent states or pump agents.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the mailbox system."""
         # Each agent has their own inbox - keyed by email address
         self._inboxes: dict[str, list[Mail]] = defaultdict(list)
@@ -278,7 +281,7 @@ class MailboxSystem:
         self._notification_handlers: dict[str, Any] = {}
 
         # Agent wake handler - set by agent manager
-        self._agent_wake_handler = None
+        self._agent_wake_handler: Callable[[str], Awaitable[None]] | None = None
 
         # Mailbox registry for validation
         self._registry = MailboxRegistry()
@@ -376,7 +379,7 @@ class MailboxSystem:
 
         # Trace message flow
         try:
-            from mindswarm.core.message_flow_tracer import trace_mail_sent
+            from mindswarm.core.message_flow_tracer import trace_mail_sent  # type: ignore[import-not-found]
 
             trace_mail_sent(
                 mail_id=mail.message_id,
@@ -404,7 +407,7 @@ class MailboxSystem:
 
         # AGENT PATTERN: Wake IDLE agents when mail arrives
         # This is the ONLY place agents are woken up
-        if self._agent_wake_handler and not is_external_address(recipient):
+        if self._agent_wake_handler is not None and not is_external_address(recipient):
             logger.info(
                 f"[MAILBOX_WAKE] Agent wake handler exists for '{recipient}', checking if wake needed"
             )
@@ -413,10 +416,12 @@ class MailboxSystem:
 
                 # Create a new event loop if needed for sync context
                 try:
-                    loop = asyncio.get_running_loop()
+                    asyncio.get_running_loop()
                     # We're in an async context, create a task
                     logger.info(f"[MAILBOX_WAKE] Creating wake task for '{recipient}'")
-                    task = asyncio.create_task(self._agent_wake_handler(recipient))
+                    # _agent_wake_handler is async function, call it to get coroutine
+                    coro = self._agent_wake_handler(recipient)
+                    task: asyncio.Task[None] = asyncio.create_task(coro)  # type: ignore[arg-type]
                     logger.info(
                         f"[MAILBOX_WAKE] Wake task created for '{recipient}': {task}"
                     )
@@ -589,9 +594,15 @@ class MailboxSystem:
                     break
 
         # Send the reply
-        return self.send_mail(reply)
+        result = self.send_mail(reply)
+        if isinstance(result, MailSuccess):
+            return result.message_id
+        else:
+            raise ValueError(
+                f"Failed to send reply: {result.message if isinstance(result, MailError) else 'Unknown error'}"
+            )
 
-    def get_mail(self, message_id: str) -> Optional[Mail]:
+    def get_mail(self, message_id: str) -> Mail | None:
         """Get a specific mail message by ID.
 
         Args:
@@ -642,7 +653,9 @@ class MailboxSystem:
 
     # Domain handlers removed - using standard email format now
 
-    def register_notification_handler(self, email_address: str, handler):
+    def register_notification_handler(
+        self, email_address: str, handler: Callable[[Mail], Any]
+    ) -> None:
         """Register a notification handler for new mail.
 
         Args:
@@ -655,8 +668,8 @@ class MailboxSystem:
         self._notification_handlers[email_address] = handler
 
     def register_consuming_handler(
-        self, email_address: str, handler, priority: int = 0
-    ):
+        self, email_address: str, handler: Callable[[Mail], Any], priority: int = 0
+    ) -> None:
         """Register a consuming notification handler for intercepting mail.
 
         Consuming handlers can intercept and process mail before it reaches
@@ -672,7 +685,9 @@ class MailboxSystem:
 
         self._consuming_handlers.register(email_address, handler, priority)
 
-    def unregister_consuming_handler(self, email_address: str, handler) -> bool:
+    def unregister_consuming_handler(
+        self, email_address: str, handler: Callable[[Mail], Any]
+    ) -> bool:
         """Unregister a consuming notification handler.
 
         Args:
@@ -687,7 +702,7 @@ class MailboxSystem:
 
         return self._consuming_handlers.unregister(email_address, handler)
 
-    def set_agent_wake_handler(self, handler):
+    def set_agent_wake_handler(self, handler: Callable[[str], Any]) -> None:
         """Set the handler for waking IDLE agents.
 
         AGENT PATTERN: This handler is called when mail arrives for an agent.
@@ -704,7 +719,7 @@ class MailboxSystem:
         email_address: str,
         agent_id: str,
         project_id: str,
-        metadata: Optional[dict[str, Any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """Register a mailbox in the registry.
 
@@ -747,7 +762,7 @@ class MailboxSystem:
         thread = []
         visited = set()
 
-        def find_thread_messages(msg_id: str):
+        def find_thread_messages(msg_id: str) -> None:
             if msg_id in visited:
                 return
             visited.add(msg_id)
@@ -791,7 +806,7 @@ def get_mailbox() -> MailboxSystem:
     return _mailbox_system
 
 
-def reset_mailbox():
+def reset_mailbox() -> None:
     """Reset the mailbox system (mainly for testing)."""
     global _mailbox_system
     _mailbox_system = None

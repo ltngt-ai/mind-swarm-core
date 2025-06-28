@@ -7,10 +7,10 @@ extending the static definitions in model_capabilities.py with live data.
 
 import time
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
-from mindswarm.core.structured_logging import get_logger
-from mindswarm.model_capabilities import get_model_capabilities
+from mindswarm.core.logging import get_logger
+from mindswarm.core.model_capabilities import get_model_capabilities
 
 logger = get_logger(__name__)
 
@@ -69,7 +69,7 @@ class ModelInfo:
         Returns:
             Float price value
         """
-        if isinstance(price_value, (int, float)):
+        if isinstance(price_value, int | float):
             return float(price_value)
         elif isinstance(price_value, str):
             try:
@@ -124,7 +124,7 @@ class ModelInfo:
 
         return False
 
-    def _get_reasoning_type(self, provider_data: dict[str, Any]) -> Optional[str]:
+    def _get_reasoning_type(self, provider_data: dict[str, Any]) -> str | None:
         """
         Determine the type of reasoning support.
 
@@ -140,7 +140,7 @@ class ModelInfo:
         # First check if provider explicitly specifies reasoning type
         provider_reasoning_type = provider_data.get("reasoning_type")
         if provider_reasoning_type in ["exposed", "hidden", "chain-of-thought"]:
-            return provider_reasoning_type
+            return str(provider_reasoning_type)
 
         model_id = provider_data.get("id", "").lower()
 
@@ -189,10 +189,10 @@ class ModelRegistry:
     # Cache TTL in seconds (1 hour)
     CACHE_TTL = 3600
 
-    def __init__(self):
+    def __init__(self) -> None:
         self._cache: dict[str, ModelInfo] = {}
         self._last_fetch: dict[str, float] = {}
-        self._providers = {}
+        self._providers: dict[str, Any] = {}
         self._provider_models: dict[
             str, list[str]
         ] = {}  # Track which models belong to which provider
@@ -276,7 +276,7 @@ class ModelRegistry:
             self._cache[model_id] for model_id in model_ids if model_id in self._cache
         ]
 
-    def get_model_info(self, model_id: str) -> Optional[ModelInfo]:
+    def get_model_info(self, model_id: str) -> ModelInfo | None:
         """
         Get information for a specific model.
 
@@ -301,7 +301,7 @@ class ModelRegistry:
 
         return None
 
-    def _guess_provider_from_model_id(self, model_id: str) -> Optional[str]:
+    def _guess_provider_from_model_id(self, model_id: str) -> str | None:
         """Guess provider from model ID format"""
         # Most OpenRouter models use provider/model format
         if "/" in model_id:
@@ -359,7 +359,7 @@ class ModelRegistry:
 
         return enhanced
 
-    def get_all_models(self, provider_name: Optional[str] = None) -> list[str]:
+    def get_all_models(self, provider_name: str | None = None) -> list[str]:
         """
         Get list of all known model IDs.
 
@@ -379,7 +379,7 @@ class ModelRegistry:
 
 
 # Global registry instance
-_model_registry: Optional[ModelRegistry] = None
+_model_registry: ModelRegistry | None = None
 
 
 def get_model_registry() -> ModelRegistry:

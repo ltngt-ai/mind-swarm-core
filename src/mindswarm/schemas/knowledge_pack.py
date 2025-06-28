@@ -6,7 +6,7 @@ Provides structured knowledge content that can be injected into AI agent prompts
 
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -41,14 +41,14 @@ class KnowledgePack(BaseModel):
     id: str = Field(..., description="Unique pack identifier")
     title: str = Field(..., description="Human readable title")
     version: str = Field(default="1.0", description="Pack version")
-    author: Optional[str] = Field(default=None, description="Pack author")
+    author: str | None = Field(default=None, description="Pack author")
     source: KnowledgePackSource = Field(
         default=KnowledgePackSource.SYSTEM, description="Pack source"
     )
 
     # Metadata
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: Optional[datetime] = None
+    updated_at: datetime | None = None
 
     # Content
     summary: str = Field(..., description="Brief description of pack contents")
@@ -142,7 +142,7 @@ class IndexPack(KnowledgePack):
         default_factory=list, description="List of available knowledge pack IDs"
     )
 
-    def __init__(self, **data):
+    def __init__(self, **data: Any) -> None:
         # Set default values for index packs
         data.setdefault("title", f"Index Pack for {data.get('agent_type', 'Unknown')}")
         data.setdefault(

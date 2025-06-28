@@ -3,10 +3,11 @@
 This module provides a drop-in replacement for AIConfig that uses
 Pydantic validation while maintaining backward compatibility.
 """
-import logging
-from typing import Any, Optional
 
-from pydantic import ValidationError
+import logging
+from typing import Any, Literal, cast
+
+from pydantic import SecretStr, ValidationError
 
 from mindswarm.schemas.ai_config_schema import AIConfigSchema, ReasoningConfig
 
@@ -26,31 +27,31 @@ class ValidatedAIConfig:
         model_id: str,
         provider: str = "openrouter",
         temperature: float = 0.7,
-        max_tokens: Optional[int] = None,
-        max_reasoning_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
+        max_reasoning_tokens: int | None = None,
         reasoning_strategy: str = "auto",
         store_reasoning: bool = True,
         reasoning_format: str = "text",
-        provider_settings: Optional[dict[str, Any]] = None,
+        provider_settings: dict[str, Any] | None = None,
         **kwargs: Any,
     ):
         """Initialize with validation.
 
         Maintains the same signature as AIConfig for compatibility.
         """
-        # Build reasoning config
+        # Build reasoning config with proper typing
         reasoning = ReasoningConfig(
-            strategy=reasoning_strategy,
+            strategy=cast(Literal["auto", "force", "disable"], reasoning_strategy),
             max_tokens=max_reasoning_tokens,
             store_traces=store_reasoning,
-            format_preference=reasoning_format,
+            format_preference=cast(Literal["text", "structured"], reasoning_format),
         )
 
         # Create validated schema
         try:
             self._schema = AIConfigSchema(
                 provider=provider,
-                api_key=api_key,
+                api_key=SecretStr(api_key),
                 model_id=model_id,
                 temperature=temperature,
                 max_tokens=max_tokens,
@@ -60,12 +61,12 @@ class ValidatedAIConfig:
             )
         except ValidationError as e:
             logger.error(f"Invalid AI configuration: {e}")
-            raise ValueError(f"Invalid AI configuration: {e}")
+            raise ValueError(f"Invalid AI configuration: {e}") from e
 
         # Set attributes for compatibility
         self._update_attributes()
 
-    def _update_attributes(self):
+    def _update_attributes(self) -> None:
         """Update attributes from schema for backward compatibility."""
         self.provider = self._schema.provider
         self.api_key = self._schema.api_key.get_secret_value()
@@ -117,11 +118,11 @@ class ValidatedAIConfig:
         """Convert to dictionary format."""
         return self._schema.to_legacy_config()
 
-    def update(self, **kwargs) -> "ValidatedAIConfig":
+    def update(self, **kwargs: Any) -> "ValidatedAIConfig":
         """Update configuration with validation.
 
         Returns:
-            Self for chaining
+            New ValidatedAIConfig instance with updated values
         """
         # Get current values
         current = self.to_dict()
@@ -129,9 +130,8 @@ class ValidatedAIConfig:
         # Update with new values
         current.update(kwargs)
 
-        # Recreate with validation
-        self.__init__(**current)
-        return self
+        # Create new instance with validation
+        return ValidatedAIConfig(**current)
 
     def __repr__(self) -> str:
         return f"ValidatedAIConfig(provider='{self.provider}', model_id='{self.model_id}', reasoning='{self.reasoning_strategy}', ...)"

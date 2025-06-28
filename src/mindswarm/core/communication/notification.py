@@ -26,7 +26,9 @@ Related:
 
 """
 
-from typing import Optional
+import functools
+from collections.abc import Callable
+from typing import Any, TypeVar
 
 from mindswarm.core.communication.mailbox import get_mailbox
 from mindswarm.core.logging import get_logger
@@ -37,7 +39,7 @@ logger = get_logger(__name__)
 class MailNotificationMixin:
     """Mixin to add mail notification capabilities to agents."""
 
-    def check_for_mail_notification(self, agent_email: str) -> Optional[str]:
+    def check_for_mail_notification(self, agent_email: str) -> str | None:
         """Check if agent has mail and return notification string.
 
         Args:
@@ -98,7 +100,7 @@ class MailNotificationMixin:
 
         # Show up to 'limit' messages
         for i, mail in enumerate(unread[:limit]):
-            from_str = mail.from_agent or "user"
+            from_str = mail.from_address or "user"
             priority_icon = (
                 "🔴"
                 if mail.priority.value == "urgent"
@@ -118,7 +120,7 @@ class MailNotificationMixin:
         return "\n".join(summary_parts)
 
 
-def get_mail_notification(agent_email: str) -> Optional[str]:
+def get_mail_notification(agent_email: str) -> str | None:
     """Helper function to generate mail notification string."""
     mailbox = get_mailbox()
     if mailbox.has_unread_mail(agent_email):
@@ -127,7 +129,10 @@ def get_mail_notification(agent_email: str) -> Optional[str]:
     return None
 
 
-def inject_mail_notification(agent_method):
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def inject_mail_notification(agent_method: F) -> F:
     """Decorator to inject mail notifications into agent responses.
 
     Usage:
@@ -137,7 +142,8 @@ def inject_mail_notification(agent_method):
             return response
     """
 
-    async def wrapper(self, *args, **kwargs):
+    @functools.wraps(agent_method)
+    async def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:
         # Get agent email from self - need to construct from project_id and agent_id
         agent_id = getattr(
             self,
@@ -168,4 +174,4 @@ def inject_mail_notification(agent_method):
 
         return response
 
-    return wrapper
+    return wrapper  # type: ignore[return-value]

@@ -3,13 +3,14 @@
 This module provides the integration layer between the override system
 and the actual AI service execution.
 """
-from typing import Any, Optional, Union
+
+from typing import Any, AsyncIterator
 
 from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.ai_config import AIConfig
 from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig
 from mindswarm.services.ai_execution.config_override import get_override_manager
-from mindswarm.services.ai_providers.base import AIService
+from mindswarm.services.ai_providers.base import AIService, AIStreamChunk
 
 logger = get_logger(__name__)
 
@@ -23,9 +24,9 @@ class OverrideAwareAIService:
 
     def __init__(
         self,
-        base_config: Union[AIConfig, ValidatedAIConfig, dict[str, Any]],
-        project_id: Optional[str] = None,
-        agent_id: Optional[str] = None,
+        base_config: AIConfig | ValidatedAIConfig | dict[str, Any],
+        project_id: str | None = None,
+        agent_id: str | None = None,
     ):
         """Initialize with base configuration and scope identifiers.
 
@@ -92,7 +93,12 @@ class OverrideAwareAIService:
 
         return self._provider_cache[cache_key]
 
-    async def stream_chat_completion(self, messages, tools=None, **kwargs):
+    async def stream_chat_completion(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]] | None = None,
+        **kwargs: Any
+    ) -> AsyncIterator[AIStreamChunk]:
         """Stream chat completion with overrides applied."""
         config = self._get_effective_config()
 
@@ -108,12 +114,18 @@ class OverrideAwareAIService:
         if "max_tokens" not in kwargs and "max_tokens" in config:
             kwargs["max_tokens"] = config["max_tokens"]
 
-        async for chunk in provider.stream_chat_completion(messages, tools, **kwargs):
+        # stream_chat_completion returns an AsyncIterator directly, not a coroutine
+        async for chunk in provider.stream_chat_completion(messages, tools, **kwargs):  # type: ignore[attr-defined]
             yield chunk
 
     def call_chat_completion(
-        self, messages, model=None, params=None, tools=None, response_format=None
-    ):
+        self,
+        messages: list[dict[str, Any]],
+        model: str | None = None,
+        params: dict[str, Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        response_format: dict[str, Any] | None = None,
+    ) -> Any:
         """Call chat completion with overrides applied."""
         config = self._get_effective_config()
 
@@ -131,13 +143,21 @@ class OverrideAwareAIService:
         if "max_tokens" not in params and "max_tokens" in config:
             params["max_tokens"] = config["max_tokens"]
 
-        return provider.call_chat_completion(
-            messages,
-            model=config.get("model_id"),
-            params=params,
-            tools=tools,
-            response_format=response_format,
-        )
+        # The base AIService doesn't have call_chat_completion, it's a custom method
+        # Check if provider has this method, otherwise use a fallback
+        if hasattr(provider, "call_chat_completion"):
+            return provider.call_chat_completion(
+                messages,
+                model=config.get("model_id"),
+                params=params,
+                tools=tools,
+                response_format=response_format,
+            )
+        else:
+            # Fallback - this provider doesn't support synchronous completion
+            raise NotImplementedError(
+                f"Provider {config.get('provider')} doesn't support call_chat_completion"
+            )
 
     def get_current_config(self) -> dict[str, Any]:
         """Get the current effective configuration (useful for debugging)."""
@@ -154,16 +174,17 @@ class OverrideAwareAIService:
         provider = self._get_provider(config)
 
         if hasattr(provider, "list_models"):
-            return provider.list_models()
+            result = provider.list_models()
+            return result if isinstance(result, list) else []
         else:
             logger.debug(f"Provider {config['provider']} doesn't support list_models")
             return []
 
 
 def create_override_aware_service(
-    config: Union[AIConfig, ValidatedAIConfig, dict[str, Any]],
-    project_id: Optional[str] = None,
-    agent_id: Optional[str] = None,
+    config: AIConfig | ValidatedAIConfig | dict[str, Any],
+    project_id: str | None = None,
+    agent_id: str | None = None,
 ) -> OverrideAwareAIService:
     """Factory function to create an override-aware AI service.
 
@@ -180,8 +201,8 @@ def create_override_aware_service(
 
 def apply_overrides_to_config(
     config: dict[str, Any],
-    project_id: Optional[str] = None,
-    agent_id: Optional[str] = None,
+    project_id: str | None = None,
+    agent_id: str | None = None,
 ) -> dict[str, Any]:
     """Apply configuration overrides to a config dictionary.
 

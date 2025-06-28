@@ -10,7 +10,7 @@ import json
 import uuid
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import WebSocket, WebSocketDisconnect
 from pydantic import BaseModel, Field
@@ -35,7 +35,7 @@ class ConnectionInfo(BaseModel):
     connection_id: str
     connected_at: datetime = Field(default_factory=datetime.utcnow)
     authenticated: bool = False
-    user_id: Optional[str] = None
+    user_id: str | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -71,7 +71,7 @@ class WebSocketHandler(ABC):
 class WebSocketManager:
     """Manages WebSocket connections and message routing."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the WebSocket manager."""
         self.connections: dict[str, WebSocket] = {}
         self.connection_info: dict[str, ConnectionInfo] = {}
@@ -154,7 +154,7 @@ class WebSocketManager:
             return False
 
     async def broadcast_message(
-        self, message: WebSocketMessage, exclude: Optional[set[str]] = None
+        self, message: WebSocketMessage, exclude: set[str] | None = None
     ) -> int:
         """Broadcast a message to all connections.
 
@@ -268,7 +268,7 @@ class WebSocketManager:
 
 
 # Global WebSocket manager instance
-_websocket_manager: Optional[WebSocketManager] = None
+_websocket_manager: WebSocketManager | None = None
 
 
 def get_websocket_manager() -> WebSocketManager:

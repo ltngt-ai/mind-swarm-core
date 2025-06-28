@@ -6,7 +6,7 @@ Provides abstract interface for storage implementations.
 
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Generic, Optional, TypeVar
+from typing import Generic, TypeVar
 
 from ..schemas.base import BaseSchema
 
@@ -47,7 +47,7 @@ class BaseStorage(ABC, Generic[T]):
         pass
 
     @abstractmethod
-    async def load(self, item_id: str, item_class: type[T]) -> Optional[T]:
+    async def load(self, item_id: str, item_class: type[T]) -> T | None:
         """
         Load an item from storage.
 

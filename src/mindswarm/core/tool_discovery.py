@@ -9,7 +9,7 @@ import importlib
 import inspect
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core import get_logger
 from mindswarm.tools.base_tool import BaseTool
@@ -40,7 +40,7 @@ class ToolSet:
 class ToolDiscovery:
     """Auto-discovery system for tools based on directory structure."""
 
-    def __init__(self, base_path: Optional[Path] = None):
+    def __init__(self, base_path: Path | None = None):
         """Initialize the tool discovery system.
 
         Args:
@@ -81,7 +81,7 @@ class ToolDiscovery:
 
         return self._discovered_tools.copy()
 
-    def _discover_categorized_tools(self, base_path: Path, tool_type: str):
+    def _discover_categorized_tools(self, base_path: Path, tool_type: str) -> None:
         """Discover tools from categorized subdirectories.
 
         Args:
@@ -102,7 +102,7 @@ class ToolDiscovery:
 
             self._discover_tools_in_directory(category_dir, category_name, tool_type)
 
-    def _discover_developer_tools(self, tools_path: Path):
+    def _discover_developer_tools(self, tools_path: Path) -> None:
         """Discover developer tools from the developer_tools directory.
 
         Args:
@@ -114,7 +114,7 @@ class ToolDiscovery:
 
     def _discover_tools_in_directory(
         self, directory: Path, category: str, tool_type: str
-    ):
+    ) -> None:
         """Discover tools in a specific directory.
 
         Args:
@@ -146,7 +146,7 @@ class ToolDiscovery:
 
     def _load_tool_from_file(
         self, tool_file: Path, category: str, tool_type: str
-    ) -> Optional[ToolInfo]:
+    ) -> ToolInfo | None:
         """Load a tool class from a Python file.
 
         Args:
@@ -230,7 +230,7 @@ class ToolDiscovery:
         self._tool_sets.clear()
 
         # Group tools by category
-        categories = set(tool.category for tool in self._discovered_tools.values())
+        categories = {tool.category for tool in self._discovered_tools.values()}
 
         for category in categories:
             tools_in_category = self.get_tools_by_category(category)
@@ -286,7 +286,7 @@ class ToolDiscovery:
 
         return f"Tools for {category} operations including {tool_names_str}"
 
-    def get_tool_by_name(self, name: str) -> Optional[ToolInfo]:
+    def get_tool_by_name(self, name: str) -> ToolInfo | None:
         """Get a specific tool by name.
 
         Args:
@@ -337,9 +337,9 @@ class ToolDiscovery:
             },
             "categories": {
                 category: self.create_legacy_tool_list(category)
-                for category in set(
+                for category in {
                     tool.category for tool in self._discovered_tools.values()
-                )
+                }
             },
             "tool_sets": {
                 name: {
@@ -353,7 +353,7 @@ class ToolDiscovery:
 
 
 # Global discovery instance
-_discovery_instance: Optional[ToolDiscovery] = None
+_discovery_instance: ToolDiscovery | None = None
 
 
 def get_tool_discovery() -> ToolDiscovery:
@@ -370,7 +370,7 @@ def get_tool_discovery() -> ToolDiscovery:
     return _discovery_instance
 
 
-def refresh_tool_discovery():
+def refresh_tool_discovery() -> "ToolDiscovery":
     """Refresh the global tool discovery instance."""
     global _discovery_instance
     _discovery_instance = None

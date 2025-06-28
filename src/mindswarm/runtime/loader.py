@@ -6,16 +6,22 @@ for discovering and loading components from runtime repositories.
 """
 
 import importlib.util
+import json
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import TYPE_CHECKING, Any
+
+import yaml
 
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.core.logging import get_logger
 
 from .discovery import ComponentDiscovery
 from .validator import ComponentValidator, ValidationResult
+
+if TYPE_CHECKING:
+    from .hot_reload import HotReloader
 
 logger = get_logger(__name__)
 
@@ -29,8 +35,8 @@ class LoadedComponent:
     type: str
     data: dict[str, Any]
     path: Path
-    module: Optional[Any] = None
-    validation: Optional[ValidationResult] = None
+    module: Any | None = None
+    validation: ValidationResult | None = None
 
 
 class RuntimeLoader:
@@ -59,63 +65,156 @@ class RuntimeLoader:
         )
 
         # Hot reload system (lazy initialized)
-        self._hot_reloader = None
+        self._hot_reloader: "HotReloader" | None = None
 
     def discover_runtime_data(self) -> dict[str, Any]:
         """Discover all runtime components using ComponentDiscovery."""
         return self.discovery.discover_all_components()
 
-    def load_agents(self) -> dict[str, LoadedComponent]:
-        """Load agent definitions from runtime repository."""
+    def _discover_components_in_dir(
+        self, directory: Path, component_type: str
+    ) -> list[dict[str, Any]]:
+        """Discover components in a directory."""
+        components = []
+
+        # Look for JSON definitions (recursively)
+        for json_file in directory.glob("**/*.json"):
+            try:
+                with open(json_file) as f:
+                    data = json.load(f)
+
+                # Add metadata
+                data["_source_path"] = str(json_file)
+                data["_component_type"] = component_type
+                components.append(data)
+
+            except Exception as e:
+                logger.warning(
+                    "Failed to load component file", file=str(json_file), error=str(e)
+                )
+
+        # Look for YAML definitions (recursively)
+        for yaml_file in directory.glob("**/*.yaml"):
+            # Skip schema files
+            if yaml_file.name == "schema.yaml":
+                continue
+
+            try:
+                with open(yaml_file) as f:
+                    data = yaml.safe_load(f)
+
+                # Add metadata
+                data["_source_path"] = str(yaml_file)
+                data["_component_type"] = component_type
+                components.append(data)
+
+            except Exception as e:
+                logger.warning(
+                    "Failed to load component file", file=str(yaml_file), error=str(e)
+                )
+
+        # Look for YML definitions (recursively)
+        for yml_file in directory.glob("**/*.yml"):
+            # Skip schema files
+            if yml_file.name == "schema.yml":
+                continue
+
+            try:
+                with open(yml_file) as f:
+                    data = yaml.safe_load(f)
+
+                # Add metadata
+                data["_source_path"] = str(yml_file)
+                data["_component_type"] = component_type
+                components.append(data)
+
+            except Exception as e:
+                logger.warning(
+                    "Failed to load component file", file=str(yml_file), error=str(e)
+                )
+
+        # Look for Python modules (recursively)
+        for py_file in directory.glob("**/*.py"):
+            if py_file.name.startswith("_"):
+                continue
+
+            try:
+                # Extract metadata from Python file
+                # This is simplified - real implementation would parse AST
+                metadata = {
+                    "name": py_file.stem,
+                    "_source_path": str(py_file),
+                    "_component_type": component_type,
+                    "_is_python": True,
+                }
+                components.append(metadata)
+
+            except Exception as e:
+                logger.warning(
+                    "Failed to analyze Python component",
+                    file=str(py_file),
+                    error=str(e),
+                )
+
+        return components
+
+    def load_agent_types(self) -> dict[str, LoadedComponent]:
+        """Load agent type definitions from runtime repository."""
         loaded = {}
         discovered = self.discover_runtime_data()
 
-        for agent_data in discovered["agents"]:
+        for agent_type_data in discovered["agent_types"]:
             try:
                 # For agent types, use agent_type as the ID, or derive from filename
-                agent_id = agent_data.get("agent_type")
-                if not agent_id:
+                agent_type_id = agent_type_data.get("agent_type")
+                if not agent_type_id:
                     # Fallback to filename without extension
-                    source_path = Path(agent_data.get("_source_path", "unknown.yaml"))
-                    agent_id = source_path.stem
+                    source_path = Path(
+                        agent_type_data.get("_source_path", "unknown.yaml")
+                    )
+                    agent_type_id = source_path.stem
 
-                # Validate agent
-                validation = self.validator.validate_component(agent_data, "agent")
+                # Validate agent type
+                validation = self.validator.validate_component(
+                    agent_type_data, "agent_type"
+                )
 
                 if validation.valid:
                     component = LoadedComponent(
-                        id=agent_id,
-                        name=agent_data.get("name", agent_id),
-                        type="agent",
-                        data=agent_data,
-                        path=Path(agent_data["_source_path"]),
+                        id=agent_type_id,
+                        name=agent_type_data.get("name", agent_type_id),
+                        type="agent_type",
+                        data=agent_type_data,
+                        path=Path(agent_type_data["_source_path"]),
                         validation=validation,
                     )
 
-                    loaded[agent_id] = component
-                    self.loaded_components[f"agent:{agent_id}"] = component
+                    loaded[agent_type_id] = component
+                    self.loaded_components[f"agent_type:{agent_type_id}"] = component
 
                     logger.debug(
-                        "Agent loaded successfully",
-                        agent_id=agent_id,
+                        "Agent type loaded successfully",
+                        agent_type_id=agent_type_id,
                         name=component.name,
                     )
                 else:
                     logger.warning(
-                        "Agent validation failed",
-                        agent_id=agent_id,
+                        "Agent type validation failed",
+                        agent_type_id=agent_type_id,
                         errors=validation.errors,
                     )
 
             except Exception as e:
                 logger.error(
-                    "Failed to load agent", agent_data=agent_data, error=str(e)
+                    "Failed to load agent type",
+                    agent_type_data=agent_type_data,
+                    error=str(e),
                 )
 
         logger.info(
-            "Agent loading complete",
+            "Agent type loading complete",
             loaded=len(loaded),
-            total=len(discovered["agents"]),
+            total=len(discovered["agent_types"]),
         )
 
         return loaded
@@ -281,7 +380,7 @@ class RuntimeLoader:
 
         return loaded
 
-    def _load_python_module(self, module_path: Path) -> Optional[Any]:
+    def _load_python_module(self, module_path: Path) -> Any | None:
         """Dynamically load a Python module."""
         try:
             # Create module name from path
@@ -311,7 +410,7 @@ class RuntimeLoader:
 
     def validate_runtime_data(self) -> dict[str, Any]:
         """Validate all loaded runtime data."""
-        results = {
+        results: dict[str, Any] = {
             "valid": True,
             "total_components": len(self.loaded_components),
             "validation_results": {},
@@ -349,7 +448,7 @@ class RuntimeLoader:
         logger.info("Loading all runtime components")
 
         results = {
-            "agents": self.load_agents(),
+            "agent_types": self.load_agent_types(),
             "tools": self.load_tools(),
             "knowledge": self.load_knowledge(),
             "templates": self.load_templates(),
@@ -360,7 +459,7 @@ class RuntimeLoader:
         logger.info(
             "All runtime components loaded",
             total=total,
-            agents=len(results["agents"]),
+            agent_types=len(results["agent_types"]),
             tools=len(results["tools"]),
             knowledge=len(results["knowledge"]),
             templates=len(results["templates"]),
@@ -368,7 +467,7 @@ class RuntimeLoader:
 
         return results
 
-    def get_component(self, component_key: str) -> Optional[LoadedComponent]:
+    def get_component(self, component_key: str) -> LoadedComponent | None:
         """Get a loaded component by its key (e.g., 'agent:assistant')."""
         return self.loaded_components.get(component_key)
 
@@ -394,7 +493,7 @@ class RuntimeLoader:
             logger.error(f"Failed to enable hot reload: {e}")
             raise MindSwarmRuntimeError("Hot reload system not available") from e
 
-    def disable_hot_reload(self):
+    def disable_hot_reload(self) -> None:
         """Disable hot reload for this runtime loader."""
         if self._hot_reloader is not None:
             self._hot_reloader.stop_watching()

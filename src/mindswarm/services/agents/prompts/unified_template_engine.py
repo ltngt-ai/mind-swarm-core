@@ -9,7 +9,7 @@ inline template rendering.
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional, Union
+from typing import Any
 
 from jinja2 import Environment, FileSystemLoader, TemplateNotFound
 
@@ -21,7 +21,7 @@ logger = get_logger(__name__)
 class UnifiedTemplateEngine:
     """Central template engine for all MindSwarm templating needs."""
 
-    def __init__(self, template_dirs: Union[list[Path], Path]):
+    def __init__(self, template_dirs: list[Path] | Path):
         """Initialize the template engine.
 
         Args:
@@ -50,7 +50,7 @@ class UnifiedTemplateEngine:
 
         logger.info(f"Initialized template engine with paths: {template_paths}")
 
-    def _register_filters(self):
+    def _register_filters(self) -> None:
         """Register custom Jinja2 filters."""
 
         def number_format(value: int) -> str:
@@ -76,15 +76,13 @@ class UnifiedTemplateEngine:
             right_half = length - 3 - left_half
             return f"{text[:left_half]}...{text[-right_half:]}"
 
-        def format_timestamp(
-            dt: Union[str, datetime], fmt: str = "%Y-%m-%d %H:%M:%S"
-        ) -> str:
+        def format_timestamp(dt: str | datetime, fmt: str = "%Y-%m-%d %H:%M:%S") -> str:
             """Format datetime or ISO string."""
             if isinstance(dt, str):
                 dt = datetime.fromisoformat(dt.replace("Z", "+00:00"))
             return dt.strftime(fmt)
 
-        def pluralize(count: int, singular: str, plural: Optional[str] = None) -> str:
+        def pluralize(count: int, singular: str, plural: str | None = None) -> str:
             """Pluralize word based on count."""
             if count == 1:
                 return singular
@@ -100,7 +98,7 @@ class UnifiedTemplateEngine:
 
         logger.debug("Registered custom filters")
 
-    def _register_functions(self):
+    def _register_functions(self) -> None:
         """Register custom Jinja2 functions."""
 
         def now() -> datetime:
@@ -117,7 +115,7 @@ class UnifiedTemplateEngine:
 
         logger.debug("Registered custom functions")
 
-    def _register_tests(self):
+    def _register_tests(self) -> None:
         """Register custom Jinja2 tests."""
 
         def external_email(email: str) -> bool:
@@ -149,7 +147,7 @@ class UnifiedTemplateEngine:
         """
         try:
             template = self.env.get_template(template_name)
-            return template.render(**context)
+            return str(template.render(**context))
         except TemplateNotFound:
             logger.error(f"Template not found: {template_name}")
             raise
@@ -173,7 +171,7 @@ class UnifiedTemplateEngine:
         for name in template_names:
             try:
                 template = self.env.get_template(name)
-                return template.render(**context)
+                return str(template.render(**context))
             except TemplateNotFound:
                 continue
 
@@ -193,7 +191,7 @@ class UnifiedTemplateEngine:
         """
         try:
             template = self.env.from_string(template_str)
-            return template.render(**context)
+            return str(template.render(**context))
         except Exception as e:
             logger.error(f"Error rendering inline template: {e}")
             raise
@@ -204,7 +202,8 @@ class UnifiedTemplateEngine:
         """Async version of render_static_prompt."""
         try:
             template = self.env.get_template(template_name)
-            return await template.render_async(**context)
+            result = await template.render_async(**context)
+            return str(result)
         except Exception as e:
             logger.error(f"Error rendering static prompt async {template_name}: {e}")
             raise
@@ -223,7 +222,7 @@ class UnifiedTemplateEngine:
         lines.append("===================")
         return "\n".join(lines)
 
-    def list_templates(self, pattern: Optional[str] = None) -> list[str]:
+    def list_templates(self, pattern: str | None = None) -> list[str]:
         """List available templates.
 
         Args:
@@ -232,7 +231,10 @@ class UnifiedTemplateEngine:
         Returns:
             List of template paths
         """
-        templates = []
+        templates: list[str] = []
+        if self.env.loader is None:
+            return templates
+
         for loader in (
             self.env.loader.loaders
             if hasattr(self.env.loader, "loaders")
@@ -270,9 +272,7 @@ class UnifiedTemplateEngine:
 class PromptContext:
     """Unified context object for all prompt rendering."""
 
-    def __init__(
-        self, agent_id: str, project_id: str, agent_type: Optional[str] = None
-    ):
+    def __init__(self, agent_id: str, project_id: str, agent_type: str | None = None):
         """Initialize prompt context.
 
         Args:
@@ -292,7 +292,7 @@ class PromptContext:
         }
 
         # Dynamic context - updates during runtime
-        self.dynamic_context = {}
+        self.dynamic_context: dict[str, Any] = {}
 
         # Add email if we have the info
         if agent_id and project_id:
@@ -302,11 +302,11 @@ class PromptContext:
                 agent_id, project_id
             )
 
-    def update_static(self, **kwargs):
+    def update_static(self, **kwargs: Any) -> None:
         """Update static context values."""
         self.static_context.update(kwargs)
 
-    def update_dynamic(self, **kwargs):
+    def update_dynamic(self, **kwargs: Any) -> None:
         """Update dynamic context values."""
         self.dynamic_context.update(kwargs)
 
@@ -315,6 +315,6 @@ class PromptContext:
         # Dynamic values override static ones
         return {**self.static_context, **self.dynamic_context}
 
-    def clear_dynamic(self):
+    def clear_dynamic(self) -> None:
         """Clear all dynamic context."""
         self.dynamic_context.clear()

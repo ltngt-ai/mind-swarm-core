@@ -7,7 +7,7 @@ preventing lost messages to non-existent agents.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -22,7 +22,7 @@ class MailboxInfo:
     agent_id: str
     project_id: str
     registered_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    metadata: dict[str, any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
 
 
 class MailboxRegistry:
@@ -33,7 +33,7 @@ class MailboxRegistry:
     agents by validating recipients before delivery.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the mailbox registry."""
         # Map email address to mailbox info
         self._mailboxes: dict[str, MailboxInfo] = {}
@@ -47,7 +47,7 @@ class MailboxRegistry:
         email_address: str,
         agent_id: str,
         project_id: str,
-        metadata: Optional[dict[str, any]] = None,
+        metadata: dict[str, Any] | None = None,
     ) -> None:
         """Register a new mailbox.
 
@@ -120,7 +120,7 @@ class MailboxRegistry:
         """
         return email_address in self._mailboxes
 
-    def get_mailbox_info(self, email_address: str) -> Optional[MailboxInfo]:
+    def get_mailbox_info(self, email_address: str) -> MailboxInfo | None:
         """Get information about a registered mailbox.
 
         Args:
@@ -131,7 +131,7 @@ class MailboxRegistry:
         """
         return self._mailboxes.get(email_address)
 
-    def get_agent_email(self, agent_id: str) -> Optional[str]:
+    def get_agent_email(self, agent_id: str) -> str | None:
         """Get email address for an agent ID.
 
         Args:

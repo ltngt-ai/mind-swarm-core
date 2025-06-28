@@ -3,9 +3,10 @@ JSON schema validation utilities for MindSwarm.
 
 This module provides functions for validating data against JSON schemas.
 """
+
 import json
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from jsonschema import ValidationError as JsonSchemaValidationError
 from jsonschema import validate
@@ -44,15 +45,15 @@ def load_schema(schema_path: Path) -> dict[str, Any]:
     """
     try:
         with open(schema_path, encoding="utf-8") as f:
-            schema = json.load(f)
+            schema: dict[str, Any] = json.load(f)
             logger.debug(f"Loaded schema from: {schema_path}")
             return schema
-    except FileNotFoundError:
-        raise SchemaError(f"Schema file not found: {schema_path}")
+    except FileNotFoundError as e:
+        raise SchemaError(f"Schema file not found: {schema_path}") from e
     except json.JSONDecodeError as e:
-        raise SchemaError(f"Invalid JSON in schema file {schema_path}: {e}")
+        raise SchemaError(f"Invalid JSON in schema file {schema_path}: {e}") from e
     except Exception as e:
-        raise SchemaError(f"Error loading schema from {schema_path}: {e}")
+        raise SchemaError(f"Error loading schema from {schema_path}: {e}") from e
 
 
 def validate_data(data: dict[str, Any], schema: dict[str, Any]) -> None:
@@ -79,7 +80,7 @@ def validate_data(data: dict[str, Any], schema: dict[str, Any]) -> None:
 
 def validate_against_schema(
     data: dict[str, Any], schema_name: str
-) -> tuple[bool, Optional[str]]:
+) -> tuple[bool, str | None]:
     """
     Validate data against a named schema.
 

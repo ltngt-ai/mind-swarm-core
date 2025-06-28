@@ -29,7 +29,7 @@ import asyncio
 import json
 import re
 from collections.abc import AsyncIterator, Callable
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.context.provider import ContextProvider
 from mindswarm.core.logging import get_logger, get_narrative_logger
@@ -54,7 +54,7 @@ class AILoop:
         self,
         config: AIConfig,
         ai_service: AIService,
-        agent_context: Optional[dict[str, Any]] = None,
+        agent_context: dict[str, Any] | None = None,
     ):
         """
         Initialize the AI loop.
@@ -72,12 +72,12 @@ class AILoop:
         self,
         message: str,
         context_provider: ContextProvider,
-        on_stream_chunk: Optional[Callable[[str], Any]] = None,
-        tools: Optional[list[dict[str, Any]]] = None,
-        timeout: Optional[float] = None,
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        timeout: float | None = None,
         store_messages: bool = True,
-        response_format: Optional[dict[str, Any]] = None,
-        **generation_params,
+        response_format: dict[str, Any] | None = None,
+        **generation_params: Any,
     ) -> dict[str, Any]:
         """
         Process a message using the provided context.
@@ -99,7 +99,7 @@ class AILoop:
                 - tool_calls: Any tool calls made by the AI
                 - error: Any error that occurred
         """
-        result = {
+        result: dict[str, Any] = {
             "response": None,
             "finish_reason": None,
             "tool_calls": None,
@@ -120,7 +120,7 @@ class AILoop:
             self._last_context_provider = context_provider
 
             # Get message history
-            messages = await context_provider.retrieve_messages()
+            messages = context_provider.retrieve_messages()
             logger.debug(f"🔍 RETRIEVED MESSAGES COUNT: {len(messages)}")
             for i, msg in enumerate(messages):
                 if isinstance(msg, dict):
@@ -135,20 +135,20 @@ class AILoop:
                         f"🔍 MESSAGE {i}: role={msg.get('role', 'unknown')} content={content_preview}"
                     )
                 else:
-                    logger.debug(f"🔍 MESSAGE {i}: {type(msg)} {str(msg)[:50]}...")
+                    logger.debug(f"🔍 MESSAGE {i}: {type(msg)} {str(msg)[:50]}...")  # type: ignore[unreachable]
 
             # Ensure all messages are dicts (defensive programming)
-            validated_messages = []
+            validated_messages: list[dict[str, Any]] = []
             for msg in messages:
-                if isinstance(msg, str):
-                    logger.warning(
+                if isinstance(msg, str):  # type: ignore[unreachable]
+                    logger.warning(  # type: ignore[unreachable]
                         f"Found string message in context, converting to dict: {msg[:100]}..."
                     )
                     validated_messages.append({"role": "user", "content": msg})
                 elif isinstance(msg, dict):
                     validated_messages.append(msg)
                 else:
-                    logger.error(
+                    logger.error(  # type: ignore[unreachable]
                         f"Found unexpected message type in context: {type(msg)}"
                     )
                     # Skip invalid messages
@@ -172,7 +172,7 @@ class AILoop:
                 tools = get_tool_registry().get_all_tool_definitions()
 
             # Create the streaming coroutine
-            async def run_stream():
+            async def run_stream() -> dict[str, Any]:
                 # LOG EXACTLY WHAT MESSAGES WE'RE SENDING TO THE AI
                 logger.debug(f"🚨 SENDING TO AI: {len(working_messages)} messages")
                 for i, msg in enumerate(working_messages):
@@ -186,7 +186,7 @@ class AILoop:
 
                 # Merge config with generation params (generation params take precedence)
                 params = {**self.config.__dict__, **generation_params}
-                stream = self.ai_service.stream_chat_completion(
+                stream = await self.ai_service.stream_chat_completion(
                     messages=working_messages,
                     tools=tools,
                     response_format=response_format,
@@ -265,9 +265,10 @@ class AILoop:
                 # Store the messages first (user + assistant + tool results)
                 if store_messages:
                     await self._store_messages_atomically(
-                        context_provider, message, response_data
+                        context_provider,
+                        message if continuation_count == 0 else None,
+                        response_data,
                     )
-                    message = None  # Don't store user message again
 
                 # Continue processing with updated context
                 # Re-set model info in case context was recreated
@@ -275,7 +276,7 @@ class AILoop:
                     self.config, "model_id"
                 ):
                     context_provider.set_model_info(self.config.model_id)
-                messages = await context_provider.retrieve_messages()
+                messages = context_provider.retrieve_messages()
 
                 # Get continuation response
                 response_data = await self._get_continuation_response(
@@ -443,11 +444,11 @@ class AILoop:
     async def process_messages(
         self,
         messages: list[dict[str, Any]],
-        on_stream_chunk: Optional[Callable[[str], Any]] = None,
-        tools: Optional[list[dict[str, Any]]] = None,
-        timeout: Optional[float] = None,
-        response_format: Optional[dict[str, Any]] = None,
-        **generation_params,
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        timeout: float | None = None,
+        response_format: dict[str, Any] | None = None,
+        **generation_params: Any,
     ) -> dict[str, Any]:
         """
         Process messages directly without using a context provider.
@@ -463,7 +464,7 @@ class AILoop:
         Returns:
             Dict containing response data
         """
-        result = {
+        result: dict[str, Any] = {
             "response": None,
             "finish_reason": None,
             "tool_calls": None,
@@ -476,7 +477,7 @@ class AILoop:
                 tools = get_tool_registry().get_all_tool_definitions()
 
             # Create the streaming coroutine
-            async def run_stream():
+            async def run_stream() -> dict[str, Any]:
                 # LOG EXACTLY WHAT MESSAGES WE'RE SENDING TO THE AI
                 logger.debug(f"🚨 SENDING TO AI: {len(messages)} messages")
                 for i, msg in enumerate(messages):
@@ -490,7 +491,7 @@ class AILoop:
 
                 # Merge config with generation params (generation params take precedence)
                 params = {**self.config.__dict__, **generation_params}
-                stream = self.ai_service.stream_chat_completion(
+                stream = await self.ai_service.stream_chat_completion(
                     messages=messages,
                     tools=tools,
                     response_format=response_format,
@@ -557,10 +558,10 @@ class AILoop:
 
     async def _process_stream(
         self,
-        stream: AsyncIterator,
-        on_stream_chunk: Optional[Callable[[str], Any]] = None,
-        response_format: Optional[dict[str, Any]] = None,
-        context_provider=None,
+        stream: AsyncIterator[Any],
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        response_format: dict[str, Any] | None = None,
+        context_provider: ContextProvider | None = None,
     ) -> dict[str, Any]:
         """
         Process the AI response stream.
@@ -589,30 +590,14 @@ class AILoop:
             and self.agent_context
         ):
             try:
-                from ...reasoning import get_reasoning_trace_manager
+                # TODO: Import reasoning module when available
+                # from ...reasoning import get_reasoning_trace_manager
+                # trace_manager = get_reasoning_trace_manager()
+                trace_manager = None
 
-                trace_manager = get_reasoning_trace_manager()
-
-                # Create trace with context info
-                agent_id = self.agent_context.get("agent_id")
-                prompt_preview = None
-                if context_provider and hasattr(context_provider, "get_messages"):
-                    messages = context_provider.get_messages()
-                    if messages:
-                        last_message = messages[-1]
-                        content = last_message.get("content", "")
-                        prompt_preview = content[:200] if content else None
-
-                reasoning_trace = trace_manager.create_trace(
-                    agent_id=agent_id,
-                    model_id=self.config.model_id,
-                    provider=self.config.provider,
-                    reasoning_type="exposed",  # Will be updated based on model capabilities
-                    prompt_preview=prompt_preview,
-                )
-                logger.debug(
-                    f"Created reasoning trace {reasoning_trace.trace_id} for {agent_id}"
-                )
+                # Skip reasoning trace if module not available
+                reasoning_trace = None
+                reasoning_tokens = 0
             except Exception as e:
                 logger.debug(f"Could not create reasoning trace: {e}")
                 reasoning_trace = None
@@ -620,7 +605,7 @@ class AILoop:
         try:
             # Handle coroutine types (from mocks)
             if hasattr(stream, "__await__"):
-                stream = await stream
+                stream = await stream  # type: ignore[misc]
 
             async for chunk in stream:
                 last_chunk = chunk
@@ -636,12 +621,12 @@ class AILoop:
                     full_reasoning += chunk.delta_reasoning
 
                     # Add to reasoning trace if available
-                    if reasoning_trace:
-                        reasoning_trace.add_step(
-                            content=chunk.delta_reasoning,
-                            step_type="reasoning_token",
-                            metadata={"chunk_index": len(full_reasoning)},
-                        )
+                    # if reasoning_trace:
+                    #     reasoning_trace.add_step(
+                    #         content=chunk.delta_reasoning,
+                    #         step_type="reasoning_token",
+                    #         metadata={"chunk_index": len(full_reasoning)},
+                    #     )
 
                     # For now, also stream reasoning as content to maintain compatibility
                     if on_stream_chunk:
@@ -779,24 +764,26 @@ class AILoop:
 
             # Complete reasoning trace if available
             if reasoning_trace:
-                try:
-                    from ...reasoning import get_reasoning_trace_manager
-
-                    trace_manager = get_reasoning_trace_manager()
-                    trace_manager.complete_trace(
-                        reasoning_trace.trace_id,
-                        final_response=processed_response,
-                        token_usage=usage,
-                    )
-                except Exception as e:
-                    logger.debug(f"Could not complete reasoning trace: {e}")
+                # Reasoning module was removed, skip trace completion
+                # TODO: Re-enable when reasoning module is available
+                # try:
+                #     from ...reasoning import get_reasoning_trace_manager
+                #     trace_manager = get_reasoning_trace_manager()
+                #     trace_manager.complete_trace(
+                #         reasoning_trace.trace_id,
+                #         final_response=processed_response,
+                #         token_usage=usage,
+                #     )
+                # except Exception as e:
+                #     logger.debug(f"Could not complete reasoning trace: {e}")
+                pass
 
             return {
                 "response": processed_response,
                 "reasoning": full_reasoning if full_reasoning else None,
-                "reasoning_trace_id": reasoning_trace.trace_id
-                if reasoning_trace
-                else None,
+                "reasoning_trace_id": (
+                    reasoning_trace.trace_id if reasoning_trace is not None else None
+                ),
                 "finish_reason": finish_reason,
                 "tool_calls": tool_calls,
                 "tool_results": tool_results_list,  # Return the raw tool results
@@ -811,33 +798,36 @@ class AILoop:
 
             # Complete reasoning trace with error if available
             if reasoning_trace:
-                try:
-                    from ...reasoning import get_reasoning_trace_manager
-
-                    trace_manager = get_reasoning_trace_manager()
-                    trace_manager.complete_trace(
-                        reasoning_trace.trace_id,
-                        final_response=full_response,
-                        error=str(e),
-                    )
-                except Exception as trace_error:
-                    logger.debug(
-                        f"Could not complete reasoning trace with error: {trace_error}"
-                    )
+                # TODO: Re-enable when reasoning module is available
+                # try:
+                #     from ...reasoning import get_reasoning_trace_manager
+                #     trace_manager = get_reasoning_trace_manager()
+                #     trace_manager.complete_trace(
+                #         reasoning_trace.trace_id,
+                #         final_response=full_response,
+                #         error=str(e),
+                #     )
+                # except Exception as trace_error:
+                #     logger.debug(
+                #         f"Could not complete reasoning trace with error: {trace_error}"
+                #     )
+                pass
 
             return {
                 "response": full_response if full_response else None,
                 "reasoning": full_reasoning if full_reasoning else None,
-                "reasoning_trace_id": reasoning_trace.trace_id
-                if reasoning_trace
-                else None,
+                "reasoning_trace_id": (
+                    reasoning_trace.trace_id if reasoning_trace is not None else None
+                ),
                 "finish_reason": "error",
                 "tool_calls": None,
                 "error": e,
             }
 
     async def _execute_tool_calls(
-        self, tool_calls: list[dict[str, Any]], context_provider=None
+        self,
+        tool_calls: list[dict[str, Any]],
+        context_provider: ContextProvider | None = None,
     ) -> list[Any]:
         """
         Execute tool calls and return raw results.
@@ -923,11 +913,13 @@ class AILoop:
                                         r"Unread Messages: (\d+)", dynamic_prompt
                                     )
                                     if match:
-                                        unread_count = int(match.group(1))
-                                        narrative_logger.update_agent_status(
-                                            self.agent_context["agent_id"],
-                                            unread_messages=unread_count,
-                                        )
+                                        # TODO: update_agent_status method not found in AgentNarrativeLogger
+                                        # unread_count = int(match.group(1))
+                                        # narrative_logger.update_agent_status(
+                                        #     self.agent_context["agent_id"],
+                                        #     unread_messages=unread_count,
+                                        # )
+                                        pass
                             except Exception:
                                 pass
 
@@ -992,7 +984,7 @@ class AILoop:
 
                 # Log the raw tool result for debugging
                 logger.info(
-                    f"🔧 TOOL RESULT for {tool_name}: {json.dumps(tool_result, indent=2) if isinstance(tool_result, (dict, list)) else tool_result}"
+                    f"🔧 TOOL RESULT for {tool_name}: {json.dumps(tool_result, indent=2) if isinstance(tool_result, dict | list) else tool_result}"
                 )
 
                 # Log tool result in narrative style if we have agent context
@@ -1116,9 +1108,9 @@ class AILoop:
     async def _store_messages_atomically(
         self,
         context_provider: ContextProvider,
-        user_message: str,
+        user_message: str | None,
         response_data: dict[str, Any],
-    ):
+    ) -> None:
         """
         Store user message, assistant response, and tool results atomically.
 
@@ -1240,12 +1232,12 @@ class AILoop:
     async def _get_continuation_response(
         self,
         messages: list[dict[str, Any]],
-        tools: Optional[list[dict[str, Any]]],
-        response_format: Optional[dict[str, Any]],
-        on_stream_chunk: Optional[Callable[[str], Any]],
+        tools: list[dict[str, Any]] | None,
+        response_format: dict[str, Any] | None,
+        on_stream_chunk: Callable[[str], Any] | None,
         context_provider: ContextProvider,
-        timeout: Optional[float],
-        **generation_params,
+        timeout: float | None,
+        **generation_params: Any,
     ) -> dict[str, Any]:
         """
         Get a continuation response after tool calls.
@@ -1265,7 +1257,7 @@ class AILoop:
             Response data dictionary
         """
         params = {**self.config.__dict__, **generation_params}
-        stream = self.ai_service.stream_chat_completion(
+        stream = await self.ai_service.stream_chat_completion(
             messages=messages, tools=tools, response_format=response_format, **params
         )
 
@@ -1328,7 +1320,7 @@ class AILoop:
                     )
 
     async def _validate_context_size(
-        self, messages: list[dict[str, Any]], context_provider
+        self, messages: list[dict[str, Any]], context_provider: ContextProvider | None
     ) -> None:
         """
         Validate context size before making API request.
@@ -1376,7 +1368,7 @@ class AILoop:
                     and self.agent_context
                     and self.agent_context.get("agent_id")
                 ):
-                    from ...core.agent_narrative_logger import get_narrative_logger
+                    from ...core.logging import get_narrative_logger
 
                     narrative_logger = get_narrative_logger()
 

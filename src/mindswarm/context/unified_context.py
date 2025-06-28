@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Optional, TypedDict
+from typing import Any, TypedDict
 
 from ..services.service_registry import ServiceRegistry
 from .policies import ContextPolicy
@@ -22,8 +22,8 @@ class Message(TypedDict, total=False):
 
     role: str  # 'system', 'user', 'assistant', 'tool'
     content: str
-    id: Optional[str]
-    metadata: Optional[dict[str, Any]]
+    id: str | None
+    metadata: dict[str, Any] | None
 
 
 class Permission(str, Enum):
@@ -78,8 +78,8 @@ class UnifiedContext:
     # Identity
     agent_id: str
     project_id: str
-    user_id: Optional[str] = None
-    session_id: Optional[str] = None
+    user_id: str | None = None
+    session_id: str | None = None
 
     # Messages (replaces AgentContext + ConversationManager)
     messages: list[Message] = field(default_factory=list)
@@ -98,7 +98,7 @@ class UnifiedContext:
     resource_limits: ResourceLimits = field(default_factory=ResourceLimits)
 
     # Service access (replaces service injection)
-    services: Optional[ServiceRegistry] = None
+    services: ServiceRegistry | None = None
 
     def add_message(self, message: Message) -> None:
         """Add a message to the context."""
@@ -190,7 +190,9 @@ class UnifiedContext:
             # Extract file path (handle :line notation)
             file_path = match.split(":")[0]
             if file_path in self.tracked_files:
-                self.tracked_files[file_path].references.append(message.get("id", ""))
+                message_id = message.get("id")
+                if message_id is not None:
+                    self.tracked_files[file_path].references.append(message_id)
 
     def to_tool_context(self) -> dict[str, Any]:
         """

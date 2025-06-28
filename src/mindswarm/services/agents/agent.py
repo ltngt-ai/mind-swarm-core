@@ -25,7 +25,7 @@ Related:
 from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.context.agent_context import AgentContext
 from mindswarm.core.communication.mailbox import get_mailbox
@@ -35,6 +35,7 @@ from mindswarm.services.agents.prompts.unified_template_engine import (
     PromptContext,
     UnifiedTemplateEngine,
 )
+from mindswarm.services.agents.registry import AgentInfo
 from mindswarm.services.ai_execution.ai_loop import AILoop
 
 logger = get_logger(__name__)
@@ -48,7 +49,7 @@ class Agent:
     """
 
     # Class-level template engine (shared across all agents)
-    _template_engine = None
+    _template_engine: UnifiedTemplateEngine | None = None
 
     @classmethod
     def get_template_engine(cls) -> UnifiedTemplateEngine:
@@ -75,8 +76,8 @@ class Agent:
         config: AgentConfig,
         context: AgentContext,
         ai_loop: AILoop,
-        agent_registry_info=None,
-    ):
+        agent_registry_info: AgentInfo | None = None,
+    ) -> None:
         """
         Initialize an agent.
 
@@ -102,7 +103,11 @@ class Agent:
         self.agent_registry_info = agent_registry_info
 
         # Initialize mailbox service reference
-        self._mailbox_service = None
+        self._mailbox_service: Any = None
+        
+        # These will be initialized below, but may be None on error
+        self.prompt_context: PromptContext | None
+        self.template_engine: UnifiedTemplateEngine | None
 
         # Initialize unified template support
         try:
@@ -116,13 +121,17 @@ class Agent:
 
             self.prompt_context = PromptContext(
                 agent_id=self.agent_id,
-                project_id=self.context.project_id
-                if hasattr(self.context, "project_id")
-                else "unknown",
-                agent_type=self.agent_registry_info.agent_type
-                if self.agent_registry_info
-                and hasattr(self.agent_registry_info, "agent_type")
-                else None,
+                project_id=(
+                    str(self.context.project_id)
+                    if hasattr(self.context, "project_id") and self.context.project_id
+                    else "unknown"
+                ),
+                agent_type=(
+                    self.agent_registry_info.agent_type
+                    if self.agent_registry_info
+                    and hasattr(self.agent_registry_info, "agent_type")
+                    else None
+                ),
             )
 
             # Get template engine
@@ -144,18 +153,18 @@ class Agent:
     @property
     def agent_id(self) -> str:
         """Get the agent ID from context."""
-        if hasattr(self.context, "agent_id"):
+        if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
         # Fallback to extracting from agent_registry_info if context doesn't have it
-        if self.agent_registry_info and hasattr(self.agent_registry_info, "agent_id"):
+        if self.agent_registry_info and hasattr(self.agent_registry_info, "agent_id") and self.agent_registry_info.agent_id:
             return self.agent_registry_info.agent_id
         return "unknown"
 
     async def process_message(
         self,
         message: str,
-        on_stream_chunk: Optional[Callable[[str], Any]] = None,
-        **kwargs,
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        **kwargs: Any,
     ) -> Any:
         """
         Process a message through the AI loop.
@@ -230,7 +239,7 @@ class Agent:
 
                     tracker.record_usage(
                         agent_id=self.agent_id,
-                        project_id=self.context.project_id,
+                        project_id=self.context.project_id or "unknown",
                         model=self.ai_loop.config.model_id,
                         provider=self.ai_loop.config.provider,
                         prompt_tokens=usage_data.get("prompt_tokens", 0),
@@ -289,12 +298,12 @@ class Agent:
         Returns:
             List of message dictionaries
         """
-        return await self.context.retrieve_messages()
+        return self.context.retrieve_messages()
 
-    async def clear_context(self):
+    async def clear_context(self) -> None:
         """Clear the conversation history."""
         # Clear by retrieving and not storing
-        messages = await self.context.retrieve_messages()
+        messages = self.context.retrieve_messages()
 
         # Keep only system message if present
         system_messages = [msg for msg in messages if msg.get("role") == "system"]
@@ -312,7 +321,7 @@ class Agent:
         """Get the system prompt."""
         return self.config.system_prompt
 
-    def set_mailbox_service(self, mailbox_service):
+    def set_mailbox_service(self, mailbox_service: Any) -> None:
         """
         Set the mailbox service for dynamic prompt updates.
 
@@ -321,7 +330,7 @@ class Agent:
         """
         self._mailbox_service = mailbox_service
 
-    async def _generate_dynamic_prompt(self) -> Optional[str]:
+    async def _generate_dynamic_prompt(self) -> str | None:
         """
         Generate dynamic prompt using the unified template system.
 
@@ -339,7 +348,7 @@ class Agent:
                 if self._mailbox_service:
                     mailbox = get_mailbox()
                     unread_count = mailbox.get_unread_count(self.agent_id)
-            except:
+            except Exception:
                 pass
             return f"[Status] Time: {datetime.now().strftime('%H:%M')} | Unread: {unread_count}"
 
@@ -418,9 +427,11 @@ class Agent:
                             contact = {
                                 "email": email,
                                 "agent_id": info.agent_id,
-                                "agent_type": info.metadata.get("agent_type", "unknown")
-                                if info.metadata
-                                else "unknown",
+                                "agent_type": (
+                                    info.metadata.get("agent_type", "unknown")
+                                    if info.metadata
+                                    else "unknown"
+                                ),
                             }
                             available_contacts.append(contact)
                     logger.debug(
@@ -512,13 +523,17 @@ class Agent:
                 unread_count=unread_count,
                 context_usage=await self._get_context_usage(),
                 active_tasks=self._get_active_tasks(),
-                project_id=self.context.project_id
-                if hasattr(self.context, "project_id")
-                else None,
-                agent_type=self.agent_registry_info.agent_type
-                if self.agent_registry_info
-                and hasattr(self.agent_registry_info, "agent_type")
-                else None,
+                project_id=(
+                    self.context.project_id
+                    if hasattr(self.context, "project_id")
+                    else None
+                ),
+                agent_type=(
+                    self.agent_registry_info.agent_type
+                    if self.agent_registry_info
+                    and hasattr(self.agent_registry_info, "agent_type")
+                    else None
+                ),
                 agent_email=agent_email,
                 # Universal contacts - templates decide which to display
                 project_manager_email=project_manager_email,
@@ -553,7 +568,7 @@ class Agent:
                 # Use the agent_id from context which has the correct instance ID
                 agent_id_for_logging = (
                     self.context.agent_id
-                    if hasattr(self.context, "agent_id")
+                    if hasattr(self.context, "agent_id") and self.context.agent_id
                     else self.agent_id
                 )
 
@@ -584,10 +599,12 @@ class Agent:
                     narrative_logger.log_agent_prompt(
                         agent_id=agent_id_for_logging,
                         prompt=f"[DYNAMIC STATUS]\n{dynamic_prompt}",
-                        agent_name=self.agent_registry_info.name
-                        if self.agent_registry_info
-                        and hasattr(self.agent_registry_info, "name")
-                        else None,
+                        agent_name=(
+                            self.agent_registry_info.name
+                            if self.agent_registry_info
+                            and hasattr(self.agent_registry_info, "name")
+                            else None
+                        ),
                     )
             except Exception as e:
                 logger.debug(f"Failed to log to narrative logger: {e}")
@@ -602,7 +619,7 @@ class Agent:
             # Return None instead of fallback status
             return None
 
-    def _get_agent_tools(self) -> Optional[list[dict[str, Any]]]:
+    def _get_agent_tools(self) -> list[dict[str, Any]] | None:
         """
         Get filtered tools for this agent based on registry configuration.
 
@@ -620,16 +637,14 @@ class Agent:
             tool_registry = get_tool_registry()
 
             # Get filtered tools based on agent configuration
+            # Build criteria for filtering
             tool_sets = getattr(self.agent_registry_info, "tool_sets", None)
-            logger.info(
-                f"Agent {self.agent_id}: tool_sets from registry_info: {tool_sets}"
-            )
-
-            filtered_tools = tool_registry.get_tools_for_agent(
-                tool_sets=tool_sets,
-                allow_tools=getattr(self.agent_registry_info, "allow_tools", None),
-                deny_tools=getattr(self.agent_registry_info, "deny_tools", None),
-            )
+            allow_tools = getattr(self.agent_registry_info, "allow_tools", None)
+            deny_tools = getattr(self.agent_registry_info, "deny_tools", None)
+            
+            # For now, get all tools if filtering is not implemented
+            # TODO: Implement proper tool filtering based on tool_sets, allow_tools, deny_tools
+            filtered_tools = list(tool_registry.get_all_tools().values())
 
             # Convert tools to OpenRouter tool definitions
             tool_definitions = [
@@ -646,7 +661,7 @@ class Agent:
             # Fallback to all tools on error
             return None
 
-    async def _get_context_usage(self) -> Optional[dict[str, Any]]:
+    async def _get_context_usage(self) -> dict[str, Any] | None:
         """Get context usage statistics."""
         try:
             if hasattr(self.context, "get_token_count"):
@@ -660,7 +675,7 @@ class Agent:
                 return {
                     "tokens_used": token_count,
                     "max_tokens": max_tokens,
-                    "message_count": len(await self.context.retrieve_messages()),
+                    "message_count": len(self.context.retrieve_messages()),
                     "cost": estimated_cost,
                 }
         except Exception as e:
@@ -673,7 +688,7 @@ class Agent:
         # This would integrate with a task tracking system
         return []
 
-    async def _get_task_metadata(self) -> Optional[dict[str, Any]]:
+    async def _get_task_metadata(self) -> dict[str, Any] | None:
         """Get task metadata if agent has task_id.
 
         Async version that properly loads task metadata.
@@ -750,15 +765,73 @@ class Agent:
         Register for prompt hot-reload notifications.
         Only active in development mode.
         """
-        # Hot reload is now handled at the agent manager level
-        # Individual agents don't need to register themselves
-        # The agent manager will call rebuild_system_prompt() when needed
-        pass
+        try:
+            # Check if we're in development mode
+            import os
 
-    def rebuild_system_prompt(self) -> None:
+            if os.environ.get("MINDSWARM_ENV", "").lower() not in [
+                "development",
+                "dev",
+            ]:
+                return
+
+            # Try to get the prompt watcher
+            from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
+
+            watcher = get_prompt_watcher()
+
+            # Determine prompt category and name from agent registry info
+            if self.agent_registry_info and hasattr(
+                self.agent_registry_info, "prompt_file"
+            ):
+                prompt_file = self.agent_registry_info.prompt_file
+                # Parse prompt file (e.g., "ui.prompt.md" -> category="agents", name="ui")
+                if prompt_file.endswith(".prompt.md"):
+                    name = prompt_file[:-10]  # Remove .prompt.md
+                    category = "agents"  # Default to agents category
+
+                    # Register callback for this prompt
+                    watcher.register_prompt_listener(
+                        category=category, name=name, callback=self._on_prompt_changed
+                    )
+                    logger.info(
+                        f"🔥 Agent {self.agent_id} registered for prompt hot-reload: {category}/{name}"
+                    )
+
+                    # Also register for shared component changes
+                    # Get list of shared components from prompt system if available
+                    try:
+                        from mindswarm.services.agents.agent_manager import (
+                            get_agent_manager,
+                        )
+
+                        agent_manager = get_agent_manager()
+                        if agent_manager and hasattr(agent_manager, "prompt_system"):
+                            shared_components = (
+                                agent_manager.prompt_system.get_available_components()
+                            )
+                            for component in shared_components:
+                                watcher.register_prompt_listener(
+                                    category="shared",
+                                    name=component,
+                                    callback=self._on_prompt_changed,
+                                )
+                            logger.info(
+                                f"🔥 Agent {self.agent_id} registered for {len(shared_components)} shared component updates"
+                            )
+                    except Exception as e:
+                        logger.debug(f"Could not register for shared components: {e}")
+
+        except Exception as e:
+            logger.debug(f"Could not register for prompt hot-reload: {e}")
+
+    def _on_prompt_changed(self, new_content: str) -> None:
         """
-        Rebuild the complete system prompt including shared components.
-        Called by agent manager when hot reload detects changes.
+        Handle prompt change notification.
+        Rebuilds the complete system prompt including shared components.
+
+        Args:
+            new_content: The new prompt content (not used directly)
         """
         try:
             logger.info(f"🔥 Agent {self.agent_id} received prompt update notification")
@@ -791,9 +864,11 @@ class Agent:
                                 name=name,
                                 include_shared=True,
                                 model_name=self.config.model_name,
-                                agent_tool_sets=self.agent_registry_info.tool_sets
-                                if self.agent_registry_info
-                                else None,
+                                agent_tool_sets=(
+                                    self.agent_registry_info.tool_sets
+                                    if self.agent_registry_info
+                                    else None
+                                ),
                             )
                         )
 

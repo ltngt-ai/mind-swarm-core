@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.core.logging import get_logger
@@ -24,7 +24,7 @@ class RepositoryInfo:
 
     name: str
     path: Path
-    remote_url: Optional[str]
+    remote_url: str | None
     branch: str
     last_updated: datetime
     is_git_repo: bool
@@ -76,7 +76,7 @@ class RepositoryManager:
 
         return discovered
 
-    def _analyze_repository(self, path: Path) -> Optional[RepositoryInfo]:
+    def _analyze_repository(self, path: Path) -> RepositoryInfo | None:
         """Analyze a directory to determine if it's a valid repository."""
         try:
             # Check for repository manifest
@@ -134,7 +134,7 @@ class RepositoryManager:
             return None
 
     def clone_repository(
-        self, remote_url: str, name: Optional[str] = None, branch: str = "main"
+        self, remote_url: str, name: str | None = None, branch: str = "main"
     ) -> RepositoryInfo:
         """
         Clone a remote repository.
@@ -200,7 +200,7 @@ class RepositoryManager:
 
             raise MindSwarmRuntimeError(
                 f"Git clone failed: {e.stderr}", error_code="GIT_CLONE_FAILED"
-            )
+            ) from e
 
     def update_repository(self, name: str) -> tuple[bool, str]:
         """
@@ -317,7 +317,7 @@ class RepositoryManager:
         return status
 
     def create_repository(
-        self, name: str, metadata: Optional[dict[str, Any]] = None
+        self, name: str, metadata: dict[str, Any] | None = None
     ) -> RepositoryInfo:
         """
         Create a new local repository.
@@ -395,7 +395,7 @@ class RepositoryManager:
             return repo_info
         else:
             raise MindSwarmRuntimeError(
-                "Failed to analyze created repository", code="ANALYSIS_FAILED"
+                "Failed to analyze created repository", error_code="ANALYSIS_FAILED"
             )
 
     def remove_repository(self, name: str) -> bool:

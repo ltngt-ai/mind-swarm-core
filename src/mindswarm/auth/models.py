@@ -3,7 +3,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from enum import IntEnum
-from typing import Optional
 from uuid import uuid4
 
 
@@ -30,7 +29,9 @@ class User:
     user_id: str = field(default_factory=lambda: str(uuid4()))
     username: str = ""  # Username for login (often looks like email)
     password_hash: str = ""
-    system_email: str = ""  # MindSwarm mailbox address (e.g. user-123@external.local.mindswarm.ltngt.ai)
+    system_email: str = (
+        ""  # MindSwarm mailbox address (e.g. user-123@external.local.mindswarm.ltngt.ai)
+    )
     security_level: SecurityLevel = SecurityLevel.USER
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -80,12 +81,12 @@ class AuthenticatedSession:
     username: str = ""  # Username (for display/logging)
     system_email: str = ""  # MindSwarm mailbox address for the user
     auth_token: str = ""
-    refresh_token: Optional[str] = None
+    refresh_token: str | None = None
     security_level: SecurityLevel = SecurityLevel.USER
-    expires_at: Optional[datetime] = None
+    expires_at: datetime | None = None
     last_activity: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    ip_address: Optional[str] = None
-    user_agent: Optional[str] = None
+    ip_address: str | None = None
+    user_agent: str | None = None
 
     def to_dict(self) -> dict:
         """Convert session to dictionary for storage."""
@@ -116,9 +117,11 @@ class AuthenticatedSession:
             auth_token=data["auth_token"],
             refresh_token=data.get("refresh_token"),
             security_level=SecurityLevel(data["security_level"]),
-            expires_at=datetime.fromisoformat(data["expires_at"])
-            if data.get("expires_at")
-            else None,
+            expires_at=(
+                datetime.fromisoformat(data["expires_at"])
+                if data.get("expires_at")
+                else None
+            ),
             last_activity=datetime.fromisoformat(data["last_activity"]),
             ip_address=data.get("ip_address"),
             user_agent=data.get("user_agent"),

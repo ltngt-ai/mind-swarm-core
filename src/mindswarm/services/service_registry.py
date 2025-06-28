@@ -4,39 +4,34 @@ Central service registry for MindSwarm.
 Provides a singleton registry for all core services, ensuring tools and other
 components can access properly initialized service instances.
 """
-import logging
-import threading
-from typing import Any, Optional, Protocol, TypeVar
 
-logger = logging.getLogger(__name__)
+from typing import Any, TypeVar
+
+from mindswarm.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 T = TypeVar("T")
 
 
-class ServiceProtocol(Protocol):
-    """Base protocol that all services should follow."""
-
-    pass
-
-
 class ServiceRegistry:
-    """
-    Central registry for all MindSwarm services.
+    """Registry for managing service instances."""
 
-    This singleton ensures that all components have access to the same
-    properly initialized service instances.
-    """
+    _instance: "ServiceRegistry | None" = None
 
-    _instance: Optional["ServiceRegistry"] = None
-    _lock = threading.Lock()
+    def __new__(cls) -> "ServiceRegistry":
+        if cls._instance is None:
+            cls._instance = super().__new__(cls)
+            cls._instance._initialized = False
+        return cls._instance
 
-    def __new__(cls):
-        with cls._lock:
-            if cls._instance is None:
-                cls._instance = super().__new__(cls)
-                cls._instance._services: dict[type, Any] = {}
-                cls._instance._initialized = False
-            return cls._instance
+    def __init__(self) -> None:
+        if self._initialized:
+            return
+
+        self._services: dict[type, Any] = {}
+        self._initialized: bool = True
+        logger.debug("Initialized service registry")
 
     def register(self, service_type: type[T], instance: T) -> None:
         """
@@ -46,26 +41,10 @@ class ServiceRegistry:
             service_type: The type/class of the service
             instance: The service instance
         """
-        if service_type in self._services:
-            logger.warning(
-                f"Service {service_type.__name__} already registered, overwriting"
-            )
-
         self._services[service_type] = instance
         logger.debug(f"Registered service: {service_type.__name__}")
 
-    def unregister(self, service_type: type[T]) -> None:
-        """
-        Unregister a service.
-
-        Args:
-            service_type: The type/class of the service to remove
-        """
-        if service_type in self._services:
-            del self._services[service_type]
-            logger.debug(f"Unregistered service: {service_type.__name__}")
-
-    def get(self, service_type: type[T]) -> Optional[T]:
+    def get(self, service_type: type[T]) -> T | None:
         """
         Get a service instance by type.
 

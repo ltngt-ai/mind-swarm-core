@@ -3,8 +3,9 @@
 This module provides utilities to migrate from the old AIConfig to the new
 validated configuration system while maintaining backward compatibility.
 """
+
 import logging
-from typing import Any, Union
+from typing import Any
 
 from mindswarm.schemas.ai_config_schema import AIConfigSchema
 from mindswarm.services.ai_execution.ai_config import AIConfig
@@ -14,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 
 def migrate_config(
-    config: Union[AIConfig, dict[str, Any], AIConfigSchema]
+    config: AIConfig | dict[str, Any] | AIConfigSchema | ValidatedAIConfig,
 ) -> ValidatedAIConfig:
     """Migrate any configuration format to ValidatedAIConfig.
 
@@ -31,7 +32,7 @@ def migrate_config(
         # Already migrated
         return config
 
-    elif isinstance(config, AIConfig):
+    if isinstance(config, AIConfig):
         # Migrate from legacy AIConfig
         logger.info("Migrating legacy AIConfig to validated configuration")
         return ValidatedAIConfig(
@@ -47,18 +48,18 @@ def migrate_config(
             provider_settings=config.provider_settings,
         )
 
-    elif isinstance(config, dict):
+    if isinstance(config, dict):
         # Migrate from dictionary
         logger.info("Creating validated configuration from dictionary")
         return ValidatedAIConfig.from_dict(config)
 
-    elif isinstance(config, AIConfigSchema):
+    if isinstance(config, AIConfigSchema):
         # Migrate from Pydantic schema
         logger.info("Creating validated configuration from schema")
         return ValidatedAIConfig.from_schema(config)
 
-    else:
-        raise ValueError(f"Unsupported configuration type: {type(config)}")
+    # If we get here, it's an unsupported type
+    raise ValueError(f"Unsupported configuration type: {type(config)}")
 
 
 def validate_existing_config(config: AIConfig) -> tuple[bool, list[str]]:
@@ -93,7 +94,7 @@ def validate_existing_config(config: AIConfig) -> tuple[bool, list[str]]:
 
 
 # Compatibility shim - make ValidatedAIConfig available as AIConfig
-def create_config(**kwargs) -> ValidatedAIConfig:
+def create_config(**kwargs: Any) -> ValidatedAIConfig:
     """Create a validated AI configuration.
 
     This is a factory function that always returns a validated configuration.

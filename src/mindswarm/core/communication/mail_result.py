@@ -4,7 +4,7 @@ Mail operation result types for error handling without exceptions.
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Any, Optional, Union
+from typing import Any
 
 
 class MailErrorType(Enum):
@@ -23,16 +23,18 @@ class MailError:
 
     error_type: MailErrorType
     message: str
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
-        result = {
+        result: dict[str, Any] = {
             "error": {"type": self.error_type.value, "message": self.message},
             "status": "failed",
         }
         if self.details:
-            result["error"]["details"] = self.details
+            error_dict = result["error"]
+            assert isinstance(error_dict, dict)
+            error_dict["details"] = self.details
         return result
 
 
@@ -41,7 +43,7 @@ class MailSuccess:
     """Success result from mail operations."""
 
     message_id: str
-    details: Optional[dict[str, Any]] = None
+    details: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for JSON serialization."""
@@ -52,4 +54,4 @@ class MailSuccess:
 
 
 # Type alias for mail operation results
-MailResult = Union[MailSuccess, MailError]
+MailResult = MailSuccess | MailError

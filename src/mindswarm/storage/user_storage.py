@@ -3,7 +3,6 @@
 import json
 import sqlite3
 from pathlib import Path
-from typing import Optional
 
 from mindswarm.auth.models import SecurityLevel, User
 from mindswarm.core.logging import get_logger
@@ -14,21 +13,21 @@ logger = get_logger(__name__)
 class UserStorage:
     """Handles user data persistence in SQLite."""
 
-    def __init__(self, db_path: Optional[str] = None):
+    def __init__(self, db_path: str | None = None):
         """Initialize user storage.
 
         Args:
             db_path: Path to SQLite database. If not provided, uses default.
         """
         if db_path is None:
-            db_path = Path("data/users.db")
-
-        self.db_path = Path(db_path)
+            self.db_path = Path("data/users.db")
+        else:
+            self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
 
         self._init_database()
 
-    def _init_database(self):
+    def _init_database(self) -> None:
         """Initialize the database schema."""
         try:
             with sqlite3.connect(self.db_path) as conn:
@@ -104,7 +103,7 @@ class UserStorage:
             logger.error(f"Failed to create user {user.username}: {e}", exc_info=True)
             return False
 
-    def get_user_by_username(self, username: str) -> Optional[User]:
+    def get_user_by_username(self, username: str) -> User | None:
         """Get a user by username.
 
         Args:
@@ -129,9 +128,9 @@ class UserStorage:
                         user_id=row["user_id"],
                         username=row["username"],
                         password_hash=row["password_hash"],
-                        system_email=row["system_email"]
-                        if "system_email" in row.keys()
-                        else "",
+                        system_email=(
+                            row["system_email"] if "system_email" in row.keys() else ""
+                        ),
                         security_level=SecurityLevel(row["security_level"]),
                         created_at=row["created_at"],
                         updated_at=row["updated_at"],
@@ -146,7 +145,7 @@ class UserStorage:
             )
             return None
 
-    def get_user_by_id(self, user_id: str) -> Optional[User]:
+    def get_user_by_id(self, user_id: str) -> User | None:
         """Get a user by ID.
 
         Args:
@@ -171,9 +170,9 @@ class UserStorage:
                         user_id=row["user_id"],
                         username=row["username"],
                         password_hash=row["password_hash"],
-                        system_email=row["system_email"]
-                        if "system_email" in row.keys()
-                        else "",
+                        system_email=(
+                            row["system_email"] if "system_email" in row.keys() else ""
+                        ),
                         security_level=SecurityLevel(row["security_level"]),
                         created_at=row["created_at"],
                         updated_at=row["updated_at"],
@@ -253,7 +252,7 @@ class UserStorage:
         self,
         skip: int = 0,
         limit: int = 100,
-        security_level: Optional[SecurityLevel] = None,
+        security_level: SecurityLevel | None = None,
     ) -> list[User]:
         """List users with optional filtering.
 
@@ -288,9 +287,11 @@ class UserStorage:
                             user_id=row["user_id"],
                             username=row["username"],
                             password_hash=row["password_hash"],
-                            system_email=row["system_email"]
-                            if "system_email" in row.keys()
-                            else "",
+                            system_email=(
+                                row["system_email"]
+                                if "system_email" in row.keys()
+                                else ""
+                            ),
                             security_level=SecurityLevel(row["security_level"]),
                             created_at=row["created_at"],
                             updated_at=row["updated_at"],
@@ -351,8 +352,9 @@ class UserStorage:
                     (username,),
                 )
 
-                count = cursor.fetchone()[0]
-                return count > 0
+                result = cursor.fetchone()
+                count = result[0] if result else 0
+                return bool(count > 0)
         except Exception as e:
             logger.error(
                 f"Failed to check if user exists with username {username}: {e}",

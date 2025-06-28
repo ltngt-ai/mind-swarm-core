@@ -1,9 +1,10 @@
 """Context item model for tracking files and content in agent context."""
+
 import hashlib
 import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 
 @dataclass
@@ -20,10 +21,10 @@ class ContextItem:
     type: Literal["file", "file_section", "directory_summary", "reference"] = "file"
     path: str = ""
     content: str = ""
-    line_range: Optional[tuple[int, int]] = None
+    line_range: tuple[int, int] | None = None
     timestamp: datetime = field(default_factory=datetime.now)
-    file_modified_time: Optional[datetime] = None
-    content_hash: Optional[str] = None
+    file_modified_time: datetime | None = None
+    content_hash: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     def calculate_hash(self) -> str:
@@ -32,7 +33,7 @@ class ContextItem:
             return ""
         return hashlib.sha256(self.content.encode()).hexdigest()
 
-    def is_stale(self, current_modified_time: Optional[datetime] = None) -> bool:
+    def is_stale(self, current_modified_time: datetime | None = None) -> bool:
         """Check if context item is stale based on file modification time.
 
         Args:
@@ -60,9 +61,9 @@ class ContextItem:
             "content": self.content,
             "line_range": self.line_range,
             "timestamp": self.timestamp.isoformat(),
-            "file_modified_time": self.file_modified_time.isoformat()
-            if self.file_modified_time
-            else None,
+            "file_modified_time": (
+                self.file_modified_time.isoformat() if self.file_modified_time else None
+            ),
             "content_hash": self.content_hash,
             "metadata": self.metadata,
         }

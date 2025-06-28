@@ -3,11 +3,13 @@
 This module provides runtime override capabilities for AI configurations,
 allowing dynamic provider and model switching without restarting agents.
 """
+
 import threading
+from collections.abc import Generator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -27,11 +29,11 @@ class OverrideScope(Enum):
 class OverrideConfig:
     """Configuration override settings."""
 
-    provider: Optional[str] = None
-    model_id: Optional[str] = None
-    temperature: Optional[float] = None
-    max_tokens: Optional[int] = None
-    reasoning_strategy: Optional[str] = None
+    provider: str | None = None
+    model_id: str | None = None
+    temperature: float | None = None
+    max_tokens: int | None = None
+    reasoning_strategy: str | None = None
     additional_params: dict[str, Any] = field(default_factory=dict)
 
     def apply_to_config(self, config: dict[str, Any]) -> dict[str, Any]:
@@ -84,15 +86,17 @@ class OverrideConfig:
         return OverrideConfig(
             provider=other.provider if other.provider is not None else self.provider,
             model_id=other.model_id if other.model_id is not None else self.model_id,
-            temperature=other.temperature
-            if other.temperature is not None
-            else self.temperature,
-            max_tokens=other.max_tokens
-            if other.max_tokens is not None
-            else self.max_tokens,
-            reasoning_strategy=other.reasoning_strategy
-            if other.reasoning_strategy is not None
-            else self.reasoning_strategy,
+            temperature=(
+                other.temperature if other.temperature is not None else self.temperature
+            ),
+            max_tokens=(
+                other.max_tokens if other.max_tokens is not None else self.max_tokens
+            ),
+            reasoning_strategy=(
+                other.reasoning_strategy
+                if other.reasoning_strategy is not None
+                else self.reasoning_strategy
+            ),
             additional_params=merged_params,
         )
 
@@ -106,16 +110,16 @@ class ConfigOverrideManager:
     _instance = None
     _lock = threading.Lock()
 
-    def __new__(cls):
+    def __new__(cls) -> "ConfigOverrideManager":
         if cls._instance is None:
             with cls._lock:
                 if cls._instance is None:
                     cls._instance = super().__new__(cls)
-                    cls._instance._initialized = False
+                    cls._instance._initialized = False  # type: ignore[has-type]
         return cls._instance
 
-    def __init__(self):
-        if self._initialized:
+    def __init__(self) -> None:
+        if self._initialized:  # type: ignore[has-type]
             return
 
         self._initialized = True
@@ -153,7 +157,7 @@ class ConfigOverrideManager:
 
     def get_override(
         self, scope: OverrideScope, scope_id: str
-    ) -> Optional[OverrideConfig]:
+    ) -> OverrideConfig | None:
         """Get override for a specific scope.
 
         Args:
@@ -167,8 +171,8 @@ class ConfigOverrideManager:
         return self._overrides.get(key)
 
     def get_effective_override(
-        self, project_id: Optional[str] = None, agent_id: Optional[str] = None
-    ) -> Optional[OverrideConfig]:
+        self, project_id: str | None = None, agent_id: str | None = None
+    ) -> OverrideConfig | None:
         """Get the effective override considering all scopes.
 
         Precedence: Request > Agent > Project > Global
@@ -203,7 +207,7 @@ class ConfigOverrideManager:
         return result
 
     @contextmanager
-    def request_override(self, override: OverrideConfig):
+    def request_override(self, override: OverrideConfig) -> Generator[None, None, None]:
         """Context manager for request-scoped overrides.
 
         Usage:
@@ -223,8 +227,8 @@ class ConfigOverrideManager:
     def apply_overrides(
         self,
         config: dict[str, Any],
-        project_id: Optional[str] = None,
-        agent_id: Optional[str] = None,
+        project_id: str | None = None,
+        agent_id: str | None = None,
     ) -> dict[str, Any]:
         """Apply all applicable overrides to a configuration.
 
@@ -258,7 +262,7 @@ def get_override_manager() -> ConfigOverrideManager:
 
 # Convenience functions
 def set_global_override(
-    provider: Optional[str] = None, model_id: Optional[str] = None, **kwargs
+    provider: str | None = None, model_id: str | None = None, **kwargs: Any
 ) -> None:
     """Set a global override affecting all agents.
 
@@ -273,9 +277,9 @@ def set_global_override(
 
 def set_project_override(
     project_id: str,
-    provider: Optional[str] = None,
-    model_id: Optional[str] = None,
-    **kwargs,
+    provider: str | None = None,
+    model_id: str | None = None,
+    **kwargs: Any,
 ) -> None:
     """Set an override for all agents in a project.
 
@@ -291,9 +295,9 @@ def set_project_override(
 
 def set_agent_override(
     agent_id: str,
-    provider: Optional[str] = None,
-    model_id: Optional[str] = None,
-    **kwargs,
+    provider: str | None = None,
+    model_id: str | None = None,
+    **kwargs: Any,
 ) -> None:
     """Set an override for a specific agent.
 
@@ -309,8 +313,8 @@ def set_agent_override(
 
 @contextmanager
 def temporary_override(
-    provider: Optional[str] = None, model_id: Optional[str] = None, **kwargs
-):
+    provider: str | None = None, model_id: str | None = None, **kwargs: Any
+) -> Generator[None, None, None]:
     """Temporarily override configuration for the current context.
 
     Usage:

@@ -4,12 +4,13 @@ General helper utilities for MindSwarm.
 This module provides various utility functions for file operations,
 directory tree generation, and hash calculations.
 """
+
 import fnmatch
 import hashlib
 import json
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -39,8 +40,8 @@ def calculate_sha256(file_path: str | Path) -> str:
             for byte_block in iter(lambda: f.read(4096), b""):
                 sha256_hash.update(byte_block)
         return sha256_hash.hexdigest()
-    except FileNotFoundError:
-        raise FileNotFoundError(f"File not found: {file_path}")
+    except FileNotFoundError as e:
+        raise FileNotFoundError(f"File not found: {file_path}") from e
     except OSError as e:
         raise OSError(f"Error reading file {file_path}: {e}") from e
 
@@ -83,7 +84,7 @@ def load_json_from_file(file_path: str | Path) -> dict[str, Any]:
     path = Path(file_path)
 
     with open(path, encoding="utf-8") as f:
-        data = json.load(f)
+        data: dict[str, Any] = json.load(f)
 
     logger.debug(f"Loaded JSON from: {path}")
     return data
@@ -97,7 +98,7 @@ def _parse_gitignore(gitignore_path: str | Path) -> list[tuple[str, str]]:
         List of tuples: (pattern_string, base_directory_of_this_gitignore_file).
         These patterns are relative to the directory containing the .gitignore file.
     """
-    patterns = []
+    patterns: list[tuple[str, str]] = []
     gitignore_path = Path(gitignore_path)
 
     if not gitignore_path.is_file():
@@ -189,7 +190,7 @@ def _is_item_ignored(
 
 
 def build_ascii_directory_tree(
-    start_path: str | Path = ".", ignore: Optional[list[str]] = None
+    start_path: str | Path = ".", ignore: list[str] | None = None
 ) -> str:
     """
     Build an ASCII directory tree starting from the given directory.

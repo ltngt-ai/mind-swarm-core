@@ -8,7 +8,7 @@ It defines the standard interface for tool execution and metadata.
 import os
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Any, Optional, TypeVar, Union
+from typing import Any, TypeVar
 
 import yaml
 
@@ -41,16 +41,16 @@ class BaseTool(ABC):
     This enables hot-reloading of tool configurations without code changes.
     """
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize the tool."""
-        self._context: Optional[ToolContext] = None
-        self._yaml_metadata: Optional[dict[str, Any]] = None
-        self._yaml_path: Optional[Path] = None
+        self._context: ToolContext | None = None
+        self._yaml_metadata: dict[str, Any] | None = None
+        self._yaml_path: Path | None = None
         self._load_yaml_metadata()
         self._register_hot_reload()
 
     @property
-    def context(self) -> Optional[ToolContext]:
+    def context(self) -> ToolContext | None:
         """
         Get the current execution context.
 
@@ -65,7 +65,7 @@ class BaseTool(ABC):
         """
         return self._context
 
-    def set_context(self, context: Union[dict[str, Any], ToolContext]) -> None:
+    def set_context(self, context: dict[str, Any] | ToolContext) -> None:
         """
         Set the execution context for this tool.
 
@@ -83,7 +83,7 @@ class BaseTool(ABC):
         else:
             self._context = None
 
-    def get_service(self, service_type: type[T]) -> Optional[T]:
+    def get_service(self, service_type: type[T]) -> T | None:
         """
         Get a service from the registry.
 
@@ -121,7 +121,7 @@ class BaseTool(ABC):
             )
         return service
 
-    def _get_yaml_path(self) -> Optional[Path]:
+    def _get_yaml_path(self) -> Path | None:
         """
         Get the YAML file path for this tool.
         Looks in runtime repositories for tool configurations.
@@ -230,13 +230,13 @@ class BaseTool(ABC):
                 return
 
             # Get the hot reload system from runtime
-            from mindswarm.runtime.hot_reload import get_hot_reload_system
+            from mindswarm.runtime.hot_reload import create_hot_reload_system
 
-            hot_reloader = get_hot_reload_system()
+            hot_reloader = create_hot_reload_system(None)
 
             if hot_reloader:
                 # Register for changes to our YAML file
-                hot_reloader.watch_file(str(self._yaml_path), self._on_yaml_changed)
+                hot_reloader.watch_file(str(self._yaml_path), self._on_yaml_changed)  # type: ignore[attr-defined]
 
                 from mindswarm.core.logging import get_logger
 
@@ -303,7 +303,7 @@ class BaseTool(ABC):
             raise ValueError(
                 f"Tool {self.name} missing required YAML config with 'description' field"
             )
-        return self._yaml_metadata["description"]
+        return str(self._yaml_metadata["description"])
 
     @property
     @abstractmethod
@@ -332,7 +332,7 @@ class BaseTool(ABC):
         pass
 
     @property
-    def category(self) -> Optional[str]:
+    def category(self) -> str | None:
         """
         The category this tool belongs to.
 
@@ -356,11 +356,12 @@ class BaseTool(ABC):
     def tags(self) -> list[str]:
         """Get tags from YAML (optional, defaults to empty list)."""
         if self._yaml_metadata:
-            return self._yaml_metadata.get("tags", [])
+            tags = self._yaml_metadata.get("tags", [])
+            return list(tags) if isinstance(tags, list) else []
         return []
 
     @abstractmethod
-    async def execute_async(self, **kwargs) -> dict[str, Any]:
+    async def execute_async(self, **kwargs: Any) -> dict[str, Any]:
         """
         Execute the tool asynchronously with the provided parameters.
 
@@ -381,7 +382,7 @@ class BaseTool(ABC):
         """
         pass
 
-    def validate_parameters(self, **kwargs) -> Optional[str]:
+    def validate_parameters(self, **kwargs: Any) -> str | None:
         """
         Validate that all required parameters are present and valid.
 

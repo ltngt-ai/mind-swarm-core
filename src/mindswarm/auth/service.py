@@ -1,9 +1,8 @@
 """Authentication service for MindSwarm."""
 
+import logging
 from datetime import datetime, timedelta
-from typing import Optional
 
-from mindswarm.core.logging import get_logger
 from mindswarm.storage.user_storage import UserStorage
 
 from .models import AuthenticatedSession, SecurityLevel, User
@@ -11,7 +10,7 @@ from .password import PasswordManager
 from .permissions import PermissionChecker
 from .tokens import TokenManager
 
-logger = get_logger(__name__)
+logger = logging.getLogger(__name__)
 
 
 class AuthService:
@@ -19,9 +18,9 @@ class AuthService:
 
     def __init__(
         self,
-        user_storage: Optional[UserStorage] = None,
-        token_manager: Optional[TokenManager] = None,
-        password_manager: Optional[PasswordManager] = None,
+        user_storage: UserStorage | None = None,
+        token_manager: TokenManager | None = None,
+        password_manager: PasswordManager | None = None,
     ):
         """Initialize authentication service.
 
@@ -101,9 +100,9 @@ class AuthService:
         self,
         username: str,
         password: str,
-        ip_address: Optional[str] = None,
-        user_agent: Optional[str] = None,
-    ) -> tuple[bool, Optional[AuthenticatedSession], str]:
+        ip_address: str | None = None,
+        user_agent: str | None = None,
+    ) -> tuple[bool, AuthenticatedSession | None, str]:
         """Authenticate a user and create a session.
 
         Args:
@@ -182,7 +181,7 @@ class AuthService:
             return True
         return False
 
-    def validate_token(self, token: str) -> tuple[bool, Optional[dict]]:
+    def validate_token(self, token: str) -> tuple[bool, dict | None]:
         """Validate an access token.
 
         Args:
@@ -205,9 +204,7 @@ class AuthService:
 
         return False, None
 
-    def refresh_token(
-        self, refresh_token: str
-    ) -> tuple[bool, Optional[str], Optional[str]]:
+    def refresh_token(self, refresh_token: str) -> tuple[bool, str | None, str | None]:
         """Refresh an access token using a refresh token.
 
         Args:
@@ -234,7 +231,7 @@ class AuthService:
 
         return True, new_access_token, new_refresh_token
 
-    def get_session(self, session_id: str) -> Optional[AuthenticatedSession]:
+    def get_session(self, session_id: str) -> AuthenticatedSession | None:
         """Get a session by ID.
 
         Args:
@@ -248,7 +245,7 @@ class AuthService:
             return session
         return None
 
-    def update_session_activity(self, session_id: str):
+    def update_session_activity(self, session_id: str) -> None:
         """Update the last activity time for a session.
 
         Args:
@@ -316,7 +313,7 @@ class AuthService:
 
         return len(self._login_attempts[email]) >= self._max_attempts
 
-    def _record_failed_attempt(self, email: str):
+    def _record_failed_attempt(self, email: str) -> None:
         """Record a failed login attempt.
 
         Args:
@@ -327,7 +324,7 @@ class AuthService:
 
         self._login_attempts[email].append(datetime.utcnow())
 
-    def _clear_login_attempts(self, email: str):
+    def _clear_login_attempts(self, email: str) -> None:
         """Clear login attempts for an email.
 
         Args:
@@ -336,7 +333,7 @@ class AuthService:
         if email in self._login_attempts:
             del self._login_attempts[email]
 
-    def _invalidate_user_sessions(self, user_id: str):
+    def _invalidate_user_sessions(self, user_id: str) -> None:
         """Invalidate all sessions for a user.
 
         Args:
@@ -351,7 +348,7 @@ class AuthService:
         for session_id in sessions_to_remove:
             del self._sessions[session_id]
 
-    def register_all_user_mailboxes(self):
+    def register_all_user_mailboxes(self) -> None:
         """Register mailboxes for all existing users.
 
         This should be called on system startup to ensure all user
@@ -376,6 +373,8 @@ class AuthService:
                     )
                     registered_count += 1
                 except Exception as e:
-                    logger.warning(f"Failed to register mailbox for {user.email}: {e}")
+                    logger.warning(
+                        f"Failed to register mailbox for {user.system_email}: {e}"
+                    )
 
         logger.info(f"Registered {registered_count} user mailboxes on startup")

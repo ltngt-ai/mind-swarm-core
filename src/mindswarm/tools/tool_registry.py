@@ -20,18 +20,18 @@ class ToolRegistry:
 
     _instance: Optional["ToolRegistry"] = None
 
-    def __new__(cls):
+    def __new__(cls) -> "ToolRegistry":
         if cls._instance is None:
-            cls._instance = super(ToolRegistry, cls).__new__(cls)
+            cls._instance = super().__new__(cls)
             cls._instance._initialized = False
         return cls._instance
 
-    def __init__(self):
-        if self._initialized:
+    def __init__(self) -> None:
+        if getattr(self, "_initialized", False):
             return
 
         self._registered_tools: dict[str, BaseTool] = {}
-        self._initialized = True
+        self._initialized: bool = True
 
         logger.info("Initialized tool registry")
 
@@ -49,7 +49,7 @@ class ToolRegistry:
         else:
             logger.warning(f"Tool '{tool_name}' not found in registry.")
 
-    def get_tool(self, name: str) -> Optional[BaseTool]:
+    def get_tool(self, name: str) -> BaseTool | None:
         """Get a tool by name."""
         return self._registered_tools.get(name)
 
@@ -90,54 +90,6 @@ class ToolRegistry:
         """Get all tools in a specific tool set (same as category for now)."""
         return self.get_tools_by_category(tool_set)
 
-    def get_tools_for_agent(
-        self,
-        tool_sets: Optional[list[str]] = None,
-        allow_tools: Optional[list[str]] = None,
-        deny_tools: Optional[list[str]] = None,
-    ) -> list[BaseTool]:
-        """Get tools for an agent based on tool sets and allow/deny lists.
-
-        This implements the precedence: deny > allow > tool_sets
-
-        Args:
-            tool_sets: List of tool set names
-            allow_tools: Explicit list of allowed tool names
-            deny_tools: Explicit list of denied tool names
-
-        Returns:
-            List of BaseTool instances the agent can use
-        """
-        all_tools = set()
-
-        logger.info(f"get_tools_for_agent called with tool_sets={tool_sets}")
-
-        # Start with tool sets
-        if tool_sets:
-            for set_name in tool_sets:
-                set_tools = self.get_tools_by_set(set_name)
-                logger.info(
-                    f"Tool set '{set_name}' has {len(set_tools)} tools: {[t.name for t in set_tools]}"
-                )
-                all_tools.update(set_tools)
-
-        logger.info(f"Total tools before filtering: {len(all_tools)}")
-
-        # Apply allow list (if specified, only these tools are allowed)
-        if allow_tools:
-            allowed_names = set(allow_tools)
-            all_tools = {tool for tool in all_tools if tool.name in allowed_names}
-            logger.info(f"After allow list filter: {len(all_tools)} tools")
-
-        # Apply deny list (always takes precedence)
-        if deny_tools:
-            denied_names = set(deny_tools)
-            all_tools = {tool for tool in all_tools if tool.name not in denied_names}
-            logger.info(f"After deny list filter: {len(all_tools)} tools")
-
-        logger.info(f"Returning {len(all_tools)} tools: {[t.name for t in all_tools]}")
-        return list(all_tools)
-
     def search_tools(self, query: str) -> list[BaseTool]:
         """Search for tools by name or description."""
         query_lower = query.lower()
@@ -152,35 +104,7 @@ class ToolRegistry:
 
         return matching_tools
 
-    def get_ai_prompt_instructions_for_agent(
-        self,
-        tool_sets: Optional[list[str]] = None,
-        allow_tools: Optional[list[str]] = None,
-        deny_tools: Optional[list[str]] = None,
-    ) -> str:
-        """Get AI prompt instructions for tools available to a specific agent.
-
-        Args:
-            tool_sets: List of tool set names
-            allow_tools: Explicit list of allowed tool names
-            deny_tools: Explicit list of denied tool names
-
-        Returns:
-            Formatted instructions for AI agents
-        """
-        # Get the tools this agent can use
-        agent_tools = self.get_tools_for_agent(tool_sets, allow_tools, deny_tools)
-
-        if not agent_tools:
-            logger.error(f"No tools available for agent with tool_sets={tool_sets}")
-            # Return empty string instead of raising to avoid breaking agents
-            return "No tools available."
-
-        # Convert to tool names list and delegate to existing method
-        tool_names = [tool.name for tool in agent_tools]
-        return self.get_ai_prompt_instructions(tool_names)
-
-    def get_ai_prompt_instructions(self, tool_names: Optional[list[str]] = None) -> str:
+    def get_ai_prompt_instructions(self, tool_names: list[str] | None = None) -> str:
         """
         Get AI prompt instructions for specified tools.
 
@@ -200,8 +124,10 @@ class ToolRegistry:
             return "No tools are currently available."
 
         # Group tools by category
-        tools_by_category = {}
+        tools_by_category: dict[str, list[BaseTool]] = {}
         for tool in tools:
+            if tool is None:
+                continue
             category = tool.category or "Other"
             if category not in tools_by_category:
                 tools_by_category[category] = []
@@ -240,15 +166,6 @@ class ToolRegistry:
                 sections.append("")
 
         return "\n".join(sections)
-
-    def get_all_ai_prompt_instructions(self) -> str:
-        """
-        Get AI prompt instructions for all tools.
-
-        Returns:
-            Formatted instructions for all registered tools
-        """
-        return self.get_ai_prompt_instructions()
 
     def get_all_tool_definitions(self) -> list[dict[str, Any]]:
         """
@@ -293,13 +210,13 @@ class ToolRegistry:
 
         return filtered_list
 
-    def reset_tools(self):
+    def reset_tools(self) -> None:
         """Clear all registered tools."""
         self._registered_tools.clear()
         logger.info("All registered tools have been cleared.")
 
     @classmethod
-    def reset_instance(cls):
+    def reset_instance(cls) -> None:
         """Reset the singleton instance for testing."""
         if cls._instance is not None:
             cls._instance._registered_tools.clear()

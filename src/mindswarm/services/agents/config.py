@@ -1,4 +1,4 @@
-from typing import Any, Optional
+from typing import Any
 
 """
 Module: mindswarm/agents/config.py
@@ -52,9 +52,9 @@ class AgentConfig:
         provider: str,
         api_settings: dict[str, Any],
         generation_params: dict[str, Any],
-        tool_permissions: Optional[list[str]] = None,
-        tool_limits: Optional[dict[str, int]] = None,
-        context_settings: Optional[dict[str, Any]] = None,
+        tool_permissions: list[str] | None = None,
+        tool_limits: dict[str, int] | None = None,
+        context_settings: dict[str, Any] | None = None,
     ):
         self.description = description
         self.system_prompt = system_prompt
@@ -68,7 +68,7 @@ class AgentConfig:
 
         self._validate()
 
-    def _validate(self):
+    def _validate(self) -> None:
         # Required fields
         for field in self.REQUIRED_FIELDS:
             if getattr(self, field, None) is None:
@@ -98,7 +98,7 @@ class AgentConfig:
         for param, (min_val, max_val) in self.GENERATION_PARAM_RANGES.items():
             if param in self.generation_params:
                 value = self.generation_params[param]
-                if not isinstance(value, (int, float)):
+                if not isinstance(value, int | float):
                     raise AgentConfigError(f"{param} must be a number")
                 if not (min_val <= value <= max_val):
                     raise AgentConfigError(
@@ -160,4 +160,4 @@ class AgentConfig:
                 context_settings=data.get("context_settings"),
             )
         except Exception as e:
-            raise AgentConfigError(f"Invalid config: {e}")
+            raise AgentConfigError(f"Invalid config: {e}") from e

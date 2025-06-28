@@ -3,9 +3,9 @@ Date and time utilities for MindSwarm.
 
 This module provides functions for timestamp formatting, parsing, and UUID generation.
 """
+
 import uuid
 from datetime import datetime, timezone
-from typing import Optional
 
 from mindswarm.core.exceptions import MindSwarmError
 
@@ -26,7 +26,7 @@ def generate_uuid() -> str:
     return str(uuid.uuid4())
 
 
-def format_timestamp(dt: Optional[datetime] = None) -> str:
+def format_timestamp(dt: datetime | None = None) -> str:
     """
     Format a datetime object as an ISO 8601 string in UTC.
 
@@ -68,7 +68,7 @@ def parse_timestamp(timestamp_str: str) -> datetime:
         return dt
 
     except ValueError as e:
-        raise DateTimeError(f"Invalid timestamp format '{timestamp_str}': {e}")
+        raise DateTimeError(f"Invalid timestamp format '{timestamp_str}': {e}") from e
 
 
 def utc_now() -> datetime:

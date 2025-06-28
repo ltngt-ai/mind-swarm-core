@@ -7,7 +7,6 @@ to avoid redundancy.
 """
 
 from pathlib import Path
-from typing import Optional
 
 from mindswarm.core.logging import get_logger
 from mindswarm.services.agents.registry import AgentInfo, AgentRegistry
@@ -24,9 +23,7 @@ class AgentTemplateRegistry:
     For example, 'research' agent_type can spawn 'research-1', 'research-2', etc.
     """
 
-    def __init__(
-        self, agent_registry: AgentRegistry, config_path: Optional[Path] = None
-    ):
+    def __init__(self, agent_registry: AgentRegistry, config_path: Path | None = None):
         self.agent_registry = agent_registry
         # Track instance names
         self._instance_names: set[str] = set()
@@ -34,7 +31,7 @@ class AgentTemplateRegistry:
             f"AgentTemplateRegistry init with {len(agent_registry._agents)} agents"
         )
 
-    def get_agent_for_type(self, type_name: str) -> Optional[AgentInfo]:
+    def get_agent_for_type(self, type_name: str) -> AgentInfo | None:
         """Get the agent definition for a given type (agent_type)."""
         # First try exact match by agent ID
         agent = self.agent_registry.get_agent(type_name)
@@ -42,15 +39,15 @@ class AgentTemplateRegistry:
             return agent
 
         # Then try to find by agent_type
-        for agent_id, agent_def in self.agent_registry._agents.items():
+        for _, agent_def in self.agent_registry._agents.items():
             if agent_def.agent_type == type_name:
                 return agent_def
 
         return None
 
     def resolve_agent_info(
-        self, agent_type: Optional[str] = None, agent_id: Optional[str] = None
-    ) -> Optional[AgentInfo]:
+        self, agent_type: str | None = None, agent_id: str | None = None
+    ) -> AgentInfo | None:
         """
         Resolve agent information from either type or ID.
 

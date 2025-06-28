@@ -25,7 +25,7 @@ Related:
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mindswarm.core.logging import get_logger
 
@@ -43,24 +43,20 @@ class AgentInfo:
     prompt_file: str  # Filename in prompts directory
     color: str  # UI color for agent identification
     icon: str = "🤖"  # Icon for UI display
-    tool_sets: Optional[list[str]] = None  # Tool sets from tool_sets.yaml
-    allow_tools: Optional[list[str]] = None  # Explicitly allowed tool names
-    deny_tools: Optional[list[str]] = None  # Explicitly denied tool names
-    ai_config: Optional[
-        dict[str, Any]
-    ] = None  # AI model configuration (model, temperature, etc.)
-    static_template: Optional[
-        str
-    ] = None  # Path to static template (e.g., "agents/task_manager.j2")
-    dynamic_template: Optional[
-        str
-    ] = None  # Path to dynamic template (e.g., "dynamic/task_manager.j2")
-    shared_components: Optional[
-        list[str]
-    ] = None  # List of shared components to include
-    context_management: Optional[
-        dict[str, Any]
-    ] = None  # Context management configuration
+    tool_sets: list[str] | None = None  # Tool sets from tool_sets.yaml
+    allow_tools: list[str] | None = None  # Explicitly allowed tool names
+    deny_tools: list[str] | None = None  # Explicitly denied tool names
+    ai_config: dict[
+        str, Any
+    ] | None = None  # AI model configuration (model, temperature, etc.)
+    static_template: str | None = (
+        None  # Path to static template (e.g., "agents/task_manager.j2")
+    )
+    dynamic_template: str | None = (
+        None  # Path to dynamic template (e.g., "dynamic/task_manager.j2")
+    )
+    shared_components: list[str] | None = None  # List of shared components to include
+    context_management: dict[str, Any] | None = None  # Context management configuration
 
     @property
     def shortcut(self) -> str:
@@ -79,12 +75,11 @@ class AgentRegistry:
         ] = {}  # Maps various names/aliases to agent IDs
         self._load_default_agents()
 
-    def _load_default_agents(self):
+    def _load_default_agents(self) -> None:
         """Load the default agent configurations, overridable from config."""
         # DISABLED: Prompt watcher is broken and caches stale data
         # See GitHub issue for hot-reload functionality
         # Try to use the prompt watcher if available for hot-reloading
-        watcher = None
         # try:
         #     from mindswarm.services.agents.prompt_watcher import get_prompt_watcher
         #     watcher = get_prompt_watcher()
@@ -93,7 +88,7 @@ class AgentRegistry:
         #     logger.debug(f"AgentRegistry not using watcher: {e}")
 
         # Try to get config from watcher first
-        data = None
+        data: dict[str, Any] | None = None
         # if watcher:
         #     config = watcher.get_agent_config()
         #     if config:
@@ -118,17 +113,13 @@ class AgentRegistry:
             ).parent.parent.parent.parent.parent.resolve()
             temp_path_manager._initialized = True
 
-            # Use the prompts_dir passed to the constructor
-            agents_dir = self.prompts_dir
-            if not agents_dir or not agents_dir.exists():
-                logger.warning(
-                    f"Agent configuration directory not found at {agents_dir}"
+            # Load from individual agent YAML files in config/agents/
+            agents_dir = temp_path_manager.app_path / "config" / "agents"
+            if not agents_dir.exists():
+                raise RuntimeError(
+                    f"Agent configuration directory not found at {agents_dir}. "
+                    "This indicates a corrupt or incomplete MindSwarm installation."
                 )
-                # Return empty agents instead of raising error
-                data = {"agents": {}}
-                self._agents = {}
-                self._build_name_mapping()
-                return
 
             # Load each agent YAML file
             data = {"agents": {}}
@@ -176,6 +167,8 @@ class AgentRegistry:
                             "context_management"
                         ),  # Load context management config
                     }
+                    if "agents" not in data:
+                        data["agents"] = {}
                     data["agents"][agent_id] = agent_config
 
                 except Exception as e:
@@ -206,7 +199,7 @@ class AgentRegistry:
         # Build name to ID mapping after loading agents
         self._build_name_mapping()
 
-    def get_agent(self, agent_id: str) -> Optional[AgentInfo]:
+    def get_agent(self, agent_id: str) -> AgentInfo | None:
         """Get agent by ID"""
         return self._agents.get(agent_id.upper())
 
@@ -214,7 +207,7 @@ class AgentRegistry:
         """List all available agents"""
         return list(self._agents.values())
 
-    def _build_name_mapping(self):
+    def _build_name_mapping(self) -> None:
         """Build mapping from various agent names/aliases to agent IDs"""
         self._agent_name_to_id_map.clear()
 

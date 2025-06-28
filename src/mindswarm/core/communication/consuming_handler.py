@@ -9,7 +9,7 @@ import logging
 from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     pass
@@ -29,8 +29,8 @@ class ConsumeResult:
     """Result of a consuming handler."""
 
     decision: ConsumeDecision
-    response_mail: Optional[Any] = None  # Optional response to send back (Mail object)
-    metadata: Optional[dict[str, Any]] = None  # Optional metadata for logging
+    response_mail: Any | None = None  # Optional response to send back (Mail object)
+    metadata: dict[str, Any] | None = None  # Optional metadata for logging
 
 
 # Type alias for consuming handler function
@@ -41,7 +41,7 @@ ConsumingHandler = Callable[[Any], ConsumeResult]
 class ConsumingHandlerRegistry:
     """Registry for consuming notification handlers."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         # Maps email address to list of (priority, handler) tuples (in priority order)
         self._handlers: dict[str, list[tuple[int, ConsumingHandler]]] = {}
 
@@ -61,7 +61,7 @@ class ConsumingHandlerRegistry:
         # Insert handler in priority order
         handlers = self._handlers[email_address]
         inserted = False
-        for i, (p, h) in enumerate(handlers):
+        for i, (p, _) in enumerate(handlers):
             if priority > p:
                 handlers.insert(i, (priority, handler))
                 inserted = True
@@ -102,7 +102,7 @@ class ConsumingHandlerRegistry:
 
         return final_count != initial_count
 
-    def process(self, email_address: str, mail: Any) -> Optional[ConsumeResult]:
+    def process(self, email_address: str, mail: Any) -> ConsumeResult | None:
         """Process mail through consuming handlers.
 
         Args:
@@ -116,7 +116,7 @@ class ConsumingHandlerRegistry:
             return None
 
         # Try each handler in priority order
-        for priority, handler in self._handlers[email_address]:
+        for _, handler in self._handlers[email_address]:
             try:
                 result = handler(mail)
 

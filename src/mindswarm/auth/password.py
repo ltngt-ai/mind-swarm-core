@@ -4,17 +4,17 @@ import secrets
 
 try:
     import argon2
-except ImportError:
+except ImportError as err:
     raise ImportError(
         "argon2-cffi is required for password hashing. "
         "Install with: pip install argon2-cffi"
-    )
+    ) from err
 
 
 class PasswordManager:
     """Handles password hashing and validation using Argon2."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize password hasher with secure defaults."""
         self.hasher = argon2.PasswordHasher(
             time_cost=2,  # Number of iterations
@@ -33,7 +33,7 @@ class PasswordManager:
         Returns:
             Hashed password string
         """
-        return self.hasher.hash(password)
+        return str(self.hasher.hash(password))
 
     def verify_password(self, password: str, hash: str) -> bool:
         """Verify a password against a hash.
@@ -62,7 +62,7 @@ class PasswordManager:
         Returns:
             True if hash needs update, False otherwise
         """
-        return self.hasher.check_needs_rehash(hash)
+        return bool(self.hasher.check_needs_rehash(hash))
 
     def validate_password_strength(self, password: str) -> tuple[bool, str]:
         """Validate password meets minimum security requirements.
