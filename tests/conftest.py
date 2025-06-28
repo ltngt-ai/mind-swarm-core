@@ -2,9 +2,10 @@
 Pytest configuration and shared fixtures for MindSwarm Core tests.
 """
 
-import pytest
 from pathlib import Path
-from typing import Generator, Dict, Any
+from typing import Any, Dict, Generator
+
+import pytest
 
 from mindswarm.core.logging import setup_logging
 from mindswarm.runtime import RuntimeLoader, RuntimeRegistry
@@ -21,14 +22,14 @@ def temp_runtime_dir(tmp_path: Path) -> Generator[Path, None, None]:
     """Create a temporary runtime directory for testing."""
     runtime_dir = tmp_path / "runtime"
     runtime_dir.mkdir()
-    
+
     # Create basic structure
     (runtime_dir / "agents").mkdir()
     (runtime_dir / "tools").mkdir()
     (runtime_dir / "knowledge").mkdir()
     (runtime_dir / "templates").mkdir()
     (runtime_dir / "configs").mkdir()
-    
+
     yield runtime_dir
 
 
@@ -53,9 +54,7 @@ def sample_agent_config() -> Dict[str, Any]:
         "type": "system",
         "description": "A test agent",
         "tools": ["test-tool"],
-        "prompts": {
-            "system": "You are a test agent."
-        }
+        "prompts": {"system": "You are a test agent."},
     }
 
 
@@ -63,9 +62,9 @@ def sample_agent_config() -> Dict[str, Any]:
 def sample_tool_config() -> Dict[str, Any]:
     """Sample tool configuration for testing."""
     return {
-        "id": "test-tool", 
+        "id": "test-tool",
         "name": "Test Tool",
         "category": "testing",
         "description": "A test tool",
-        "implementation": "test_tool.py"
+        "implementation": "test_tool.py",
     }

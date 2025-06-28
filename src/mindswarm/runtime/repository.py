@@ -10,7 +10,7 @@ import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
 from mindswarm.core.logging import get_logger
@@ -21,13 +21,14 @@ logger = get_logger(__name__)
 @dataclass
 class RepositoryInfo:
     """Information about a runtime repository."""
+
     name: str
     path: Path
-    remote_url: Optional[str]
+    remote_url: str | None
     branch: str
     last_updated: datetime
     is_git_repo: bool
-    metadata: Dict[str, Any]
+    metadata: dict[str, Any]
 
 
 class RepositoryManager:
@@ -47,14 +48,11 @@ class RepositoryManager:
         """
         self.base_path = Path(base_path)
         self.base_path.mkdir(parents=True, exist_ok=True)
-        self.repositories: Dict[str, RepositoryInfo] = {}
+        self.repositories: dict[str, RepositoryInfo] = {}
 
-        logger.info(
-            "Repository manager initialized",
-            base_path=str(self.base_path)
-        )
+        logger.info("Repository manager initialized", base_path=str(self.base_path))
 
-    def discover_repositories(self) -> List[RepositoryInfo]:
+    def discover_repositories(self) -> list[RepositoryInfo]:
         """
         Discover all repositories in the base path.
 
@@ -73,12 +71,12 @@ class RepositoryManager:
         logger.info(
             "Repository discovery complete",
             count=len(discovered),
-            repositories=[r.name for r in discovered]
+            repositories=[r.name for r in discovered],
         )
 
         return discovered
 
-    def _analyze_repository(self, path: Path) -> Optional[RepositoryInfo]:
+    def _analyze_repository(self, path: Path) -> RepositoryInfo | None:
         """Analyze a directory to determine if it's a valid repository."""
         try:
             # Check for repository manifest
@@ -86,7 +84,7 @@ class RepositoryManager:
             metadata = {}
 
             if manifest_path.exists():
-                with open(manifest_path, 'r') as f:
+                with open(manifest_path) as f:
                     metadata = json.load(f)
 
             # Check if it's a Git repository
@@ -102,7 +100,7 @@ class RepositoryManager:
                         cwd=path,
                         capture_output=True,
                         text=True,
-                        check=True
+                        check=True,
                     )
                     remote_url = result.stdout.strip()
                 except subprocess.CalledProcessError:
@@ -115,7 +113,7 @@ class RepositoryManager:
                         cwd=path,
                         capture_output=True,
                         text=True,
-                        check=True
+                        check=True,
                     )
                     branch = result.stdout.strip() or "main"
                 except subprocess.CalledProcessError:
@@ -128,22 +126,15 @@ class RepositoryManager:
                 branch=branch,
                 last_updated=datetime.now(timezone.utc),
                 is_git_repo=is_git,
-                metadata=metadata
+                metadata=metadata,
             )
 
         except Exception as e:
-            logger.warning(
-                "Failed to analyze repository",
-                path=str(path),
-                error=str(e)
-            )
+            logger.warning("Failed to analyze repository", path=str(path), error=str(e))
             return None
 
     def clone_repository(
-        self,
-        remote_url: str,
-        name: Optional[str] = None,
-        branch: str = "main"
+        self, remote_url: str, name: str | None = None, branch: str = "main"
     ) -> RepositoryInfo:
         """
         Clone a remote repository.
@@ -161,8 +152,8 @@ class RepositoryManager:
         """
         # Extract name from URL if not provided
         if not name:
-            name = Path(remote_url.rstrip('/').split('/')[-1]).stem
-            if name.endswith('.git'):
+            name = Path(remote_url.rstrip("/").split("/")[-1]).stem
+            if name.endswith(".git"):
                 name = name[:-4]
 
         repo_path = self.base_path / name
@@ -170,24 +161,18 @@ class RepositoryManager:
         # Check if already exists
         if repo_path.exists():
             raise MindSwarmRuntimeError(
-                f"Repository already exists: {name}",
-                error_code="REPO_EXISTS"
+                f"Repository already exists: {name}", error_code="REPO_EXISTS"
             )
 
         try:
             # Clone repository
-            logger.info(
-                "Cloning repository",
-                url=remote_url,
-                name=name,
-                branch=branch
-            )
+            logger.info("Cloning repository", url=remote_url, name=name, branch=branch)
 
             subprocess.run(
                 ["git", "clone", "-b", branch, remote_url, str(repo_path)],
                 check=True,
                 capture_output=True,
-                text=True
+                text=True,
             )
 
             # Analyze the cloned repository
@@ -196,35 +181,28 @@ class RepositoryManager:
                 self.repositories[name] = repo_info
 
                 logger.info(
-                    "Repository cloned successfully",
-                    name=name,
-                    path=str(repo_path)
+                    "Repository cloned successfully", name=name, path=str(repo_path)
                 )
 
                 return repo_info
             else:
                 raise MindSwarmRuntimeError(
-                    "Failed to analyze cloned repository",
-                    error_code="ANALYSIS_FAILED"
+                    "Failed to analyze cloned repository", error_code="ANALYSIS_FAILED"
                 )
 
         except subprocess.CalledProcessError as e:
-            logger.error(
-                "Failed to clone repository",
-                url=remote_url,
-                error=e.stderr
-            )
+            logger.error("Failed to clone repository", url=remote_url, error=e.stderr)
             # Clean up partial clone
             if repo_path.exists():
                 import shutil
+
                 shutil.rmtree(repo_path)
 
             raise MindSwarmRuntimeError(
-                f"Git clone failed: {e.stderr}",
-                error_code="GIT_CLONE_FAILED"
+                f"Git clone failed: {e.stderr}", error_code="GIT_CLONE_FAILED"
             )
 
-    def update_repository(self, name: str) -> Tuple[bool, str]:
+    def update_repository(self, name: str) -> tuple[bool, str]:
         """
         Update a repository by pulling latest changes.
 
@@ -248,7 +226,7 @@ class RepositoryManager:
                 ["git", "fetch", "origin"],
                 cwd=repo_info.path,
                 check=True,
-                capture_output=True
+                capture_output=True,
             )
 
             # Check if we're behind
@@ -257,7 +235,7 @@ class RepositoryManager:
                 cwd=repo_info.path,
                 capture_output=True,
                 text=True,
-                check=True
+                check=True,
             )
 
             behind_count = int(result.stdout.strip())
@@ -271,29 +249,21 @@ class RepositoryManager:
                 cwd=repo_info.path,
                 capture_output=True,
                 text=True,
-                check=True
+                check=True,
             )
 
             # Update repository info
             repo_info.last_updated = datetime.now(timezone.utc)
 
-            logger.info(
-                "Repository updated",
-                name=name,
-                commits_pulled=behind_count
-            )
+            logger.info("Repository updated", name=name, commits_pulled=behind_count)
 
             return True, f"Pulled {behind_count} new commits"
 
         except subprocess.CalledProcessError as e:
-            logger.error(
-                "Failed to update repository",
-                name=name,
-                error=e.stderr
-            )
+            logger.error("Failed to update repository", name=name, error=e.stderr)
             return False, f"Git pull failed: {e.stderr}"
 
-    def get_repository_status(self, name: str) -> Dict[str, Any]:
+    def get_repository_status(self, name: str) -> dict[str, Any]:
         """
         Get detailed status of a repository.
 
@@ -312,7 +282,7 @@ class RepositoryManager:
             "path": str(repo_info.path),
             "is_git_repo": repo_info.is_git_repo,
             "last_updated": repo_info.last_updated.isoformat(),
-            "metadata": repo_info.metadata
+            "metadata": repo_info.metadata,
         }
 
         if repo_info.is_git_repo:
@@ -323,7 +293,7 @@ class RepositoryManager:
                     cwd=repo_info.path,
                     capture_output=True,
                     text=True,
-                    check=True
+                    check=True,
                 )
                 status["current_commit"] = result.stdout.strip()[:8]
 
@@ -333,7 +303,7 @@ class RepositoryManager:
                     cwd=repo_info.path,
                     capture_output=True,
                     text=True,
-                    check=True
+                    check=True,
                 )
                 status["has_changes"] = bool(result.stdout.strip())
 
@@ -347,9 +317,7 @@ class RepositoryManager:
         return status
 
     def create_repository(
-        self,
-        name: str,
-        metadata: Optional[Dict[str, Any]] = None
+        self, name: str, metadata: dict[str, Any] | None = None
     ) -> RepositoryInfo:
         """
         Create a new local repository.
@@ -365,8 +333,7 @@ class RepositoryManager:
 
         if repo_path.exists():
             raise MindSwarmRuntimeError(
-                f"Repository already exists: {name}",
-                error_code="REPO_EXISTS"
+                f"Repository already exists: {name}", error_code="REPO_EXISTS"
             )
 
         # Create repository structure
@@ -386,63 +353,49 @@ class RepositoryManager:
                 "agents": "Agent definitions",
                 "tools": "Tool implementations",
                 "knowledge": "Knowledge packs",
-                "templates": "Template definitions"
-            }
+                "templates": "Template definitions",
+            },
         }
 
         if metadata:
             manifest.update(metadata)
 
-        with open(repo_path / "repository.json", 'w') as f:
+        with open(repo_path / "repository.json", "w") as f:
             json.dump(manifest, f, indent=2)
 
         # Initialize as Git repository
         try:
             subprocess.run(
-                ["git", "init"],
-                cwd=repo_path,
-                check=True,
-                capture_output=True
+                ["git", "init"], cwd=repo_path, check=True, capture_output=True
             )
 
             # Add initial commit
             subprocess.run(
-                ["git", "add", "."],
-                cwd=repo_path,
-                check=True,
-                capture_output=True
+                ["git", "add", "."], cwd=repo_path, check=True, capture_output=True
             )
 
             subprocess.run(
                 ["git", "commit", "-m", "Initial repository structure"],
                 cwd=repo_path,
                 check=True,
-                capture_output=True
+                capture_output=True,
             )
 
         except subprocess.CalledProcessError:
             # Git init failed, but repository structure created
-            logger.warning(
-                "Failed to initialize Git repository",
-                name=name
-            )
+            logger.warning("Failed to initialize Git repository", name=name)
 
         # Analyze the created repository
         repo_info = self._analyze_repository(repo_path)
         if repo_info:
             self.repositories[name] = repo_info
 
-            logger.info(
-                "Repository created",
-                name=name,
-                path=str(repo_path)
-            )
+            logger.info("Repository created", name=name, path=str(repo_path))
 
             return repo_info
         else:
             raise MindSwarmRuntimeError(
-                "Failed to analyze created repository",
-                code="ANALYSIS_FAILED"
+                "Failed to analyze created repository", code="ANALYSIS_FAILED"
             )
 
     def remove_repository(self, name: str) -> bool:
@@ -461,6 +414,6 @@ class RepositoryManager:
             return True
         return False
 
-    def list_repositories(self) -> List[str]:
+    def list_repositories(self) -> list[str]:
         """List all managed repository names."""
         return list(self.repositories.keys())

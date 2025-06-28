@@ -2,17 +2,17 @@
 Core exception classes for MindSwarm engine.
 """
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class MindSwarmError(Exception):
     """Base exception for all MindSwarm errors."""
-    
+
     def __init__(
         self,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message)
         self.message = message
@@ -27,14 +27,14 @@ class MindSwarmError(Exception):
 
 class ComponentError(MindSwarmError):
     """Exception raised when component operations fail."""
-    
+
     def __init__(
         self,
         component_id: str,
         operation: str,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message, error_code, details)
         self.component_id = component_id
@@ -49,14 +49,14 @@ class ComponentError(MindSwarmError):
 
 class ValidationError(MindSwarmError):
     """Exception raised when validation fails."""
-    
+
     def __init__(
         self,
         field: str,
         value: Any,
         message: str,
-        error_code: Optional[str] = None,
-        details: Optional[Dict[str, Any]] = None,
+        error_code: str | None = None,
+        details: dict[str, Any] | None = None,
     ) -> None:
         super().__init__(message, error_code, details)
         self.field = field
@@ -71,36 +71,43 @@ class ValidationError(MindSwarmError):
 
 class RuntimeError(MindSwarmError):
     """Exception raised when runtime operations fail."""
+
     pass
 
 
 class ConfigError(MindSwarmError):
     """Exception raised for errors in the configuration file (loading, parsing, validation)."""
+
     pass
 
 
 class ConfigurationError(ConfigError):
     """Alias for ConfigError for consistency."""
+
     pass
 
 
 class AuthenticationError(MindSwarmError):
     """Exception raised when authentication fails."""
+
     pass
 
 
 class AuthorizationError(MindSwarmError):
     """Exception raised when authorization fails."""
+
     pass
 
 
 class CommunicationError(MindSwarmError):
     """Exception raised when communication (mail/messaging) fails."""
+
     pass
 
 
 class StorageError(MindSwarmError):
     """Exception raised when storage operations fail."""
+
     pass
 
 
@@ -112,7 +119,9 @@ class OpenRouterAIServiceError(MindSwarmError):
         response: The requests.Response object, if available.
     """
 
-    def __init__(self, message: str, status_code: Optional[int] = None, response: Optional[Any] = None) -> None:
+    def __init__(
+        self, message: str, status_code: int | None = None, response: Any | None = None
+    ) -> None:
         super().__init__(message)
         self.status_code = status_code
         self.response = response
@@ -120,11 +129,13 @@ class OpenRouterAIServiceError(MindSwarmError):
 
 class OpenRouterAuthError(OpenRouterAIServiceError):
     """Raised for authentication errors (HTTP 401) with the OpenRouter API."""
+
     pass
 
 
 class OpenRouterRateLimitError(OpenRouterAIServiceError):
     """Raised for rate limit errors (HTTP 429) with the OpenRouter API."""
+
     pass
 
 
@@ -135,6 +146,8 @@ class OpenRouterConnectionError(MindSwarmError):
         original_exception: The original exception that caused this error.
     """
 
-    def __init__(self, message: str, original_exception: Optional[Exception] = None) -> None:
+    def __init__(
+        self, message: str, original_exception: Exception | None = None
+    ) -> None:
         super().__init__(message)
         self.original_exception = original_exception

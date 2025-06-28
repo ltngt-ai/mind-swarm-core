@@ -2,20 +2,23 @@
 """Test auth flow by creating a test user and logging in."""
 
 import asyncio
+
 from mindswarm.auth import AuthService, SecurityLevel
 
 
 async def test_auth():
     """Test the authentication flow."""
     auth_service = AuthService()
-    
+
     # Test user credentials
     username = "test@example.com"
     password = "TestPassword123!"
-    
+
     # 1. Register user
     print(f"Registering user: {username}")
-    success, message = auth_service.register_user(username, password, SecurityLevel.USER)
+    success, message = auth_service.register_user(
+        username, password, SecurityLevel.USER
+    )
     if success:
         print(f"✓ Registration successful: {message}")
     else:
@@ -25,7 +28,7 @@ async def test_auth():
             print("  (User already exists, continuing with login test)")
         else:
             return
-    
+
     # 2. Login
     print(f"\nAttempting login for: {username}")
     success, session, message = auth_service.login(username, password)
@@ -38,7 +41,7 @@ async def test_auth():
     else:
         print(f"✗ Login failed: {message}")
         return
-    
+
     # 3. Validate token
     print(f"\nValidating access token...")
     is_valid, user_info = auth_service.validate_token(session.auth_token)
@@ -48,7 +51,7 @@ async def test_auth():
     else:
         print(f"✗ Token validation failed")
         return
-    
+
     # 4. Refresh token
     print(f"\nRefreshing access token...")
     success, new_access, new_refresh = auth_service.refresh_token(session.refresh_token)
@@ -57,7 +60,7 @@ async def test_auth():
         print(f"  New access token: {new_access[:20]}...")
     else:
         print(f"✗ Token refresh failed")
-    
+
     print("\n✓ All auth tests passed!")
 
 

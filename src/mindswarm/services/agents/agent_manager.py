@@ -7,23 +7,28 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 
 import asyncio
 import pathlib
-from mindswarm.core.logging import get_logger
-from typing import Dict, Optional, Set, Any
-from datetime import datetime, timezone, timedelta
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from enum import Enum
+from typing import Any
 
-from mindswarm.services.agents.agent import Agent
-from mindswarm.services.agents.registry import AgentRegistry
-from mindswarm.services.ai_execution.ai_loop_manager import AILoopManager
-from mindswarm.services.ai_execution.ai_loop import AILoop
-from mindswarm.core.communication.mailbox import get_mailbox, Mail, MessagePriority, parse_email_address, make_email_address
-from mindswarm.core.communication.mail_result import MailSuccess, MailError
 from mindswarm.context.agent_context import AgentContext
-from mindswarm.services.agents.prompts import PromptSystem, PromptConfiguration
-from mindswarm.tools.tool_registry import get_tool_registry
-from mindswarm.core.logging import get_narrative_logger
 from mindswarm.core.ai_models import has_quirk
+from mindswarm.core.communication.mail_result import MailError, MailSuccess
+from mindswarm.core.communication.mailbox import (
+    Mail,
+    MessagePriority,
+    get_mailbox,
+    make_email_address,
+    parse_email_address,
+)
+from mindswarm.core.logging import get_logger, get_narrative_logger
+from mindswarm.services.agents.agent import Agent
+from mindswarm.services.agents.prompts import PromptConfiguration, PromptSystem
+from mindswarm.services.agents.registry import AgentRegistry
+from mindswarm.services.ai_execution.ai_loop import AILoop
+from mindswarm.services.ai_execution.ai_loop_manager import AILoopManager
+from mindswarm.tools.tool_registry import get_tool_registry
 
 logger = get_logger(__name__)
 
@@ -34,7 +39,8 @@ MAX_WAKE_ITERATIONS = 100
 
 class AgentState(Enum):
     """States an agent can be in."""
-    IDLE = "idle"      # Waiting for mail
+
+    IDLE = "idle"  # Waiting for mail
     ACTIVE = "active"  # Processing
     PAUSED = "paused"  # Paused for maintenance (e.g., context management)
     RESUMING = "resuming"  # Resuming from pause
@@ -44,6 +50,7 @@ class AgentState(Enum):
 @dataclass
 class AgentSession:
     """Represents an agent session following agent-first principles."""
+
     agent_id: str
     agent_type: str
     project_id: str
@@ -51,81 +58,91 @@ class AgentSession:
     ai_loop: AILoop
     context: AgentContext
     state: AgentState = AgentState.IDLE
-    background_task: Optional[asyncio.Task] = None
+    background_task: asyncio.Task | None = None
     created_at: datetime = field(default_factory=datetime.now)
     last_active: datetime = field(default_factory=datetime.now)
     last_mail_check: datetime = field(default_factory=datetime.now)
     error_count: int = 0
-    metadata: Dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
     is_complete: bool = False  # Agent has completed its purpose
-    completion_reason: Optional[str] = None  # Why the agent completed
+    completion_reason: str | None = None  # Why the agent completed
 
 
 class AgentManager:
     """Manages agent sessions following agent-first principles."""
-    
-    def __init__(self, config: Dict[str, Any], notification_callback=None, project_manager=None):
+
+    def __init__(
+        self, config: dict[str, Any], notification_callback=None, project_manager=None
+    ):
         self.config = config
         # Project-scoped agents: {project_id: {agent_id: session}}
-        self.sessions: Dict[str, Dict[str, AgentSession]] = {}
-        self._background_tasks: Set[asyncio.Task] = set()
+        self.sessions: dict[str, dict[str, AgentSession]] = {}
+        self._background_tasks: set[asyncio.Task] = set()
         self._running = False
-        
+
         # Notification callback for WebSocket events
         self._notification_callback = notification_callback
-        
+
         # Project manager reference
         self.project_manager = project_manager
-        
+
         # Initialize core components
         self._init_core_components()
-        
+
     def _init_core_components(self):
         """Initialize components following current architecture."""
         # Path manager - will be set per project when agents are created
         self.path_manager = None
-        
+
         # Agent registry
         from mindswarm.utils.path import PathManager
+
         temp_path_manager = PathManager("temp")
-        temp_path_manager._app_path = pathlib.Path(__file__).parent.parent.parent.parent.parent.resolve()
+        temp_path_manager._app_path = pathlib.Path(
+            __file__
+        ).parent.parent.parent.parent.parent.resolve()
         temp_path_manager._initialized = True
-        prompts_dir = temp_path_manager.app_path / 'prompts' / 'agents'
+        prompts_dir = temp_path_manager.app_path / "prompts" / "agents"
         self.agent_registry = AgentRegistry(prompts_dir)
-        logger.info(f"Loaded {len(self.agent_registry._agents)} agents from {prompts_dir}")
-        
+        logger.info(
+            f"Loaded {len(self.agent_registry._agents)} agents from {prompts_dir}"
+        )
+
         # Template registry for MindSwarm pattern
         from mindswarm.services.agents.template_registry import AgentTemplateRegistry
+
         self.template_registry = AgentTemplateRegistry(self.agent_registry)
-        
+
         # Prompt system with tools
         prompt_config = PromptConfiguration(self.config)
         self.tool_registry = get_tool_registry()
-        
+
         # Load tools from runtime system
         self._load_runtime_tools()
-        
-        logger.info(f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools")
-        
+
+        logger.info(
+            f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools"
+        )
+
         self.prompt_system = PromptSystem(prompt_config, self.tool_registry)
-        
+
         # AI Loop Manager - initialize with empty config dict
         # The config will come from agent definitions, not from runtime paths
         self.ai_loop_manager = AILoopManager({})
-        
+
         # Mailbox
         self.mailbox = get_mailbox()
-        
+
         # AGENT PATTERN: Register ourselves as the wake handler
         # ONLY the mailbox can wake agents, and it calls us to do it
         self.mailbox.set_agent_wake_handler(self._wake_agent_if_idle)
-        
-    def _resolve_agent_session(self, email_address: str) -> Optional[AgentSession]:
+
+    def _resolve_agent_session(self, email_address: str) -> AgentSession | None:
         """Resolve an email address to its session.
-        
+
         Args:
             email_address: Email like 'agent-51@project.local.mindswarm.ltngt.ai'
-            
+
         Returns:
             AgentSession if found, None otherwise
         """
@@ -135,47 +152,49 @@ class AgentManager:
                 return self.sessions[project_id][agent_id]
         except ValueError:
             logger.warning(f"Invalid email address: {email_address}")
-            
+
         return None
-        
+
     async def start(self):
         """Start the agent manager."""
         self._running = True
         logger.info("Agent manager started")
-        
+
     async def stop(self):
         """Stop all agents and cleanup."""
         self._running = False
-        
+
         # Stop all agent sessions
         all_sessions = []
         for project_agents in self.sessions.values():
             all_sessions.extend(project_agents.values())
-            
+
         for session in all_sessions:
             if session.background_task:
                 session.background_task.cancel()
-                
+
         # Wait for all tasks to complete
         await asyncio.gather(*self._background_tasks, return_exceptions=True)
-        
+
         logger.info("Agent manager stopped")
-        
-    async def create_agent(self, 
-                         project_id: str,
-                         agent_type: Optional[str] = None,
-                         instance_id: Optional[str] = None, 
-                         agent_id: Optional[str] = None,
-                         name: Optional[str] = None,
-                         aliases: Optional[Set[str]] = None,
-                         initial_mail: Optional[Mail] = None,
-                         template_vars: Optional[Dict[str, str]] = None) -> AgentSession:
+
+    async def create_agent(
+        self,
+        project_id: str,
+        agent_type: str | None = None,
+        instance_id: str | None = None,
+        agent_id: str | None = None,
+        name: str | None = None,
+        aliases: set[str] | None = None,
+        initial_mail: Mail | None = None,
+        template_vars: dict[str, str] | None = None,
+    ) -> AgentSession:
         """Create a new agent in IDLE state.
-        
+
         AGENT PATTERN: Agents are ALWAYS created in IDLE state.
         NO initial prompts, NO auto-start, NO state changes.
         If you want the agent to do something, send it mail via initial_mail.
-        
+
         Args:
             project_id: Project to create agent in
             agent_type: Type of agent to create
@@ -184,7 +203,7 @@ class AgentManager:
             name: Optional agent name
             aliases: Optional set of aliases
             initial_mail: Optional mail to send after creation
-            
+
         Returns:
             AgentSession in IDLE state
         """
@@ -194,87 +213,94 @@ class AgentManager:
                 agent_id = instance_id
             elif agent_type:
                 import uuid
+
                 agent_id = f"{agent_type}_{uuid.uuid4().hex[:8]}"
             else:
-                raise ValueError("Either agent_id, instance_id, or agent_type must be provided")
-                
+                raise ValueError(
+                    "Either agent_id, instance_id, or agent_type must be provided"
+                )
+
         # Check if already exists
         if project_id in self.sessions and agent_id in self.sessions[project_id]:
-            raise ValueError(f"Agent '{agent_id}' already exists in project '{project_id}'")
-            
+            raise ValueError(
+                f"Agent '{agent_id}' already exists in project '{project_id}'"
+            )
+
         # Get agent configuration using template registry which handles both type and ID
-        agent_info = self.template_registry.resolve_agent_info(agent_type=agent_type, agent_id=agent_id)
+        agent_info = self.template_registry.resolve_agent_info(
+            agent_type=agent_type, agent_id=agent_id
+        )
         if not agent_info:
-            raise ValueError(f"No configuration found for agent type '{agent_type or agent_id}'")
-            
+            raise ValueError(
+                f"No configuration found for agent type '{agent_type or agent_id}'"
+            )
+
         # Load agent prompt with identity variables
         system_prompt = await self._load_agent_prompt(
-            agent_info, 
-            template_vars or {},
-            agent_id=agent_id,
-            project_id=project_id
+            agent_info, template_vars or {}, agent_id=agent_id, project_id=project_id
         )
-        
+
         # Create agent context with project_id
         context = AgentContext(
-            agent_id=agent_id,
-            system_prompt=system_prompt,
-            project_id=project_id
+            agent_id=agent_id, system_prompt=system_prompt, project_id=project_id
         )
-        
+
         # Store all template vars in context metadata
         # This allows agents to access any contextual information
         if template_vars:
             for key, value in template_vars.items():
                 context.set_metadata(key, value)
-        
+
         # Apply context management configuration from agent info
         if agent_info and agent_info.context_management:
-            context.set_metadata('context_management', agent_info.context_management)
+            context.set_metadata("context_management", agent_info.context_management)
             logger.info(
                 f"Applied context management config to {agent_id}: {agent_info.context_management}",
-                extra={"agent_id": agent_id, "context_management": agent_info.context_management}
+                extra={
+                    "agent_id": agent_id,
+                    "context_management": agent_info.context_management,
+                },
             )
-        
+
         # Set created_at timestamp for context policy tracking
-        context.set_metadata('created_at', datetime.now(timezone.utc))
-                
+        context.set_metadata("created_at", datetime.now(timezone.utc))
+
         # Create AI loop with template_vars for context
         ai_loop = self.ai_loop_manager.get_or_create_ai_loop(
             agent_id=agent_id,
             agent_config=None,
             fallback_config=agent_info.ai_config or {},
             project_id=project_id,
-            template_vars=template_vars
+            template_vars=template_vars,
         )
-        
+
         # Create agent config
         from mindswarm.services.agents.config import AgentConfig
-        
+
         generation_params = {}
         if agent_info.ai_config:
-            generation_params = agent_info.ai_config.get('generation_params', {})
-            
+            generation_params = agent_info.ai_config.get("generation_params", {})
+
         agent_config = AgentConfig(
             description=agent_info.description,
             system_prompt=system_prompt,
             model_name=ai_loop.config.model_id,
             provider="openrouter",
             generation_params=generation_params,
-            api_settings={}
+            api_settings={},
         )
-        
+
         # Create agent
         agent = Agent(
             config=agent_config,
             context=context,
             ai_loop=ai_loop,
-            agent_registry_info=agent_info
+            agent_registry_info=agent_info,
         )
-        
+
         # Set mailbox service for dynamic prompt updates
         agent.set_mailbox_service(self.mailbox)
-        
+
         # AGENT PATTERN: Create session in IDLE state - NO EXCEPTIONS
         session = AgentSession(
             agent_id=agent_id,
@@ -288,15 +314,15 @@ class AgentManager:
                 "email": make_email_address(agent_id, project_id),
                 "agent_type": agent_type or agent_info.agent_type,
                 "template_id": agent_info.agent_id,
-                "instance_id": instance_id or agent_id
-            }
+                "instance_id": instance_id or agent_id,
+            },
         )
-        
+
         # Store session
         if project_id not in self.sessions:
             self.sessions[project_id] = {}
         self.sessions[project_id][agent_id] = session
-        
+
         # Register the agent's mailbox
         agent_email = make_email_address(agent_id, project_id)
         self.mailbox.register_mailbox(
@@ -307,113 +333,140 @@ class AgentManager:
                 "agent_type": agent_type or agent_info.role,
                 "template_id": agent_info.agent_id,
                 "instance_id": instance_id or agent_id,
-                "created_at": session.metadata.get("created_at")
-            }
+                "created_at": session.metadata.get("created_at"),
+            },
         )
         logger.info(f"Registered mailbox for agent: {agent_email}")
-        
+
         # Update project agent registry if project service is available
         try:
-            from mindswarm.services.service_registry import get_service_registry
             from mindswarm.services.project_service import ProjectService
-            
+            from mindswarm.services.service_registry import get_service_registry
+
             project_service = get_service_registry().get(ProjectService)
             if project_service:
                 # Determine agent category for registry
-                agent_category = "project_manager" if agent_type == "project_manager" else \
-                                "task_managers" if agent_type == "task_manager" else \
-                                "team_members"
-                
+                agent_category = (
+                    "project_manager"
+                    if agent_type == "project_manager"
+                    else (
+                        "task_managers"
+                        if agent_type == "task_manager"
+                        else "team_members"
+                    )
+                )
+
                 agent_data = {
                     "agent_id": agent_id,
                     "agent_type": agent_type or agent_info.role,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "state": session.state.value,
                     "template_id": agent_info.agent_id,
-                    "instance_id": instance_id or agent_id
+                    "instance_id": instance_id or agent_id,
                 }
-                
-                project_service.update_agent_registry(project_id, agent_category, agent_data)
-                logger.info(f"Updated project agent registry for {agent_id} in category {agent_category}")
+
+                project_service.update_agent_registry(
+                    project_id, agent_category, agent_data
+                )
+                logger.info(
+                    f"Updated project agent registry for {agent_id} in category {agent_category}"
+                )
         except Exception as e:
             logger.warning(f"Could not update project agent registry: {e}")
-        
+
         # Old alias-based registry removed - using email addresses only
-        
+
         # Log the system prompt for complete transparency
         narrative_logger = get_narrative_logger()
         narrative_logger.log_system_prompt(
-            agent_id=agent_id,
-            system_prompt=system_prompt,
-            agent_name=name or agent_id
+            agent_id=agent_id, system_prompt=system_prompt, agent_name=name or agent_id
         )
-        
+
         # Log model configuration
         model_name = None
         provider = None
         temperature = None
         max_tokens = None
         if agent_info.ai_config:
-            model_name = agent_info.ai_config.get('model_name') or agent_info.ai_config.get('model')
-            provider = agent_info.ai_config.get('provider', 'openrouter')  # Default to openrouter
-            temperature = agent_info.ai_config.get('temperature')
-            max_tokens = agent_info.ai_config.get('max_tokens')
-        
+            model_name = agent_info.ai_config.get(
+                "model_name"
+            ) or agent_info.ai_config.get("model")
+            provider = agent_info.ai_config.get(
+                "provider", "openrouter"
+            )  # Default to openrouter
+            temperature = agent_info.ai_config.get("temperature")
+            max_tokens = agent_info.ai_config.get("max_tokens")
+
         # Get model capabilities
         capabilities = None
         if model_name:
             from mindswarm.core.ai_models import get_ai_model_capabilities
+
             capabilities = get_ai_model_capabilities(model_name)
-        
+
         # Get context size information
         context_limit = None
         current_context_size = None
         context_usage_percentage = None
-        
+
         # Always try to get the model's context limit, even without context
         if model_name:
             try:
                 from mindswarm.model_registry import get_model_registry
+
                 registry = get_model_registry()
                 model_info = registry.get_model_info(model_name, provider)
                 if model_info:
                     context_limit = model_info.context_length
                     logger.debug(f"Got context limit for {model_name}: {context_limit}")
                 else:
-                    logger.debug(f"No model info found for {model_name} from {provider}")
-                        
+                    logger.debug(
+                        f"No model info found for {model_name} from {provider}"
+                    )
+
             except Exception as e:
                 logger.debug(f"Could not get model info from registry: {e}")
-        
+
         # If we have a context, get current usage
         if model_name and context:
             try:
-                from mindswarm.context.context_size_manager import get_context_size_manager
+                from mindswarm.context.context_size_manager import (
+                    get_context_size_manager,
+                )
                 from mindswarm.context.unified_context import UnifiedContext
-                
+
                 # Check if we have a UnifiedContext (newer agents)
-                if hasattr(context, '_context') and isinstance(context._context, UnifiedContext):
+                if hasattr(context, "_context") and isinstance(
+                    context._context, UnifiedContext
+                ):
                     size_manager = get_context_size_manager()
-                    size_info = size_manager.get_context_size_info(context._context, model_name, provider)
+                    size_info = size_manager.get_context_size_info(
+                        context._context, model_name, provider
+                    )
                     # Use the context limit from size_info if we didn't get it from registry
                     if not context_limit:
                         context_limit = size_info.model_context_limit
                     current_context_size = size_info.estimated_tokens
                     context_usage_percentage = size_info.usage_percentage
                 # Fallback for older AgentContext
-                elif hasattr(context, 'get_conversation_history'):
+                elif hasattr(context, "get_conversation_history"):
                     messages = context.get_conversation_history()
                     # Estimate based on message content
-                    total_chars = sum(len(msg.get("content", "")) + len(msg.get("role", "")) for msg in messages)
+                    total_chars = sum(
+                        len(msg.get("content", "")) + len(msg.get("role", ""))
+                        for msg in messages
+                    )
                     current_context_size = max(1, total_chars // 4)  # Simple estimation
-                    
+
                     # Calculate percentage if we have both values
                     if context_limit and current_context_size:
-                        context_usage_percentage = (current_context_size / context_limit) * 100
-                        
+                        context_usage_percentage = (
+                            current_context_size / context_limit
+                        ) * 100
+
             except Exception as e:
                 logger.debug(f"Could not get context size info for model config: {e}")
-        
+
         if model_name:
             narrative_logger.log_model_config(
                 agent_id=agent_id,
@@ -423,24 +476,26 @@ class AgentManager:
                 max_tokens=max_tokens,
                 capabilities=capabilities,
                 agent_name=name or agent_id,
-                context_limit=context_limit
+                context_limit=context_limit,
             )
-        
+
         # AGENT PATTERN: Start background processor but agent remains IDLE
         # The processor will wait for mail to wake the agent
         task = asyncio.create_task(self._agent_processor(session))
         session.background_task = task
         self._background_tasks.add(task)
         logger.info(f"Started background processor for agent {agent_id} in IDLE state")
-            
-        logger.info(f"Created agent '{agent_id}' in project '{project_id}' - waiting for mail")
-        
+
+        logger.info(
+            f"Created agent '{agent_id}' in project '{project_id}' - waiting for mail"
+        )
+
         # Schedule initial mail to be sent asynchronously if provided
         if initial_mail:
             logger.info(f"Scheduling initial mail for agent {agent_id}")
             # Ensure proper email address
             initial_mail.to_address = make_email_address(agent_id, project_id)
-            
+
             # Send initial mail in a fire-and-forget task to avoid blocking
             async def send_initial_mail_async():
                 """Send initial mail after a brief delay to ensure agent is fully initialized."""
@@ -449,64 +504,75 @@ class AgentManager:
                     await asyncio.sleep(0.1)
                     result = self.mailbox.send_mail(initial_mail)
                     if isinstance(result, MailError):
-                        logger.warning(f"Failed to send initial mail to agent {agent_id}: {result.message}")
+                        logger.warning(
+                            f"Failed to send initial mail to agent {agent_id}: {result.message}"
+                        )
                     else:
-                        logger.info(f"Successfully sent initial mail to agent {agent_id}")
+                        logger.info(
+                            f"Successfully sent initial mail to agent {agent_id}"
+                        )
                 except Exception as e:
                     logger.error(f"Error sending initial mail to agent {agent_id}: {e}")
-                    
+
             # Create task but don't await it - fire and forget
             task = asyncio.create_task(send_initial_mail_async())
             # Add to background tasks to prevent garbage collection
             self._background_tasks.add(task)
             task.add_done_callback(self._background_tasks.discard)
-        
+
         # Log agent creation
         try:
             from mindswarm.core.system_interaction_logger import log_agent_create
+
             log_agent_create(
                 agent_id=agent_id,
                 project_id=project_id,
                 agent_type=agent_type or agent_info.role,
-                created=True
+                created=True,
             )
         except Exception as e:
             logger.debug(f"Failed to log agent creation: {e}")
-        
+
         # Send notification
-        await self._send_notification("agent.created", {
-            "agent_id": agent_id,
-            "project_id": project_id,
-            "email": make_email_address(agent_id, project_id),
-            "background_processor": "running"
-        })
-        
+        await self._send_notification(
+            "agent.created",
+            {
+                "agent_id": agent_id,
+                "project_id": project_id,
+                "email": make_email_address(agent_id, project_id),
+                "background_processor": "running",
+            },
+        )
+
         # Agent is now fully created and registered in sessions
         # Note: Wake-on-unread-mail check is handled by the background processor
         # or by the initial mail sending task if initial_mail was provided
-        
+
         return session
-        
+
     async def _sync_agent_state(self, session: AgentSession):
         """Synchronize agent state to project.json.
-        
+
         This method updates the agent's state in the project registry
         whenever the agent's state changes. This enables agent resurrection
         after server restarts.
-        
+
         Args:
             session: The agent session to sync
         """
         try:
-            from mindswarm.services.service_registry import get_service_registry
-            from mindswarm.services.project_service import ProjectService
             from datetime import datetime, timezone
-            
+
+            from mindswarm.services.project_service import ProjectService
+            from mindswarm.services.service_registry import get_service_registry
+
             project_service = get_service_registry().get(ProjectService)
             if not project_service:
-                logger.debug(f"No project service available for state sync of agent {session.agent_id}")
+                logger.debug(
+                    f"No project service available for state sync of agent {session.agent_id}"
+                )
                 return
-                
+
             # Determine agent category
             agent_type = session.metadata.get("agent_type", session.agent_type)
             if agent_type == "project_manager":
@@ -515,21 +581,29 @@ class AgentManager:
                 agent_category = "task_managers"
             else:
                 agent_category = "team_members"
-                
+
             # Build agent data
             agent_data = {
                 "agent_id": session.agent_id,
                 "agent_type": agent_type,
-                "created_at": session.created_at.isoformat() if session.created_at else datetime.now(timezone.utc).isoformat(),
-                "last_active": session.last_active.isoformat() if session.last_active else datetime.now(timezone.utc).isoformat(),
+                "created_at": (
+                    session.created_at.isoformat()
+                    if session.created_at
+                    else datetime.now(timezone.utc).isoformat()
+                ),
+                "last_active": (
+                    session.last_active.isoformat()
+                    if session.last_active
+                    else datetime.now(timezone.utc).isoformat()
+                ),
                 "state": session.state.value,
                 "template_id": session.metadata.get("template_id", agent_type),
                 "instance_id": session.metadata.get("instance_id", session.agent_id),
                 "is_complete": session.is_complete,
                 "completion_reason": session.completion_reason,
-                "error_count": session.error_count
+                "error_count": session.error_count,
             }
-            
+
             # Add task-specific data for task managers
             if agent_category == "task_managers":
                 # Look for assigned tasks in metadata or context
@@ -538,9 +612,9 @@ class AgentManager:
                     assigned_tasks = session.context.assigned_tasks
                 elif "assigned_tasks" in session.metadata:
                     assigned_tasks = session.metadata["assigned_tasks"]
-                    
+
                 agent_data["assigned_tasks"] = assigned_tasks
-                
+
             # Add team assignment data for team members
             if agent_category == "team_members":
                 # Look for task assignments in metadata or context
@@ -549,141 +623,175 @@ class AgentManager:
                     assigned_tasks = session.context.assigned_tasks
                 elif "assigned_tasks" in session.metadata:
                     assigned_tasks = session.metadata["assigned_tasks"]
-                    
+
                 agent_data["assigned_tasks"] = assigned_tasks
-                
+
             # Add context metadata (e.g., task_id for task managers)
             # This ensures important context like task_id survives resurrection
-            if hasattr(session.context, '_metadata') and session.context._metadata:
+            if hasattr(session.context, "_metadata") and session.context._metadata:
                 # Include relevant context metadata
                 for key, value in session.context._metadata.items():
                     # Skip keys that are already in agent_data or are complex objects
-                    if key not in agent_data and isinstance(value, (str, int, float, bool, list)):
+                    if key not in agent_data and isinstance(
+                        value, (str, int, float, bool, list)
+                    ):
                         agent_data[key] = value
-                        logger.debug(f"Including context metadata in persistence: {key}={value}")
-                
+                        logger.debug(
+                            f"Including context metadata in persistence: {key}={value}"
+                        )
+
             # Update the project registry
             project_service.update_agent_registry(
-                session.project_id,
-                agent_category,
-                agent_data
+                session.project_id, agent_category, agent_data
             )
-            
-            logger.debug(f"Synced state for agent {session.agent_id} (state={session.state.value})")
-            
+
+            logger.debug(
+                f"Synced state for agent {session.agent_id} (state={session.state.value})"
+            )
+
         except Exception as e:
             # Don't fail the operation if sync fails
             logger.warning(f"Failed to sync agent state for {session.agent_id}: {e}")
-        
-    async def _load_agent_prompt(self, agent_info, template_vars: Dict[str, str] = None,
-                                agent_id: str = None, project_id: str = None) -> str:
+
+    async def _load_agent_prompt(
+        self,
+        agent_info,
+        template_vars: dict[str, str] = None,
+        agent_id: str = None,
+        project_id: str = None,
+    ) -> str:
         """Load agent prompt using the template system with core identity variables."""
         # Get model name from AI config
         model_name = None
         if agent_info.ai_config:
-            model_name = agent_info.ai_config.get('model_name') or agent_info.ai_config.get('model')
-        
+            model_name = agent_info.ai_config.get(
+                "model_name"
+            ) or agent_info.ai_config.get("model")
+
         # Build complete template variables including core identity
         from mindswarm.core.communication.mailbox import make_email_address
-        
+
         complete_vars = {
-            'agent_id': agent_id or 'unknown',
-            'agent_type': agent_info.agent_type,
-            'project_id': project_id or 'unknown',
-            'agent_email': make_email_address(agent_id, project_id) if agent_id and project_id else 'unknown@local.mindswarm.ltngt.ai'
+            "agent_id": agent_id or "unknown",
+            "agent_type": agent_info.agent_type,
+            "project_id": project_id or "unknown",
+            "agent_email": (
+                make_email_address(agent_id, project_id)
+                if agent_id and project_id
+                else "unknown@local.mindswarm.ltngt.ai"
+            ),
         }
-        
+
         # Add any provided template vars
         if template_vars:
             complete_vars.update(template_vars)
             # Special handling for user_email context
-            if 'user_email' in template_vars:
-                complete_vars['context_vars'] = f"\n## Context\nUser email: {template_vars['user_email']}"
-        
+            if "user_email" in template_vars:
+                complete_vars["context_vars"] = (
+                    f"\n## Context\nUser email: {template_vars['user_email']}"
+                )
+
         # Ensure context_vars has a default
-        if 'context_vars' not in complete_vars:
-            complete_vars['context_vars'] = ''
-        
+        if "context_vars" not in complete_vars:
+            complete_vars["context_vars"] = ""
+
         # Load knowledge packs if specified
         knowledge_packs = []
         project_rules = None
         task_rules = None
-        
+
         # Check for knowledge pack IDs in template vars
         if template_vars:
             try:
-                from mindswarm.services.knowledge_pack_service import get_knowledge_pack_service
+                from mindswarm.services.knowledge_pack_service import (
+                    get_knowledge_pack_service,
+                )
+
                 service = get_knowledge_pack_service()
             except Exception as e:
                 logger.warning(f"Could not initialize knowledge pack service: {e}")
                 service = None
-            
+
             # Add project path if available
-            if service and 'project_path' in template_vars:
+            if service and "project_path" in template_vars:
                 from pathlib import Path
-                service.add_project_path(Path(template_vars['project_path']))
-            
+
+                service.add_project_path(Path(template_vars["project_path"]))
+
             # Load specific packs if IDs provided
-            pack_ids = template_vars.get('knowledge_pack_ids', [])
+            pack_ids = template_vars.get("knowledge_pack_ids", [])
             if isinstance(pack_ids, str):
                 pack_ids = [pack_ids]
-            
+
             for pack_id in pack_ids:
                 try:
                     pack = await service.load_pack(pack_id)
                     if pack:
                         knowledge_packs.append(pack.to_prompt_content())
-                        logger.info(f"Loaded knowledge pack '{pack_id}' for agent {agent_id}")
+                        logger.info(
+                            f"Loaded knowledge pack '{pack_id}' for agent {agent_id}"
+                        )
                 except Exception as e:
                     logger.warning(f"Failed to load knowledge pack '{pack_id}': {e}")
-            
+
             # Load packs by tags if specified
-            pack_tags = template_vars.get('knowledge_tags', [])
+            pack_tags = template_vars.get("knowledge_tags", [])
             if pack_tags:
                 tagged_packs = service.get_packs_by_tags(pack_tags)
                 for pack in tagged_packs:
-                    if pack.to_prompt_content() not in knowledge_packs:  # Avoid duplicates
+                    if (
+                        pack.to_prompt_content() not in knowledge_packs
+                    ):  # Avoid duplicates
                         knowledge_packs.append(pack.to_prompt_content())
-                        logger.info(f"Loaded tagged pack '{pack.id}' for agent {agent_id}")
-            
+                        logger.info(
+                            f"Loaded tagged pack '{pack.id}' for agent {agent_id}"
+                        )
+
             # Check for agent-specific index pack (unless disabled)
-            if agent_info.agent_type and not template_vars.get('skip_index_pack'):
+            if agent_info.agent_type and not template_vars.get("skip_index_pack"):
                 index_pack = service.get_index_pack_for_agent(agent_info.agent_type)
                 if index_pack and index_pack.to_prompt_content() not in knowledge_packs:
                     # Add index pack at the beginning for easier navigation
                     knowledge_packs.insert(0, index_pack.to_prompt_content())
-                    logger.info(f"Loaded index pack for agent type '{agent_info.agent_type}'")
-            
+                    logger.info(
+                        f"Loaded index pack for agent type '{agent_info.agent_type}'"
+                    )
+
             # Extract project/task rules if provided
-            project_rules = template_vars.get('project_rules')
-            task_rules = template_vars.get('task_rules')
-        
+            project_rules = template_vars.get("project_rules")
+            task_rules = template_vars.get("task_rules")
+
         # Add knowledge components to template vars
-        complete_vars['knowledge_packs'] = knowledge_packs
-        complete_vars['project_rules'] = project_rules
-        complete_vars['task_rules'] = task_rules
-        
+        complete_vars["knowledge_packs"] = knowledge_packs
+        complete_vars["project_rules"] = project_rules
+        complete_vars["task_rules"] = task_rules
+
         # Check if agent has static_template defined
-        if hasattr(agent_info, 'static_template') and agent_info.static_template:
+        if hasattr(agent_info, "static_template") and agent_info.static_template:
             # Use the new template-based system
-            from mindswarm.services.agents.prompts.unified_template_engine import UnifiedTemplateEngine
-            
+            from mindswarm.services.agents.prompts.unified_template_engine import (
+                UnifiedTemplateEngine,
+            )
+
             # Get template engine (reuse from prompt_system if it has one)
-            if hasattr(self.prompt_system, '_template_engine'):
+            if hasattr(self.prompt_system, "_template_engine"):
                 template_engine = self.prompt_system._template_engine
             else:
                 # Create a new one
                 from mindswarm.utils.constants import TEMPLATES_DIR
+
                 template_dir = TEMPLATES_DIR
                 template_engine = UnifiedTemplateEngine(template_dir)
-            
+
             # Add shared components to context
-            complete_vars['shared_components'] = getattr(agent_info, 'shared_components', [])
-            complete_vars['tool_sets'] = getattr(agent_info, 'tool_sets', None)
-            complete_vars['model_name'] = model_name
-            
+            complete_vars["shared_components"] = getattr(
+                agent_info, "shared_components", []
+            )
+            complete_vars["tool_sets"] = getattr(agent_info, "tool_sets", None)
+            complete_vars["model_name"] = model_name
+
             # Build tools array from tool_sets for template
-            tool_sets = getattr(agent_info, 'tool_sets', None)
+            tool_sets = getattr(agent_info, "tool_sets", None)
             if self.tool_registry and tool_sets:
                 tools = []
                 for tool_set in tool_sets:
@@ -691,77 +799,85 @@ class AgentManager:
                     for tool in tool_instances:
                         # Extract tool parameters
                         parameters = {}
-                        if hasattr(tool, 'parameters_schema'):
+                        if hasattr(tool, "parameters_schema"):
                             schema = tool.parameters_schema
-                            if isinstance(schema, dict) and 'properties' in schema:
-                                required = schema.get('required', [])
-                                for param_name, param_info in schema['properties'].items():
+                            if isinstance(schema, dict) and "properties" in schema:
+                                required = schema.get("required", [])
+                                for param_name, param_info in schema[
+                                    "properties"
+                                ].items():
                                     parameters[param_name] = {
-                                        'description': param_info.get('description', ''),
-                                        'type': param_info.get('type', 'string'),
-                                        'required': param_name in required,
-                                        'default': param_info.get('default')
+                                        "description": param_info.get(
+                                            "description", ""
+                                        ),
+                                        "type": param_info.get("type", "string"),
+                                        "required": param_name in required,
+                                        "default": param_info.get("default"),
                                     }
-                        
-                        tools.append({
-                            'name': tool.name,
-                            'description': tool.description,
-                            'parameters': parameters,
-                            'category': getattr(tool, 'category', None),
-                            'tags': getattr(tool, 'tags', [])
-                        })
-                complete_vars['tools'] = tools
+
+                        tools.append(
+                            {
+                                "name": tool.name,
+                                "description": tool.description,
+                                "parameters": parameters,
+                                "category": getattr(tool, "category", None),
+                                "tags": getattr(tool, "tags", []),
+                            }
+                        )
+                complete_vars["tools"] = tools
             else:
-                complete_vars['tools'] = []
-            
+                complete_vars["tools"] = []
+
             # Render the static template
             try:
                 prompt = template_engine.render_static_prompt(
                     template_name=f"static/{agent_info.static_template}",
-                    context=complete_vars
+                    context=complete_vars,
                 )
                 return prompt
             except Exception as e:
-                logger.warning(f"Failed to render template {agent_info.static_template}: {e}")
+                logger.warning(
+                    f"Failed to render template {agent_info.static_template}: {e}"
+                )
                 # Fall back to old system
-        
+
         # Fall back to old YAML content-based system
-        agent_name = agent_info.prompt_file.replace('.yaml', '').replace('.prompt.md', '')
+        agent_name = agent_info.prompt_file.replace(".yaml", "").replace(
+            ".prompt.md", ""
+        )
         # Remove model_name from complete_vars if it exists to avoid duplicate parameter
-        fallback_vars = {k: v for k, v in complete_vars.items() if k != 'model_name'}
+        fallback_vars = {k: v for k, v in complete_vars.items() if k != "model_name"}
         prompt = self.prompt_system.get_formatted_prompt(
-            category='agents',
+            category="agents",
             name=agent_name,
             model_name=model_name,
-            agent_tool_sets=getattr(agent_info, 'tool_sets', None),
-            **fallback_vars
+            agent_tool_sets=getattr(agent_info, "tool_sets", None),
+            **fallback_vars,
         )
-        
+
         return prompt
-        
+
     async def _agent_processor(self, session: AgentSession):
         """
         Background processor for an agent following agent-first principles.
-        
+
         The agent has two states:
         - IDLE: Waiting for mail (checking periodically)
         - ACTIVE: Processing (agent decides when to return to IDLE)
         """
         logger.debug(f"Starting processor for agent {session.agent_id}")
-        
+
         # AGENT PATTERN: Agent starts IDLE - NO initial prompts or state changes
         # The agent will be woken by the mailbox when mail arrives
         narrative_logger = get_narrative_logger()
         narrative_logger.log_agent_awakening(
-            session.agent_id, 
-            session.agent_type, 
-            "Created and waiting for mail"
+            session.agent_id, session.agent_type, "Created and waiting for mail"
         )
-        
+
         try:
             while session.state != AgentState.STOPPED:
                 session.last_active = datetime.now()
-                
+
                 if session.state == AgentState.IDLE:
                     # AGENT PATTERN: IDLE agents just sleep
                     # They will be woken by the mailbox when mail arrives
@@ -780,33 +896,38 @@ class AgentManager:
                     session.state = AgentState.IDLE
                     await self._sync_agent_state(session)
                     logger.info(f"Agent {session.agent_id} resumed to IDLE state")
-                        
+
                 # Small delay to prevent tight loops
                 await asyncio.sleep(0.1)
-                
+
         except asyncio.CancelledError:
             logger.debug(f"Agent {session.agent_id} processor was cancelled")
             raise
         except Exception as e:
-            logger.error(f"Fatal error in agent {session.agent_id} processor: {e}", exc_info=True)
+            logger.error(
+                f"Fatal error in agent {session.agent_id} processor: {e}", exc_info=True
+            )
             session.error_count += 1
-            
-            await self._send_notification("agent.error", {
-                "agent_id": session.agent_id,
-                "project_id": session.project_id,
-                "error": str(e),
-                "error_count": session.error_count
-            })
+
+            await self._send_notification(
+                "agent.error",
+                {
+                    "agent_id": session.agent_id,
+                    "project_id": session.project_id,
+                    "error": str(e),
+                    "error_count": session.error_count,
+                },
+            )
         finally:
             session.state = AgentState.STOPPED
             logger.debug(f"Processor stopped for agent {session.agent_id}")
-            
+
     async def stop_agent(self, agent_identifier: str):
         """Stop an agent and clean up its resources."""
         session = self._resolve_agent_session(agent_identifier)
         if not session:
             raise ValueError(f"Agent '{agent_identifier}' not found")
-            
+
         # Cancel background task
         if session.background_task:
             session.background_task.cancel()
@@ -814,15 +935,15 @@ class AgentManager:
                 await session.background_task
             except asyncio.CancelledError:
                 pass
-                
+
         # Update state
         session.state = AgentState.STOPPED
         await self._sync_agent_state(session)
-        
+
         # Remove from sessions
         project_id = session.project_id
         agent_id = session.agent_id
-        
+
         # Unregister the agent's mailbox
         agent_email = session.metadata.get("email")
         if agent_email:
@@ -830,162 +951,177 @@ class AgentManager:
                 logger.info(f"Unregistered mailbox for agent: {agent_email}")
             else:
                 logger.warning(f"Failed to unregister mailbox for agent: {agent_email}")
-        
+
         if project_id in self.sessions and agent_id in self.sessions[project_id]:
             del self.sessions[project_id][agent_id]
             if not self.sessions[project_id]:
                 del self.sessions[project_id]
-                
+
         # Old alias-based registry removed - using email addresses only
-            
+
         logger.info(f"Stopped agent {agent_identifier}")
-        
-        await self._send_notification("agent.stopped", {
-            "agent_id": agent_id,
-            "project_id": project_id,
-            "email": make_email_address(agent_id, project_id)
-        })
-    
-    async def pause_agent(self, agent_id: str, project_id: str, reason: str = "Maintenance") -> bool:
+
+        await self._send_notification(
+            "agent.stopped",
+            {
+                "agent_id": agent_id,
+                "project_id": project_id,
+                "email": make_email_address(agent_id, project_id),
+            },
+        )
+
+    async def pause_agent(
+        self, agent_id: str, project_id: str, reason: str = "Maintenance"
+    ) -> bool:
         """
         Pause an agent for maintenance operations like context management.
-        
+
         Args:
             agent_id: The agent's ID
             project_id: The project ID
             reason: Reason for pausing
-            
+
         Returns:
             True if successfully paused, False otherwise
         """
         if project_id not in self.sessions or agent_id not in self.sessions[project_id]:
-            logger.warning(f"Cannot pause agent {agent_id} - not found in project {project_id}")
+            logger.warning(
+                f"Cannot pause agent {agent_id} - not found in project {project_id}"
+            )
             return False
-            
+
         session = self.sessions[project_id][agent_id]
-        
+
         # Can only pause agents that are IDLE or ACTIVE
         if session.state not in [AgentState.IDLE, AgentState.ACTIVE]:
-            logger.warning(f"Cannot pause agent {agent_id} in state {session.state.value}")
+            logger.warning(
+                f"Cannot pause agent {agent_id} in state {session.state.value}"
+            )
             return False
-        
+
         # Store pre-pause state and reason
-        session.metadata['pause_reason'] = reason
-        session.metadata['pre_pause_state'] = session.state.value
-        session.metadata['paused_at'] = datetime.now(timezone.utc).isoformat()
-        
+        session.metadata["pause_reason"] = reason
+        session.metadata["pre_pause_state"] = session.state.value
+        session.metadata["paused_at"] = datetime.now(timezone.utc).isoformat()
+
         # Transition to PAUSED
         previous_state = session.state.value
         session.state = AgentState.PAUSED
         await self._sync_agent_state(session)
-        
+
         # Log state change
         narrative_logger = get_narrative_logger()
         narrative_logger.log_agent_state_change(
-            agent_id,
-            previous_state,
-            "PAUSED",
-            f"Paused for: {reason}"
+            agent_id, previous_state, "PAUSED", f"Paused for: {reason}"
         )
-        
+
         logger.info(f"Paused agent {agent_id} (was {previous_state}) for: {reason}")
-        
+
         # Send notification
-        await self._send_notification("agent.paused", {
-            "agent_id": agent_id,
-            "project_id": project_id,
-            "email": make_email_address(agent_id, project_id),
-            "reason": reason,
-            "previous_state": previous_state
-        })
-        
+        await self._send_notification(
+            "agent.paused",
+            {
+                "agent_id": agent_id,
+                "project_id": project_id,
+                "email": make_email_address(agent_id, project_id),
+                "reason": reason,
+                "previous_state": previous_state,
+            },
+        )
+
         return True
-    
+
     async def resume_agent(self, agent_id: str, project_id: str) -> bool:
         """
         Resume a paused agent after maintenance operations.
-        
+
         Args:
             agent_id: The agent's ID
             project_id: The project ID
-            
+
         Returns:
             True if successfully resumed, False otherwise
         """
         if project_id not in self.sessions or agent_id not in self.sessions[project_id]:
-            logger.warning(f"Cannot resume agent {agent_id} - not found in project {project_id}")
+            logger.warning(
+                f"Cannot resume agent {agent_id} - not found in project {project_id}"
+            )
             return False
-            
+
         session = self.sessions[project_id][agent_id]
-        
+
         # Can only resume PAUSED agents
         if session.state != AgentState.PAUSED:
-            logger.warning(f"Cannot resume agent {agent_id} - not in PAUSED state (currently {session.state.value})")
+            logger.warning(
+                f"Cannot resume agent {agent_id} - not in PAUSED state (currently {session.state.value})"
+            )
             return False
-        
+
         # Get pause metadata
-        pause_reason = session.metadata.get('pause_reason', 'Unknown')
-        paused_at = session.metadata.get('paused_at')
-        
+        pause_reason = session.metadata.get("pause_reason", "Unknown")
+        paused_at = session.metadata.get("paused_at")
+
         # Clear pause metadata
-        session.metadata.pop('pause_reason', None)
-        session.metadata.pop('pre_pause_state', None)
-        session.metadata.pop('paused_at', None)
-        
+        session.metadata.pop("pause_reason", None)
+        session.metadata.pop("pre_pause_state", None)
+        session.metadata.pop("paused_at", None)
+
         # Transition to RESUMING (will go to IDLE in processor)
         session.state = AgentState.RESUMING
         await self._sync_agent_state(session)
-        
+
         # Calculate pause duration
         pause_duration = "unknown"
         if paused_at:
             try:
-                paused_time = datetime.fromisoformat(paused_at.replace('Z', '+00:00'))
+                paused_time = datetime.fromisoformat(paused_at.replace("Z", "+00:00"))
                 duration = datetime.now(timezone.utc) - paused_time
                 pause_duration = str(duration)
             except:
                 pass
-        
+
         # Log state change
         narrative_logger = get_narrative_logger()
         narrative_logger.log_agent_state_change(
-            agent_id,
-            "PAUSED", 
-            "RESUMING",
-            f"Resumed after {pause_duration}"
+            agent_id, "PAUSED", "RESUMING", f"Resumed after {pause_duration}"
         )
-        
+
         logger.info(f"Resumed agent {agent_id} after pause of {pause_duration}")
-        
+
         # Send notification
-        await self._send_notification("agent.resumed", {
-            "agent_id": agent_id,
-            "project_id": project_id,
-            "email": make_email_address(agent_id, project_id),
-            "pause_duration": pause_duration,
-            "pause_reason": pause_reason
-        })
-        
+        await self._send_notification(
+            "agent.resumed",
+            {
+                "agent_id": agent_id,
+                "project_id": project_id,
+                "email": make_email_address(agent_id, project_id),
+                "pause_duration": pause_duration,
+                "pause_reason": pause_reason,
+            },
+        )
+
         # Send resume notification mail to the agent
         resume_mail = Mail(
             from_address="context_manager@system.local.mindswarm.ltngt.ai",
             to_address=make_email_address(agent_id, project_id),
             subject="Context Management Complete",
             body=f"Your context has been optimized during the pause. Reason for pause: {pause_reason}. You may now continue with your tasks.",
-            priority=MessagePriority.NORMAL
+            priority=MessagePriority.NORMAL,
         )
         result = self.mailbox.send_mail(resume_mail)
-        
+
         if isinstance(result, MailSuccess):
             logger.info(f"Sent resume notification to {agent_id}")
         else:
-            logger.warning(f"Failed to send resume notification to {agent_id}: {result.message if hasattr(result, 'message') else 'Unknown error'}")
-        
+            logger.warning(
+                f"Failed to send resume notification to {agent_id}: {result.message if hasattr(result, 'message') else 'Unknown error'}"
+            )
+
         return True
-        
+
     async def mark_agent_complete(self, email_address: str, reason: str):
         """Mark an agent as complete when its purpose is fulfilled.
-        
+
         Args:
             email_address: Agent's email address
             reason: Why the agent is complete
@@ -994,119 +1130,123 @@ class AgentManager:
         if not session:
             logger.warning(f"Cannot mark agent '{email_address}' complete - not found")
             return
-            
+
         logger.info(f"Agent '{email_address}' marked complete: {reason}")
         session.is_complete = True
         session.completion_reason = reason
-        
+
         # Sync the completion state
         await self._sync_agent_state(session)
-        
+
         # Send notification
-        await self._send_notification("agent.complete", {
-            "agent_id": session.agent_id,
-            "project_id": session.project_id,
-            "email": email_address,
-            "reason": reason
-        })
-    
+        await self._send_notification(
+            "agent.complete",
+            {
+                "agent_id": session.agent_id,
+                "project_id": session.project_id,
+                "email": email_address,
+                "reason": reason,
+            },
+        )
+
     async def check_context_policy(self, agent_id: str, project_id: str) -> None:
         """
         Check if an agent's context should be reset based on its policy.
-        
+
         Args:
             agent_id: The agent's ID
             project_id: The project ID
         """
         if project_id not in self.sessions or agent_id not in self.sessions[project_id]:
             return
-            
+
         session = self.sessions[project_id][agent_id]
         context = session.context
-        
+
         # Get context management config from metadata
-        context_mgmt = context.get_metadata('context_management')
+        context_mgmt = context.get_metadata("context_management")
         if not context_mgmt:
             return
-            
-        strategy = context_mgmt.get('strategy', 'normal')
-        params = context_mgmt.get('parameters', {})
-        
+
+        strategy = context_mgmt.get("strategy", "normal")
+        params = context_mgmt.get("parameters", {})
+
         # Check based on strategy
         should_reset = False
         reason = ""
-        
-        if strategy == 'entries':
-            max_entries = params.get('max_entries')
+
+        if strategy == "entries":
+            max_entries = params.get("max_entries")
             if max_entries:
                 message_count = len(context.get_conversation_history())
                 if message_count > max_entries:
                     should_reset = True
                     reason = f"Max entries exceeded ({message_count} > {max_entries})"
-        
-        elif strategy == 'timed':
-            max_age_str = params.get('max_age')
+
+        elif strategy == "timed":
+            max_age_str = params.get("max_age")
             if max_age_str:
                 # Parse duration string (e.g., "2m", "1h", "7d")
                 import re
-                match = re.match(r'(\d+)([mhd])', max_age_str)
+
+                match = re.match(r"(\d+)([mhd])", max_age_str)
                 if match:
                     value = int(match.group(1))
                     unit = match.group(2)
-                    
-                    if unit == 'm':
+
+                    if unit == "m":
                         max_age = timedelta(minutes=value)
-                    elif unit == 'h':
+                    elif unit == "h":
                         max_age = timedelta(hours=value)
-                    elif unit == 'd':
+                    elif unit == "d":
                         max_age = timedelta(days=value)
-                    
-                    created_at = context.get_metadata('created_at')
+
+                    created_at = context.get_metadata("created_at")
                     if created_at:
                         if isinstance(created_at, str):
-                            created_at = datetime.fromisoformat(created_at.replace('Z', '+00:00'))
+                            created_at = datetime.fromisoformat(
+                                created_at.replace("Z", "+00:00")
+                            )
                         age = datetime.now(timezone.utc) - created_at
                         if age > max_age:
                             should_reset = True
                             reason = f"Max age exceeded ({age} > {max_age})"
-        
+
         # Perform reset if needed
         if should_reset:
             logger.info(
                 f"Resetting context for {agent_id} based on {strategy} strategy",
-                extra={
-                    "agent_id": agent_id,
-                    "strategy": strategy,
-                    "reason": reason
-                }
+                extra={"agent_id": agent_id, "strategy": strategy, "reason": reason},
             )
-            
+
             # Log to narrative
             narrative_logger = get_narrative_logger()
             narrative_logger.log_context_event(
                 agent_id,
-                'reset',
+                "reset",
                 {
-                    'agent_type': session.agent_type,
-                    'message_count': len(context.get_conversation_history()),
-                    'reset_count': context.get_metadata('reset_count', 0) + 1,
-                    'reason': reason
+                    "agent_type": session.agent_type,
+                    "message_count": len(context.get_conversation_history()),
+                    "reset_count": context.get_metadata("reset_count", 0) + 1,
+                    "reason": reason,
                 },
-                agent_id  # agent_id is the name
+                agent_id,  # agent_id is the name
             )
-            
+
             # Clear messages and update metadata
             context.clear_messages()
-            context.set_metadata('reset_count', context.get_metadata('reset_count', 0) + 1)
-            context.set_metadata('last_reset', datetime.now(timezone.utc).isoformat())
-            context.set_metadata('created_at', datetime.now(timezone.utc))
-    
+            context.set_metadata(
+                "reset_count", context.get_metadata("reset_count", 0) + 1
+            )
+            context.set_metadata("last_reset", datetime.now(timezone.utc).isoformat())
+            context.set_metadata("created_at", datetime.now(timezone.utc))
+
     async def _wake_agent_if_idle(self, email_address: str):
         """Wake an IDLE agent with the standard prompt.
-        
+
         AGENT PATTERN: This is called by the mailbox when mail arrives.
         ONLY wake IDLE agents. ONLY use the standard prompt.
-        
+
         Args:
             email_address: Agent's email address
         """
@@ -1114,87 +1254,93 @@ class AgentManager:
         if not session:
             logger.warning(f"Cannot wake agent '{email_address}' - not found")
             return
-            
+
         # Don't wake agents that have completed their purpose
         if session.is_complete:
-            logger.info(f"Agent '{email_address}' is complete ({session.completion_reason}) - not waking")
+            logger.info(
+                f"Agent '{email_address}' is complete ({session.completion_reason}) - not waking"
+            )
             return
-            
+
         if session.state == AgentState.PAUSED:
             logger.info(f"Agent '{email_address}' is PAUSED - not waking until resumed")
             return
-        
+
         # Check context policy before waking
         await self.check_context_policy(session.agent_id, session.project_id)
-            
+
         if session.state != AgentState.IDLE:
-            logger.debug(f"Agent '{email_address}' is not IDLE (state={session.state.value}), no wake needed")
+            logger.debug(
+                f"Agent '{email_address}' is not IDLE (state={session.state.value}), no wake needed"
+            )
             return
-            
+
         logger.info(f"Waking IDLE agent '{email_address}' - mail has arrived")
-        
+
         # AGENT PATTERN: Transition to ACTIVE and give standard prompt
         session.state = AgentState.ACTIVE
         await self._sync_agent_state(session)
-        
+
         narrative_logger = get_narrative_logger()
         narrative_logger.log_agent_state_change(
-            session.agent_id,
-            "IDLE",
-            "ACTIVE", 
-            "Mail arrived - waking up"
+            session.agent_id, "IDLE", "ACTIVE", "Mail arrived - waking up"
         )
-        
+
         # AGENT PATTERN: Check if model needs continuation markers
         model_name = None
-        if session.agent.config and hasattr(session.agent.config, 'model_name'):
+        if session.agent.config and hasattr(session.agent.config, "model_name"):
             model_name = session.agent.config.model_name
-        
+
         # Determine wake prompt based on model quirks
-        uses_empty = model_name and has_quirk(model_name, 'uses_empty_for_continuation')
-        
+        uses_empty = model_name and has_quirk(model_name, "uses_empty_for_continuation")
+
         # AGENT PATTERN: ALWAYS use this exact prompt when waking agents
         wake_prompt = "You have mail"
         # Default to explicit marker, use empty only for models with the quirk
-        continuation_prompt = "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
-        
+        continuation_prompt = (
+            "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
+        )
+
         # Continue processing while agent wants to continue
         max_iterations = MAX_WAKE_ITERATIONS
         iteration = 0
-        
+
         while iteration < max_iterations:
             iteration += 1
             narrative_logger.log_agent_prompt(session.agent_id, wake_prompt)
-            
+
             try:
                 # Process the wake prompt
                 result = await session.agent.process_message(wake_prompt)
-                
+
                 # Log agent's internal monologue
                 if result:
                     if isinstance(result, dict):
-                        # Note: The API returns this as 'response' but in MindSwarm 
+                        # Note: The API returns this as 'response' but in MindSwarm
                         # this is the agent's internal monologue/thinking, not a "response"
-                        monologue = result.get('response', str(result))
-                        
+                        monologue = result.get("response", str(result))
+
                         # Extract token usage information if available
-                        token_usage = result.get('usage')
+                        token_usage = result.get("usage")
                     else:
                         monologue = str(result)
                         token_usage = None
-                    
+
                     # Log full monologue without truncation for debugging
-                    narrative_logger.log_agent_monologue(session.agent_id, monologue, 
-                                                       agent_name=session.metadata.get('name'),
-                                                       token_usage=token_usage)
-                    
+                    narrative_logger.log_agent_monologue(
+                        session.agent_id,
+                        monologue,
+                        agent_name=session.metadata.get("name"),
+                        token_usage=token_usage,
+                    )
+
                 # Check if agent decided to stop (finish processing)
                 if result and isinstance(result, dict):
-                    finish_reason = result.get('finish_reason', '')
-                    agent_state = result.get('agent_state', 'IDLE')
-                    
+                    finish_reason = result.get("finish_reason", "")
+                    agent_state = result.get("agent_state", "IDLE")
+
                     # Only go idle if finish_reason is 'stop' AND agent didn't say CONTINUE
-                    if finish_reason == 'stop' and agent_state != 'CONTINUE':
+                    if finish_reason == "stop" and agent_state != "CONTINUE":
                         # Agent has finished processing, return to IDLE
                         session.state = AgentState.IDLE
                         await self._sync_agent_state(session)
@@ -1202,27 +1348,31 @@ class AgentManager:
                             session.agent_id,
                             "ACTIVE",
                             "IDLE",
-                            "Finished processing - waiting for mail"
+                            "Finished processing - waiting for mail",
                         )
                         logger.info(f"Agent '{email_address}' returned to IDLE state")
-                        
+
                         # Check for race condition - if mail arrived while processing, wake again
                         self._check_and_wake_agent_if_mail_exists(email_address)
                         break  # Exit the loop
-                    elif agent_state == 'CONTINUE':
+                    elif agent_state == "CONTINUE":
                         # Agent wants to continue
-                        logger.info(f"Agent '{email_address}' wants to CONTINUE (iteration {iteration})")
+                        logger.info(
+                            f"Agent '{email_address}' wants to CONTINUE (iteration {iteration})"
+                        )
                         narrative_logger.log_agent_state_change(
                             session.agent_id,
                             "ACTIVE",
                             "ACTIVE",
-                            f"Continuing to process (iteration {iteration + 1})"
+                            f"Continuing to process (iteration {iteration + 1})",
                         )
                         # Use continuation prompt for next iteration
                         wake_prompt = continuation_prompt
                     else:
                         # No explicit CONTINUE but finish_reason isn't 'stop'
-                        logger.info(f"Agent '{email_address}' staying ACTIVE (finish_reason={finish_reason})")
+                        logger.info(
+                            f"Agent '{email_address}' staying ACTIVE (finish_reason={finish_reason})"
+                        )
                         # For now, treat this as done to avoid infinite loops
                         session.state = AgentState.IDLE
                         await self._sync_agent_state(session)
@@ -1230,7 +1380,7 @@ class AgentManager:
                             session.agent_id,
                             "ACTIVE",
                             "IDLE",
-                            "No explicit state, defaulting to IDLE"
+                            "No explicit state, defaulting to IDLE",
                         )
                         self._check_and_wake_agent_if_mail_exists(email_address)
                         break
@@ -1242,78 +1392,94 @@ class AgentManager:
                         session.agent_id,
                         "ACTIVE",
                         "IDLE",
-                        "No valid result - going idle"
+                        "No valid result - going idle",
                     )
                     break
-                    
+
             except Exception as e:
-                logger.error(f"Error in wake iteration {iteration} for '{email_address}': {e}")
-                narrative_logger.log_error(session.agent_id, f"Failed to process wake prompt (iteration {iteration}): {e}")
+                logger.error(
+                    f"Error in wake iteration {iteration} for '{email_address}': {e}"
+                )
+                narrative_logger.log_error(
+                    session.agent_id,
+                    f"Failed to process wake prompt (iteration {iteration}): {e}",
+                )
                 # On error, return to IDLE so agent can be woken again
                 session.state = AgentState.IDLE
                 await self._sync_agent_state(session)
                 narrative_logger.log_agent_state_change(
                     session.agent_id,
-                    "ACTIVE", 
+                    "ACTIVE",
                     "IDLE",
-                    "Error occurred - returning to idle"
+                    "Error occurred - returning to idle",
                 )
                 # Check for race condition even after error
                 self._check_and_wake_agent_if_mail_exists(email_address)
                 break
-        
+
         if iteration >= max_iterations:
-            logger.error(f"Agent '{email_address}' exceeded maximum wake iterations ({max_iterations})")
+            logger.error(
+                f"Agent '{email_address}' exceeded maximum wake iterations ({max_iterations})"
+            )
             session.state = AgentState.STOPPED
             await self._sync_agent_state(session)
             narrative_logger.log_agent_state_change(
                 session.agent_id,
                 "ACTIVE",
                 "STOPPED",
-                f"FATAL: Exceeded max iterations ({max_iterations}) - stopping agent"
+                f"FATAL: Exceeded max iterations ({max_iterations}) - stopping agent",
             )
-            
+
             # Send error notification
-            await self._send_notification("agent.fatal_error", {
-                "agent_id": session.agent_id,
-                "project_id": session.project_id,
-                "error": f"Exceeded maximum iterations ({max_iterations})",
-                "email": email_address
-            })
-            
+            await self._send_notification(
+                "agent.fatal_error",
+                {
+                    "agent_id": session.agent_id,
+                    "project_id": session.project_id,
+                    "error": f"Exceeded maximum iterations ({max_iterations})",
+                    "email": email_address,
+                },
+            )
+
         return
-    
+
     def _check_and_wake_agent_if_mail_exists(self, email_address: str) -> None:
         """
         Check if agent has unread mail and wake them if they do.
-        
+
         This helper prevents race conditions where mail arrives just as
         an agent is transitioning to IDLE state.
-        
+
         Args:
             email_address: The agent's email address
         """
         mailbox = get_mailbox()
         unread_count = mailbox.get_unread_count(email_address)
-        logger.info(f"[RACE_CHECK] Checking unread mail for '{email_address}': unread_count={unread_count}")
-        
+        logger.info(
+            f"[RACE_CHECK] Checking unread mail for '{email_address}': unread_count={unread_count}"
+        )
+
         if mailbox.has_unread_mail(email_address):
-            logger.info(f"[RACE_CHECK] Agent '{email_address}' has {unread_count} unread mail - waking immediately")
-            
+            logger.info(
+                f"[RACE_CHECK] Agent '{email_address}' has {unread_count} unread mail - waking immediately"
+            )
+
             # Create wake task - no pending tracking needed since we check agent state in _wake_agent_if_idle
             async def wake_task():
                 logger.info(f"[RACE_CHECK] Executing wake for '{email_address}'")
                 await self._wake_agent_if_idle(email_address)
                 logger.info(f"[RACE_CHECK] Wake completed for '{email_address}'")
-                    
+
             asyncio.create_task(wake_task())
         else:
-            logger.info(f"[RACE_CHECK] No unread mail for '{email_address}' - not waking")
-    
-    def get_agent_states(self) -> Dict[str, Dict[str, Any]]:
+            logger.info(
+                f"[RACE_CHECK] No unread mail for '{email_address}' - not waking"
+            )
+
+    def get_agent_states(self) -> dict[str, dict[str, Any]]:
         """Get current state of all agents."""
         states = {}
-        
+
         for project_id, agents in self.sessions.items():
             for agent_id, session in agents.items():
                 email = make_email_address(agent_id, project_id)
@@ -1326,28 +1492,29 @@ class AgentManager:
                     "agent_type": session.metadata.get("agent_type", "unknown"),
                     "project_id": project_id,
                     "agent_id": agent_id,
-                    "email": email
+                    "email": email,
                 }
-                
+
         return states
-    
+
     def _load_runtime_tools(self):
         """Load tools from the runtime system into the tool registry."""
         try:
             # The config contains runtime_paths (list of Path objects)
             runtime_paths = self.config if isinstance(self.config, list) else []
-            
+
             if not runtime_paths:
                 logger.warning("No runtime paths configured for tool loading")
                 return
-            
+
             # Create runtime loader
             from mindswarm.runtime.loader import RuntimeLoader
+
             runtime_loader = RuntimeLoader(runtime_paths)
-            
+
             # Load tools from runtime
             loaded_tools = runtime_loader.load_tools()
-            
+
             # Convert loaded tools to BaseTool instances and register them
             for tool_name, loaded_component in loaded_tools.items():
                 try:
@@ -1357,60 +1524,67 @@ class AgentManager:
                         logger.debug(f"Registered runtime tool: {tool_name}")
                 except Exception as e:
                     logger.warning(f"Failed to register runtime tool {tool_name}: {e}")
-                    
+
             logger.info(f"Loaded {len(loaded_tools)} tools from runtime system")
-            
+
         except Exception as e:
             logger.error(f"Failed to load runtime tools: {e}")
-    
+
     def _create_tool_instance(self, loaded_component):
         """Create a BaseTool instance from a loaded component."""
         try:
             # For Python-based tools, try to load the module and find the tool class
-            if loaded_component.data.get("_has_implementation") and loaded_component.data.get("_python_path"):
+            if loaded_component.data.get(
+                "_has_implementation"
+            ) and loaded_component.data.get("_python_path"):
                 return self._create_python_tool_instance(loaded_component)
             else:
-                logger.warning(f"Tool {loaded_component.id} has no Python implementation")
+                logger.warning(
+                    f"Tool {loaded_component.id} has no Python implementation"
+                )
                 return None
         except Exception as e:
             logger.error(f"Error creating tool instance for {loaded_component.id}: {e}")
             return None
-    
+
     def _create_python_tool_instance(self, loaded_component):
         """Create a tool instance from a Python module."""
         import importlib.util
         import sys
         from pathlib import Path
-        
+
         python_path = loaded_component.data.get("_python_path")
         if not python_path:
             return None
-            
+
         try:
             # Create a module name based on the path
             module_path = Path(python_path)
             module_name = f"runtime_tool_{module_path.stem}"
-            
+
             # Load the module
             spec = importlib.util.spec_from_file_location(module_name, python_path)
             if not spec or not spec.loader:
                 logger.error(f"Could not create spec for {python_path}")
                 return None
-                
+
             module = importlib.util.module_from_spec(spec)
             sys.modules[module_name] = module
             spec.loader.exec_module(module)
-            
+
             # Find BaseTool subclasses in the module
             from mindswarm.tools.base_tool import BaseTool
+
             for attr_name in dir(module):
                 attr = getattr(module, attr_name)
-                if (isinstance(attr, type) and 
-                    issubclass(attr, BaseTool) and 
-                    attr != BaseTool):
+                if (
+                    isinstance(attr, type)
+                    and issubclass(attr, BaseTool)
+                    and attr != BaseTool
+                ):
                     # Found a tool class, instantiate it
                     tool_instance = attr()
-                    
+
                     # Inject YAML metadata from the loaded component
                     yaml_path = loaded_component.data.get("_source_path")
                     if yaml_path:
@@ -1418,22 +1592,24 @@ class AgentManager:
                         # Extract YAML metadata from the loaded component data
                         yaml_metadata = {}
                         for key, value in loaded_component.data.items():
-                            if not key.startswith('_'):  # Skip internal fields
+                            if not key.startswith("_"):  # Skip internal fields
                                 yaml_metadata[key] = value
                         tool_instance._yaml_metadata = yaml_metadata
-                        logger.debug(f"Injected YAML metadata for {tool_instance.name} from {yaml_path}")
-                    
+                        logger.debug(
+                            f"Injected YAML metadata for {tool_instance.name} from {yaml_path}"
+                        )
+
                     logger.debug(f"Created tool instance: {tool_instance.name}")
                     return tool_instance
-            
+
             logger.warning(f"No BaseTool subclass found in {python_path}")
             return None
-            
+
         except Exception as e:
             logger.error(f"Error loading Python tool from {python_path}: {e}")
             return None
-        
-    async def _send_notification(self, method: str, params: Dict[str, Any]):
+
+    async def _send_notification(self, method: str, params: dict[str, Any]):
         """Send a notification via the callback if available."""
         logger.debug(f"Attempting to send notification: {method}")
         if self._notification_callback:
@@ -1448,10 +1624,10 @@ class AgentManager:
 
 
 # Global agent manager instance
-_agent_manager_instance: Optional[AgentManager] = None
+_agent_manager_instance: AgentManager | None = None
 
 
-def get_agent_manager() -> Optional[AgentManager]:
+def get_agent_manager() -> AgentManager | None:
     """Get the global agent manager instance."""
     return _agent_manager_instance
 

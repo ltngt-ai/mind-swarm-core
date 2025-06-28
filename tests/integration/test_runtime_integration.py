@@ -196,10 +196,10 @@ class TestRuntimeIntegration:
 
         # Check that components are LoadedComponent objects
         for agent_id, agent_comp in result["agents"].items():
-            assert hasattr(agent_comp, 'id')
-            assert hasattr(agent_comp, 'type')
-            assert hasattr(agent_comp, 'data')
-            assert hasattr(agent_comp, 'validation')
+            assert hasattr(agent_comp, "id")
+            assert hasattr(agent_comp, "type")
+            assert hasattr(agent_comp, "data")
+            assert hasattr(agent_comp, "validation")
             assert agent_comp.validation.valid is True
 
     def test_runtime_registry_integration(self, runtime_path):
@@ -236,7 +236,10 @@ class TestRuntimeIntegration:
 
             # Check for expected warnings
             warning_text = " ".join(validation.warnings)
-            assert "system prompt" in warning_text.lower() or "tools" in warning_text.lower()
+            assert (
+                "system prompt" in warning_text.lower()
+                or "tools" in warning_text.lower()
+            )
 
     def test_component_metadata_preservation(self, runtime_loader):
         """Test that component metadata is preserved during loading."""
@@ -309,7 +312,10 @@ class TestAsyncRuntimeIntegration:
         loaders = [RuntimeLoader([runtime_path]) for _ in range(3)]
 
         # Load concurrently
-        tasks = [asyncio.create_task(asyncio.to_thread(loader.load_all)) for loader in loaders]
+        tasks = [
+            asyncio.create_task(asyncio.to_thread(loader.load_all))
+            for loader in loaders
+        ]
         results = await asyncio.gather(*tasks)
 
         # All should succeed and have same results

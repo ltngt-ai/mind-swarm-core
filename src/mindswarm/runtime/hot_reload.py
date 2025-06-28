@@ -11,7 +11,6 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path
-from typing import Optional
 
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
@@ -23,6 +22,7 @@ logger = get_logger(__name__)
 
 class ChangeType(Enum):
     """Types of file system changes."""
+
     CREATED = "created"
     MODIFIED = "modified"
     DELETED = "deleted"
@@ -31,6 +31,7 @@ class ChangeType(Enum):
 @dataclass
 class ComponentChange:
     """Represents a change to a runtime component."""
+
     component_type: str  # agent, tool, template, etc.
     component_id: str
     file_path: Path
@@ -53,14 +54,14 @@ class RuntimeWatcher(FileSystemEventHandler):
         self.callback = callback
         self.debounce_delay = 0.5  # 500ms debounce
         self.pending_changes: dict[str, ComponentChange] = {}
-        self.debounce_timer: Optional[threading.Timer] = None
+        self.debounce_timer: threading.Timer | None = None
 
         # Component type directories to watch
         self.component_dirs = {
             "agent_types": self.runtime_path / "agent_types",
-            "tools": self.runtime_path / "tools", 
+            "tools": self.runtime_path / "tools",
             "templates": self.runtime_path / "templates",
-            "knowledge_packs": self.runtime_path / "knowledge_packs"
+            "knowledge_packs": self.runtime_path / "knowledge_packs",
         }
 
         logger.info(f"Runtime watcher initialized for {runtime_path}")
@@ -89,11 +90,11 @@ class RuntimeWatcher(FileSystemEventHandler):
     def _handle_change(self, file_path: Path, change_type: ChangeType):
         """Handle a file system change with debouncing."""
         # Only process YAML files
-        if file_path.suffix not in ['.yaml', '.yml']:
+        if file_path.suffix not in [".yaml", ".yml"]:
             return
 
         # Skip schema files
-        if file_path.name in ['schema.yaml', 'schema.yml']:
+        if file_path.name in ["schema.yaml", "schema.yml"]:
             return
 
         # Determine component type and ID
@@ -109,7 +110,7 @@ class RuntimeWatcher(FileSystemEventHandler):
             component_id=component_id,
             file_path=file_path,
             change_type=change_type,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         # Use file path as key for debouncing
@@ -121,14 +122,13 @@ class RuntimeWatcher(FileSystemEventHandler):
             self.debounce_timer.cancel()
 
         self.debounce_timer = threading.Timer(
-            self.debounce_delay,
-            self._process_pending_changes
+            self.debounce_delay, self._process_pending_changes
         )
         self.debounce_timer.start()
 
         logger.debug(f"Detected {change_type.value}: {component_type}/{component_id}")
 
-    def _get_component_info(self, file_path: Path) -> Optional[tuple[str, str]]:
+    def _get_component_info(self, file_path: Path) -> tuple[str, str] | None:
         """
         Extract component type and ID from file path.
 
@@ -151,7 +151,7 @@ class RuntimeWatcher(FileSystemEventHandler):
             # Component ID is filename without extension
             component_id = file_path.stem
 
-            return component_type.rstrip('s'), component_id  # Remove plural from type
+            return component_type.rstrip("s"), component_id  # Remove plural from type
 
         except ValueError:
             # Path is not relative to runtime directory
@@ -204,7 +204,7 @@ class HotReloader:
             callback: Function that takes a ComponentChange
         """
         self.reload_callbacks.append(callback)
-        callback_name = getattr(callback, '__name__', str(callback))
+        callback_name = getattr(callback, "__name__", str(callback))
         logger.debug(f"Added reload callback: {callback_name}")
 
     def start_watching(self):
@@ -250,13 +250,15 @@ class HotReloader:
 
     def _on_component_change(self, change: ComponentChange):
         """Handle component change by notifying all callbacks."""
-        logger.info(f"Component {change.change_type.value}: {change.component_type}/{change.component_id}")
+        logger.info(
+            f"Component {change.change_type.value}: {change.component_type}/{change.component_id}"
+        )
 
         for callback in self.reload_callbacks:
             try:
                 callback(change)
             except Exception as e:
-                callback_name = getattr(callback, '__name__', str(callback))
+                callback_name = getattr(callback, "__name__", str(callback))
                 logger.error(f"Error in reload callback {callback_name}: {e}")
 
     def __enter__(self):
@@ -288,7 +290,7 @@ class ComponentReloadManager:
             "agent": self._reload_agent,
             "tool": self._reload_tool,
             "template": self._reload_template,
-            "knowledge_pack": self._reload_knowledge_pack
+            "knowledge_pack": self._reload_knowledge_pack,
         }
 
         logger.info("Component reload manager initialized")
@@ -315,7 +317,9 @@ class ComponentReloadManager:
                 strategy(change)
 
         except Exception as e:
-            logger.error(f"Failed to reload {component_type} {change.component_id}: {e}")
+            logger.error(
+                f"Failed to reload {component_type} {change.component_id}: {e}"
+            )
 
     def _reload_agent(self, change: ComponentChange):
         """Reload a specific agent."""
@@ -338,10 +342,12 @@ class ComponentReloadManager:
                 # Log agent details
                 agent_comp = agents[agent_id]
                 agent_data = agent_comp.data
-                logger.info(f"Agent {agent_id} details:",
-                           display_name=agent_data.get('display_name'),
-                           agent_type=agent_data.get('agent_type'),
-                           template=agent_data.get('static_template'))
+                logger.info(
+                    f"Agent {agent_id} details:",
+                    display_name=agent_data.get("display_name"),
+                    agent_type=agent_data.get("agent_type"),
+                    template=agent_data.get("static_template"),
+                )
             else:
                 logger.warning(f"Agent {agent_id} not found after reload")
 

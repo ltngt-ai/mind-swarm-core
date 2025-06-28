@@ -31,7 +31,7 @@ class TestComponentChange:
             component_id="test-agent",
             file_path=Path("/test/agent.yaml"),
             change_type=ChangeType.MODIFIED,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         assert change.component_type == "agent"
@@ -196,7 +196,7 @@ class TestComponentReloadManager:
         mock_agent_comp.data = {
             "display_name": "Test Agent",
             "agent_type": "test",
-            "static_template": "static/agents/test.j2"
+            "static_template": "static/agents/test.j2",
         }
         mock_loader.load_agents.return_value = {"test-agent": mock_agent_comp}
 
@@ -206,7 +206,7 @@ class TestComponentReloadManager:
             component_id="test-agent",
             file_path=Path("/test/agent.yaml"),
             change_type=ChangeType.MODIFIED,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         # Test reload
@@ -224,7 +224,7 @@ class TestComponentReloadManager:
             component_id="test-tool",
             file_path=Path("/test/tool.yaml"),
             change_type=ChangeType.MODIFIED,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         manager.reload_component(change)
@@ -243,7 +243,7 @@ class TestComponentReloadManager:
             component_id="test-agent",
             file_path=Path("/test/agent.yaml"),
             change_type=ChangeType.DELETED,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         manager.reload_component(change)
@@ -260,7 +260,7 @@ class TestComponentReloadManager:
             component_id="test-unknown",
             file_path=Path("/test/unknown.yaml"),
             change_type=ChangeType.MODIFIED,
-            timestamp=time.time()
+            timestamp=time.time(),
         )
 
         # Should not raise error, just log warning

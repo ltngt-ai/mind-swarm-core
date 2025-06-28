@@ -10,26 +10,30 @@ This tool helps view both:
 import argparse
 import json
 import os
+import re
 import sys
 import time
-import re
-from pathlib import Path
-from datetime import datetime, timezone
-from typing import Dict, List, Optional, Any
 from collections import defaultdict, deque
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional
 
 
 class LogViewer:
     """Parse and display MindSwarm logs in human-readable format."""
     
-    def __init__(self):
-        self.filters = {}
-        self.time_filters = {'since': None, 'until': None}
+    def __init__(self) -> None:
+        self.filters: Dict[str, Any] = {}
+        self.time_filters: Dict[str, Optional[datetime]] = {'since': None, 'until': None}
         
     def parse_log_line(self, line: str) -> Optional[Dict[str, Any]]:
         """Parse a single log line (JSON format)."""
         try:
-            return json.loads(line.strip())
+            parsed = json.loads(line.strip())
+            if isinstance(parsed, dict):
+                return parsed
+            else:
+                return {"message": str(parsed), "level": "INFO", "timestamp": ""}
         except json.JSONDecodeError:
             # For non-JSON logs (like narrative logs), return as message
             return {"message": line.strip(), "level": "INFO", "timestamp": ""}
@@ -100,10 +104,10 @@ class LogViewer:
     def format_log_entry(self, entry: Dict[str, Any], format_type: str = "compact") -> str:
         """Format a log entry for display."""
         if format_type == "compact":
-            level = entry.get("level", "?").ljust(8)
-            timestamp = self.format_timestamp(entry.get("timestamp", ""))
-            logger = entry.get("logger", "").split(".")[-1][:20].ljust(20)
-            message = entry.get("message", "")
+            level = str(entry.get("level", "?")).ljust(8)
+            timestamp = self.format_timestamp(str(entry.get("timestamp", "")))
+            logger = str(entry.get("logger", "")).split(".")[-1][:20].ljust(20)
+            message = str(entry.get("message", ""))
             
             # Color coding for levels
             level_colors = {
@@ -138,6 +142,9 @@ class LogViewer:
                     lines.append(f"{key.title()}: {value}")
                     
             return "\n".join(lines)
+        
+        # Default return for unknown format types
+        return str(entry)
             
     def apply_filters(self, entry: Dict[str, Any]) -> bool:
         """Check if entry passes all filters."""
@@ -164,14 +171,14 @@ class LogViewer:
                     return False
         return True
         
-    def show_stats(self, entries: List[Dict[str, Any]]):
+    def show_stats(self, entries: List[Dict[str, Any]]) -> None:
         """Display statistics about log entries."""
         print("\n" + "="*60)
         print("LOG STATISTICS")
         print("="*60)
         
-        level_counts = defaultdict(int)
-        logger_counts = defaultdict(int)
+        level_counts: defaultdict[str, int] = defaultdict(int)
+        logger_counts: defaultdict[str, int] = defaultdict(int)
         
         for entry in entries:
             level_counts[entry.get("level", "UNKNOWN")] += 1
@@ -191,7 +198,7 @@ class LogViewer:
             
         print(f"\nTotal entries: {len(entries)}")
         
-    def tail_log(self, filepath: Path, lines: int = 50, follow: bool = False):
+    def tail_log(self, filepath: Path, lines: int = 50, follow: bool = False) -> None:
         """Tail the log file."""
         with open(filepath, 'r') as f:
             if lines == 0:
@@ -203,7 +210,7 @@ class LogViewer:
             elif lines > 0:
                 # Collect filtered entries
                 if self.filters or self.time_filters['since'] or self.time_filters['until']:
-                    filtered_entries = deque(maxlen=lines)
+                    filtered_entries: deque[Dict[str, Any]] = deque(maxlen=lines)
                     for line in f:
                         entry = self.parse_log_line(line)
                         if entry and self.apply_filters(entry):
@@ -271,7 +278,7 @@ def find_narrative_logs(log_dir: str = "logs/agents") -> List[Path]:
     return logs
 
 
-def main():
+def main() -> None:
     parser = argparse.ArgumentParser(
         description="MindSwarm Log Viewer - View server and agent logs",
         formatter_class=argparse.RawDescriptionHelpFormatter,

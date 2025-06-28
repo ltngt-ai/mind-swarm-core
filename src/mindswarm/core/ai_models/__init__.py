@@ -6,15 +6,15 @@ populated by runtime AI providers. The actual capabilities are defined
 by the AI provider implementations loaded at runtime.
 """
 
-from typing import Dict, Any, Optional, Protocol
+from typing import Any, Dict, Optional, Protocol
 
 
 class AIModelCapabilityProvider(Protocol):
     """Protocol for AI providers to implement AI model capability reporting."""
-    
-    def get_ai_model_capabilities(self, model_id: str) -> Dict[str, Any]:
+
+    def get_ai_model_capabilities(self, model_id: str) -> dict[str, Any]:
         """Get capabilities for a specific AI model.
-        
+
         Returns dict with keys like:
         - multi_tool: bool
         - parallel_tools: bool
@@ -25,7 +25,7 @@ class AIModelCapabilityProvider(Protocol):
         - quirks: Dict[str, bool]
         """
         ...
-    
+
     def list_supported_ai_models(self) -> list[str]:
         """List all AI models this provider supports."""
         ...
@@ -33,31 +33,33 @@ class AIModelCapabilityProvider(Protocol):
 
 class AIModelCapabilityRegistry:
     """Registry for AI model capabilities from all loaded providers.
-    
+
     This registry is populated at runtime as AI providers are loaded
     from runtime repositories. Each provider can register its supported
     AI models and their capabilities.
     """
-    
+
     def __init__(self):
-        self._providers: Dict[str, AIModelCapabilityProvider] = {}
-        self._capability_cache: Dict[str, Dict[str, Any]] = {}
-    
-    def register_provider(self, provider_name: str, provider: AIModelCapabilityProvider) -> None:
+        self._providers: dict[str, AIModelCapabilityProvider] = {}
+        self._capability_cache: dict[str, dict[str, Any]] = {}
+
+    def register_provider(
+        self, provider_name: str, provider: AIModelCapabilityProvider
+    ) -> None:
         """Register a capability provider (called by AI provider at load time)."""
         self._providers[provider_name] = provider
         # Clear cache when new provider is registered
         self._capability_cache.clear()
-    
-    def get_ai_model_capabilities(self, model_id: str) -> Dict[str, Any]:
+
+    def get_ai_model_capabilities(self, model_id: str) -> dict[str, Any]:
         """Get capabilities for an AI model from any registered provider.
-        
+
         Returns default minimal capabilities if model not found.
         """
         # Check cache first
         if model_id in self._capability_cache:
             return self._capability_cache[model_id]
-        
+
         # Query all providers
         for provider in self._providers.values():
             try:
@@ -68,7 +70,7 @@ class AIModelCapabilityRegistry:
             except:
                 # Provider doesn't support this model
                 continue
-        
+
         # Return safe defaults
         return {
             "multi_tool": False,
@@ -77,17 +79,17 @@ class AIModelCapabilityRegistry:
             "structured_output": False,
             "supports_reasoning": False,
             "supports_vision": False,
-            "quirks": {}
+            "quirks": {},
         }
-    
+
     def supports_multi_tool(self, model_id: str) -> bool:
         """Check if AI model supports multiple tool calls."""
         return self.get_ai_model_capabilities(model_id).get("multi_tool", False)
-    
+
     def supports_structured_output(self, model_id: str) -> bool:
         """Check if AI model supports structured output."""
         return self.get_ai_model_capabilities(model_id).get("structured_output", False)
-    
+
     def has_quirk(self, model_id: str, quirk_name: str) -> bool:
         """Check if AI model has a specific quirk."""
         caps = self.get_ai_model_capabilities(model_id)
@@ -104,7 +106,7 @@ def get_ai_model_capability_registry() -> AIModelCapabilityRegistry:
 
 
 # Convenience functions that use the global registry
-def get_ai_model_capabilities(model_id: str) -> Dict[str, Any]:
+def get_ai_model_capabilities(model_id: str) -> dict[str, Any]:
     """Get capabilities for an AI model."""
     return _registry.get_ai_model_capabilities(model_id)
 
@@ -115,7 +117,7 @@ def supports_multi_tool(model_id: str) -> bool:
 
 
 def supports_structured_output(model_id: str) -> bool:
-    """Check if AI model supports structured output."""  
+    """Check if AI model supports structured output."""
     return _registry.supports_structured_output(model_id)
 
 

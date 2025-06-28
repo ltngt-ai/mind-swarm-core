@@ -8,12 +8,11 @@ with core interfaces.
 import json
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Type
+from typing import Any
 
 import jsonschema
 import yaml
 
-from mindswarm.core.exceptions import ValidationError
 from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -22,9 +21,10 @@ logger = get_logger(__name__)
 @dataclass
 class ValidationResult:
     """Result of component validation."""
+
     valid: bool
-    errors: List[str]
-    warnings: List[str]
+    errors: list[str]
+    warnings: list[str]
     component_type: str
     component_id: str
 
@@ -37,7 +37,7 @@ class ComponentValidator:
     conform to the expected interfaces and schemas.
     """
 
-    def __init__(self, runtime_paths: Optional[List[Path]] = None):
+    def __init__(self, runtime_paths: list[Path] | None = None):
         """Initialize validator with runtime paths for schema loading."""
         self.runtime_paths = runtime_paths or []
         self._schemas = {}
@@ -60,22 +60,24 @@ class ComponentValidator:
         # Map directory names to schema keys
         component_mappings = {
             "agent_types": "agent",
-            "tools": "tool", 
+            "tools": "tool",
             "templates": "template",
-            "knowledge_packs": "knowledge"
+            "knowledge_packs": "knowledge",
         }
-        
+
         for dir_name, schema_key in component_mappings.items():
             schema_path = runtime_path / dir_name / "schema.yaml"
             if schema_path.exists():
                 try:
-                    with open(schema_path, 'r') as f:
+                    with open(schema_path) as f:
                         schema_data = yaml.safe_load(f)
 
                     # Extract the JSON schema from the definition section
-                    if 'definition' in schema_data:
-                        self._schemas[schema_key] = schema_data['definition']
-                        logger.debug(f"Loaded {dir_name} schema as {schema_key} from {schema_path}")
+                    if "definition" in schema_data:
+                        self._schemas[schema_key] = schema_data["definition"]
+                        logger.debug(
+                            f"Loaded {dir_name} schema as {schema_key} from {schema_path}"
+                        )
 
                 except Exception as e:
                     logger.warning(f"Failed to load schema from {schema_path}: {e}")
@@ -85,7 +87,7 @@ class ComponentValidator:
         logger.info("Using fallback schemas")
 
         # Legacy agent schema for backward compatibility
-        self._schemas['agent'] = {
+        self._schemas["agent"] = {
             "type": "object",
             "required": ["id", "name", "description", "system_prompt"],
             "properties": {
@@ -93,21 +95,15 @@ class ComponentValidator:
                 "name": {"type": "string"},
                 "description": {"type": "string"},
                 "system_prompt": {"type": "string"},
-                "tools": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                },
+                "tools": {"type": "array", "items": {"type": "string"}},
                 "metadata": {"type": "object"},
                 "version": {"type": "string"},
-                "dependencies": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                }
-            }
+                "dependencies": {"type": "array", "items": {"type": "string"}},
+            },
         }
 
         # Add other fallback schemas as needed
-        self._schemas['tool'] = {
+        self._schemas["tool"] = {
             "type": "object",
             "required": ["name", "description", "parameters"],
             "properties": {
@@ -116,14 +112,11 @@ class ComponentValidator:
                 "parameters": {"type": "object"},
                 "category": {"type": "string"},
                 "version": {"type": "string"},
-                "dependencies": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                }
-            }
+                "dependencies": {"type": "array", "items": {"type": "string"}},
+            },
         }
 
-        self._schemas['template'] = {
+        self._schemas["template"] = {
             "type": "object",
             "required": ["id", "name", "content"],
             "properties": {
@@ -140,15 +133,15 @@ class ComponentValidator:
                             "name": {"type": "string"},
                             "type": {"type": "string"},
                             "default": {},
-                            "required": {"type": "boolean"}
-                        }
-                    }
+                            "required": {"type": "boolean"},
+                        },
+                    },
                 },
-                "metadata": {"type": "object"}
-            }
+                "metadata": {"type": "object"},
+            },
         }
 
-        self._schemas['knowledge'] = {
+        self._schemas["knowledge"] = {
             "type": "object",
             "required": ["id", "name", "content"],
             "properties": {
@@ -158,17 +151,12 @@ class ComponentValidator:
                 "content": {"type": "object"},
                 "format": {"type": "string"},
                 "version": {"type": "string"},
-                "tags": {
-                    "type": "array",
-                    "items": {"type": "string"}
-                }
-            }
+                "tags": {"type": "array", "items": {"type": "string"}},
+            },
         }
 
     def validate_component(
-        self,
-        component_data: Dict[str, Any],
-        component_type: str
+        self, component_data: dict[str, Any], component_type: str
     ) -> ValidationResult:
         """
         Validate a component against its schema.
@@ -194,7 +182,7 @@ class ComponentValidator:
                 errors=errors,
                 warnings=warnings,
                 component_type=component_type,
-                component_id=component_id
+                component_id=component_id,
             )
 
         # Validate against schema
@@ -204,7 +192,7 @@ class ComponentValidator:
             logger.debug(
                 "Component validation passed",
                 component_type=component_type,
-                component_id=component_id
+                component_id=component_id,
             )
         except jsonschema.ValidationError as e:
             errors.append(f"Schema validation failed: {e.message}")
@@ -212,7 +200,7 @@ class ComponentValidator:
                 "Component validation failed",
                 component_type=component_type,
                 component_id=component_id,
-                error=str(e)
+                error=str(e),
             )
 
         # Additional type-specific validation
@@ -230,20 +218,19 @@ class ComponentValidator:
             errors=errors,
             warnings=warnings,
             component_type=component_type,
-            component_id=component_id
+            component_id=component_id,
         )
 
     def _validate_agent(
-        self,
-        agent_data: Dict[str, Any],
-        errors: List[str],
-        warnings: List[str]
+        self, agent_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform agent-specific validation."""
         # Check system prompt length
         system_prompt = agent_data.get("system_prompt", "")
         if len(system_prompt) < 50:
-            warnings.append("System prompt is very short, agent may not function properly")
+            warnings.append(
+                "System prompt is very short, agent may not function properly"
+            )
 
         # Check tool references
         tools = agent_data.get("tools", [])
@@ -256,10 +243,7 @@ class ComponentValidator:
             warnings.append("Agent metadata missing 'author' field")
 
     def _validate_tool(
-        self,
-        tool_data: Dict[str, Any],
-        errors: List[str],
-        warnings: List[str]
+        self, tool_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform tool-specific validation."""
         # Validate parameter schema
@@ -274,17 +258,18 @@ class ComponentValidator:
         # Validate category
         category = tool_data.get("category", "")
         valid_categories = [
-            "filesystem", "communication", "analysis",
-            "generation", "integration", "utility"
+            "filesystem",
+            "communication",
+            "analysis",
+            "generation",
+            "integration",
+            "utility",
         ]
         if category and category not in valid_categories:
             warnings.append(f"Non-standard tool category: {category}")
 
     def _validate_template(
-        self,
-        template_data: Dict[str, Any],
-        errors: List[str],
-        warnings: List[str]
+        self, template_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform template-specific validation."""
         # Check template content
@@ -297,13 +282,12 @@ class ComponentValidator:
         for var in variables:
             var_name = var.get("name", "")
             if var_name and f"{{{var_name}}}" not in content:
-                warnings.append(f"Variable '{var_name}' defined but not used in template")
+                warnings.append(
+                    f"Variable '{var_name}' defined but not used in template"
+                )
 
     def _validate_knowledge(
-        self,
-        knowledge_data: Dict[str, Any],
-        errors: List[str],
-        warnings: List[str]
+        self, knowledge_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform knowledge pack validation."""
         # Check content format
@@ -318,10 +302,8 @@ class ComponentValidator:
             errors.append("Knowledge pack has empty content")
 
     def validate_batch(
-        self,
-        components: List[Dict[str, Any]],
-        component_type: str
-    ) -> Dict[str, ValidationResult]:
+        self, components: list[dict[str, Any]], component_type: str
+    ) -> dict[str, ValidationResult]:
         """
         Validate multiple components of the same type.
 
@@ -348,16 +330,12 @@ class ComponentValidator:
             component_type=component_type,
             valid=valid_count,
             total=total_count,
-            invalid=total_count - valid_count
+            invalid=total_count - valid_count,
         )
 
         return results
 
-    def validate_file(
-        self,
-        file_path: Path,
-        component_type: str
-    ) -> ValidationResult:
+    def validate_file(self, file_path: Path, component_type: str) -> ValidationResult:
         """
         Validate a component from a file.
 
@@ -369,8 +347,8 @@ class ComponentValidator:
             ValidationResult
         """
         try:
-            with open(file_path, 'r') as f:
-                if file_path.suffix == '.json':
+            with open(file_path) as f:
+                if file_path.suffix == ".json":
                     component_data = json.load(f)
                 else:
                     # For Python files, we'd need to import and extract
@@ -380,7 +358,7 @@ class ComponentValidator:
                         errors=[f"Unsupported file type: {file_path.suffix}"],
                         warnings=[],
                         component_type=component_type,
-                        component_id=str(file_path)
+                        component_id=str(file_path),
                     )
 
             return self.validate_component(component_data, component_type)
@@ -391,5 +369,5 @@ class ComponentValidator:
                 errors=[f"Failed to read file: {str(e)}"],
                 warnings=[],
                 component_type=component_type,
-                component_id=str(file_path)
+                component_id=str(file_path),
             )

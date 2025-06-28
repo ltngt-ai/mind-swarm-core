@@ -18,7 +18,6 @@ __all__ = [
     "ComponentDiscovery",
     "ComponentValidator",
     "RepositoryManager",
-
     # Data classes
     "LoadedComponent",
     "ComponentRegistration",
