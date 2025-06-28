@@ -17,12 +17,12 @@ class EventNotificationService:
 
     def __init__(self):
         """Initialize the event notification service."""
-        self.subscriptions: dict[
-            str, set[str]
-        ] = {}  # event_type -> set of subscriber_ids
-        self.subscribers: dict[
-            str, dict[str, Any]
-        ] = {}  # subscriber_id -> subscriber info
+        self.subscriptions: dict[str, set[str]] = (
+            {}
+        )  # event_type -> set of subscriber_ids
+        self.subscribers: dict[str, dict[str, Any]] = (
+            {}
+        )  # subscriber_id -> subscriber info
         self.callbacks: dict[str, Callable] = {}  # subscriber_id -> callback function
 
     def subscribe(self, subscriber_id: str, event_types, callback: Callable = None):

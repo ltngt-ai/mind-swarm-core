@@ -15,9 +15,9 @@ class ContextManager:
         """
         Initializes a new instance of the ContextManager with per-agent conversation histories.
         """
-        self._agent_histories: dict[
-            str, list[dict[str, Any]]
-        ] = {}  # {agent_id: [messages]}
+        self._agent_histories: dict[str, list[dict[str, Any]]] = (
+            {}
+        )  # {agent_id: [messages]}
 
     def add_message(self, message: dict[str, Any], agent_id: str | None = None) -> None:
         """

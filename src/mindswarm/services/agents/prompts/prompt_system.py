@@ -144,9 +144,9 @@ class PromptSystem:
             self._shared_components[component_name] = content
         else:
             # For new prompt types, store a placeholder
-            self._shared_components[
-                component_name
-            ] = f"[{data.get('type', 'unknown').upper()} PROMPT: {component_name}]"
+            self._shared_components[component_name] = (
+                f"[{data.get('type', 'unknown').upper()} PROMPT: {component_name}]"
+            )
 
         # Store metadata if needed
         if "metadata" in data:

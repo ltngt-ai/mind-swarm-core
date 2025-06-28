@@ -69,14 +69,16 @@ class StoredSession:
             ),
         )
         # Store additional fields in metadata
-        session.metadata.update({
-            "current_workspace_id": self.current_workspace_id,
-            "preferences": json.loads(self.preferences),
-            "custom_aliases": json.loads(self.custom_aliases),
-            "refresh_token": self.refresh_token,
-            "roles": json.loads(self.roles) if self.roles else [],
-            "security_level": SecurityLevel.USER.value,  # Default level
-        })
+        session.metadata.update(
+            {
+                "current_workspace_id": self.current_workspace_id,
+                "preferences": json.loads(self.preferences),
+                "custom_aliases": json.loads(self.custom_aliases),
+                "refresh_token": self.refresh_token,
+                "roles": json.loads(self.roles) if self.roles else [],
+                "security_level": SecurityLevel.USER.value,  # Default level
+            }
+        )
         return session
 
 

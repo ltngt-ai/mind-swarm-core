@@ -78,9 +78,9 @@ class AgentMCPIntegration:
         """Initialize MCP integration."""
         self._mcp_clients: dict[str, MindSwarmMCPTransportClient] = {}
         self._mcp_tool_adapters: dict[str, MCPToolAdapter] = {}
-        self._agent_mcp_permissions: dict[
-            str, set[str]
-        ] = {}  # agent_id -> set of allowed MCP servers
+        self._agent_mcp_permissions: dict[str, set[str]] = (
+            {}
+        )  # agent_id -> set of allowed MCP servers
 
     async def connect_agent_to_mcp_server(
         self, agent_id: str, server_name: str, config: dict[str, Any]

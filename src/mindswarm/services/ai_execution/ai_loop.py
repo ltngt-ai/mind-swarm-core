@@ -328,7 +328,9 @@ class AILoop:
 
                 if has_valid_response:
                     # SUCCESS: Store both user and assistant messages atomically
-                    logger.info("✅ ATOMIC: Storing user message and assistant response")
+                    logger.info(
+                        "✅ ATOMIC: Storing user message and assistant response"
+                    )
 
                     # Store user message
                     user_message = {"role": "user", "content": message}
@@ -988,7 +990,9 @@ class AILoop:
                 tool_result = await tool_instance.execute_async(**tool_args)
 
                 execution_time = asyncio.get_event_loop().time() - start_time
-                logger.info(f"   ✅ Tool {tool_name} completed in {execution_time:.3f}s")
+                logger.info(
+                    f"   ✅ Tool {tool_name} completed in {execution_time:.3f}s"
+                )
 
                 # Log the raw tool result for debugging
                 logger.info(

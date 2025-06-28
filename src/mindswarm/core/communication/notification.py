@@ -100,9 +100,7 @@ class MailNotificationMixin:
             priority_icon = (
                 "🔴"
                 if mail.priority.value == "urgent"
-                else "🔵"
-                if mail.priority.value == "high"
-                else ""
+                else "🔵" if mail.priority.value == "high" else ""
             )
             summary_parts.append(
                 f"{i+1}. {priority_icon} From {from_str}: {mail.subject}"

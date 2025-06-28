@@ -193,9 +193,9 @@ class ModelRegistry:
         self._cache: dict[str, ModelInfo] = {}
         self._last_fetch: dict[str, float] = {}
         self._providers = {}
-        self._provider_models: dict[
-            str, list[str]
-        ] = {}  # Track which models belong to which provider
+        self._provider_models: dict[str, list[str]] = (
+            {}
+        )  # Track which models belong to which provider
 
     def register_provider(self, provider_name: str, provider_instance: Any) -> None:
         """

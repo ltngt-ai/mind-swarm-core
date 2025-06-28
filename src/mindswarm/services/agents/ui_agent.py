@@ -296,9 +296,9 @@ class UIAgent:
             )
             forwarded_metadata = (mail.metadata or {}).copy()
             forwarded_metadata["original_frontend_message_id"] = mail.message_id
-            forwarded_metadata[
-                "conversation_user"
-            ] = user_email  # Track which user this is for
+            forwarded_metadata["conversation_user"] = (
+                user_email  # Track which user this is for
+            )
             logger.debug(
                 f"[UI_AGENT] Forwarded mail metadata after adding tracking: {forwarded_metadata}"
             )
