@@ -204,7 +204,7 @@ class ComponentValidator:
             )
 
         # Additional type-specific validation
-        if component_type == "agent":
+        if component_type == "agent_type":
             self._validate_agent(component_data, errors, warnings)
         elif component_type == "tool":
             self._validate_tool(component_data, errors, warnings)
