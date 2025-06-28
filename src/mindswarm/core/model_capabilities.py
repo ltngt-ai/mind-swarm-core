@@ -464,7 +464,9 @@ def get_model_pricing(model_name: str) -> dict[str, float]:
         Dictionary with 'prompt', 'completion', and 'image' prices per 1M tokens
     """
     capabilities = get_model_capabilities(model_name)
-    pricing = capabilities.get("pricing", {"prompt": 0.0, "completion": 0.0, "image": 0.0})
+    pricing = capabilities.get(
+        "pricing", {"prompt": 0.0, "completion": 0.0, "image": 0.0}
+    )
     # Ensure return type is dict[str, float]
     return {str(k): float(v) for k, v in pricing.items()}
 

@@ -9,7 +9,10 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mindswarm.core.logging import get_logger
-from mindswarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client  # type: ignore[import-not-found]
+from mindswarm.integrations.mcp import (
+    MindSwarmMCPTransportClient,
+    connect_mcp_client,
+)
 from mindswarm.tools.base_tool import BaseTool
 from mindswarm.tools.tool_registry import get_tool_registry
 

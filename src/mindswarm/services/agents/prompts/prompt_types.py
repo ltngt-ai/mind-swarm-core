@@ -177,7 +177,11 @@ class ConditionalPrompt(PromptType):
                 actual_value = context.agent_type
             elif key == "temperature":
                 # Temperature is a float, but conditions might use string comparisons
-                actual_value = str(context.temperature) if context.temperature is not None else None
+                actual_value = (
+                    str(context.temperature)
+                    if context.temperature is not None
+                    else None
+                )
             elif context.metadata and key in context.metadata:
                 actual_value = context.metadata[key]
 
