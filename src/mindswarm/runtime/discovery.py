@@ -35,16 +35,33 @@ class ComponentDiscovery:
         """Discover all components across all runtime repositories."""
         # Placeholder - will be implemented in Issue #322
         logger.info("Starting component discovery")
+
+        agent_types = self.discover_agent_types()
+        tools = self.discover_tools()
+        knowledge = self.discover_knowledge()
+        templates = self.discover_templates()
+
+        total = len(agent_types) + len(tools) + len(knowledge) + len(templates)
+
         return {
-            "agents": self.discover_agents(),
-            "tools": self.discover_tools(),
-            "knowledge": self.discover_knowledge(),
-            "templates": self.discover_templates(),
+            "agent_types": agent_types,
+            "tools": tools,
+            "knowledge": knowledge,
+            "templates": templates,
+            "summary": {
+                "total": total,
+                "by_type": {
+                    "agent_types": len(agent_types),
+                    "tools": len(tools),
+                    "knowledge": len(knowledge),
+                    "templates": len(templates),
+                },
+            },
         }
 
-    def discover_agents(self) -> list[dict[str, Any]]:
+    def discover_agent_types(self) -> list[dict[str, Any]]:
         """Discover agent type definitions."""
-        agents = []
+        agent_types = []
         for runtime_path in self.runtime_paths:
             agent_types_dir = runtime_path / "agent_types"
             if agent_types_dir.exists():
@@ -55,17 +72,19 @@ class ComponentDiscovery:
 
                     try:
                         with open(yaml_file, encoding="utf-8") as f:
-                            agent_data = yaml.safe_load(f)
+                            agent_type_data = yaml.safe_load(f)
 
                         # Add metadata about the source
-                        agent_data["_source_path"] = str(yaml_file)
-                        agent_data["_component_type"] = "agent"
-                        agents.append(agent_data)
+                        agent_type_data["_source_path"] = str(yaml_file)
+                        agent_type_data["_component_type"] = "agent_type"
+                        agent_types.append(agent_type_data)
 
                     except Exception as e:
-                        logger.warning(f"Failed to load agent from {yaml_file}: {e}")
+                        logger.warning(
+                            f"Failed to load agent type from {yaml_file}: {e}"
+                        )
 
-        return agents
+        return agent_types
 
     def discover_tools(self) -> list[dict[str, Any]]:
         """Discover tool implementations."""

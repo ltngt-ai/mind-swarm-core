@@ -48,7 +48,7 @@ class MindSwarmServer:
         logger.info(f"Using runtime path: {runtime_path}")
 
         self.app = FastAPI(
-            title="MindSwarm Server",
+            title="MindSwarm Core Server",
             version="0.1.0",
             description="Core WebSocket infrastructure for MindSwarm",
         )

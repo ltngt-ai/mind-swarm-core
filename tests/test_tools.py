@@ -3,7 +3,6 @@
 from typing import Any
 
 import pytest
-
 from mindswarm.tools import BaseTool, get_tool_registry
 
 
@@ -16,6 +15,11 @@ class MockTool(BaseTool):
             "type": "object",
             "properties": {"input": {"type": "string", "description": "Test input"}},
             "required": ["input"],
+        }
+        # Add mock YAML metadata for testing
+        self._yaml_metadata = {
+            "ai_prompt": "Use the mock_tool to process test input.",
+            "description": "A mock tool for testing",
         }
 
     @property
@@ -93,7 +97,10 @@ class TestBaseTool:
 
         context = {"agent_id": "test_agent", "project_id": "test_project"}
         tool.set_context(context)
-        assert tool.context == context
+        # Context is now converted to ToolContext object
+        assert tool.context is not None
+        assert tool.context.agent_id == "test_agent"
+        assert tool.context.project_id == "test_project"
 
     @pytest.mark.asyncio
     async def test_execute_async(self):

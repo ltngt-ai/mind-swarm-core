@@ -158,57 +158,63 @@ class RuntimeLoader:
 
         return components
 
-    def load_agents(self) -> dict[str, LoadedComponent]:
-        """Load agent definitions from runtime repository."""
+    def load_agent_types(self) -> dict[str, LoadedComponent]:
+        """Load agent type definitions from runtime repository."""
         loaded = {}
         discovered = self.discover_runtime_data()
 
-        for agent_data in discovered["agents"]:
+        for agent_type_data in discovered["agent_types"]:
             try:
                 # For agent types, use agent_type as the ID, or derive from filename
-                agent_id = agent_data.get("agent_type")
-                if not agent_id:
+                agent_type_id = agent_type_data.get("agent_type")
+                if not agent_type_id:
                     # Fallback to filename without extension
-                    source_path = Path(agent_data.get("_source_path", "unknown.yaml"))
-                    agent_id = source_path.stem
+                    source_path = Path(
+                        agent_type_data.get("_source_path", "unknown.yaml")
+                    )
+                    agent_type_id = source_path.stem
 
-                # Validate agent
-                validation = self.validator.validate_component(agent_data, "agent")
+                # Validate agent type
+                validation = self.validator.validate_component(
+                    agent_type_data, "agent_type"
+                )
 
                 if validation.valid:
                     component = LoadedComponent(
-                        id=agent_id,
-                        name=agent_data.get("name", agent_id),
-                        type="agent",
-                        data=agent_data,
-                        path=Path(agent_data["_source_path"]),
+                        id=agent_type_id,
+                        name=agent_type_data.get("name", agent_type_id),
+                        type="agent_type",
+                        data=agent_type_data,
+                        path=Path(agent_type_data["_source_path"]),
                         validation=validation,
                     )
 
-                    loaded[agent_id] = component
-                    self.loaded_components[f"agent:{agent_id}"] = component
+                    loaded[agent_type_id] = component
+                    self.loaded_components[f"agent_type:{agent_type_id}"] = component
 
                     logger.debug(
-                        "Agent loaded successfully",
-                        agent_id=agent_id,
+                        "Agent type loaded successfully",
+                        agent_type_id=agent_type_id,
                         name=component.name,
                     )
                 else:
                     logger.warning(
-                        "Agent validation failed",
-                        agent_id=agent_id,
+                        "Agent type validation failed",
+                        agent_type_id=agent_type_id,
                         errors=validation.errors,
                     )
 
             except Exception as e:
                 logger.error(
-                    "Failed to load agent", agent_data=agent_data, error=str(e)
+                    "Failed to load agent type",
+                    agent_type_data=agent_type_data,
+                    error=str(e),
                 )
 
         logger.info(
-            "Agent loading complete",
+            "Agent type loading complete",
             loaded=len(loaded),
-            total=len(discovered["agents"]),
+            total=len(discovered["agent_types"]),
         )
 
         return loaded
@@ -442,7 +448,7 @@ class RuntimeLoader:
         logger.info("Loading all runtime components")
 
         results = {
-            "agents": self.load_agents(),
+            "agent_types": self.load_agent_types(),
             "tools": self.load_tools(),
             "knowledge": self.load_knowledge(),
             "templates": self.load_templates(),
@@ -453,7 +459,7 @@ class RuntimeLoader:
         logger.info(
             "All runtime components loaded",
             total=total,
-            agents=len(results["agents"]),
+            agent_types=len(results["agent_types"]),
             tools=len(results["tools"]),
             knowledge=len(results["knowledge"]),
             templates=len(results["templates"]),

@@ -86,12 +86,12 @@ class ComponentValidator:
         """Set fallback schemas if none were loaded from runtime."""
         logger.info("Using fallback schemas")
 
-        # Legacy agent schema for backward compatibility
-        self._schemas["agent"] = {
+        # Agent type schema (not agent instance)
+        self._schemas["agent_type"] = {
             "type": "object",
-            "required": ["id", "name", "description", "system_prompt"],
+            "required": ["agent_type", "name", "description", "system_prompt"],
             "properties": {
-                "id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
+                "agent_type": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
                 "name": {"type": "string"},
                 "description": {"type": "string"},
                 "system_prompt": {"type": "string"},
