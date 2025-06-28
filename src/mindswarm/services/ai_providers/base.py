@@ -1,6 +1,9 @@
 from abc import ABC, abstractmethod
 from collections.abc import AsyncIterator
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from mindswarm.services.ai_execution.ai_config import AIExecutionConfig
 
 
 class AIStreamChunk:
@@ -43,6 +46,20 @@ class AIStreamChunk:
 
 
 class AIService(ABC):
+    """Base class for AI service providers.
+
+    Each provider should accept an AIExecutionConfig in their constructor
+    and implement the required methods.
+    """
+
+    def __init__(self, config: "AIExecutionConfig"):
+        """Initialize with execution configuration.
+
+        Args:
+            config: AI execution configuration containing model, credentials, etc.
+        """
+        self.config = config
+
     @abstractmethod
     async def stream_chat_completion(
         self,
@@ -50,4 +67,5 @@ class AIService(ABC):
         tools: list[dict[str, Any]] | None = None,
         **kwargs: Any,  # For model-specific params like temperature, max_tokens
     ) -> AsyncIterator[AIStreamChunk]:
+        """Stream chat completion with tools support."""
         pass

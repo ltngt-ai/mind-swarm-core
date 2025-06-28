@@ -16,7 +16,9 @@ import os
 import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, TypedDict
+
+from fastapi import WebSocket
 
 from mindswarm.context.unified_provider import UnifiedContextProvider
 from mindswarm.core.communication.mail_result import MailError
@@ -28,9 +30,20 @@ from mindswarm.core.communication.mailbox import (
     make_email_address,
 )
 from mindswarm.core.logging import get_logger
-from mindswarm.services.agents.agent_manager import AgentManager
+from mindswarm.services.agents.agent_manager import AgentManager, AgentSession
 from mindswarm.services.service_registry import get_service_registry
 from mindswarm.services.ui_shortcuts import UIShortcutService
+
+
+class ConversationContext(TypedDict):
+    """Type definition for conversation context tracking."""
+
+    frontend_message_id: str
+    target_agent: str
+    subject: str
+    timestamp: str
+    forwarded_to: str
+
 
 logger = get_logger(__name__)
 
@@ -53,17 +66,17 @@ class UIAgent:
         self.ui_agent_project_id = self.UI_AGENTS_PROJECT_ID
 
         # WebSocket connections by user email
-        self._websocket_connections: dict[str, Any] = {}
+        self._websocket_connections: dict[str, WebSocket] = {}
 
         # UI Agent AI instances by user email
-        self._user_ui_agents: dict[str, Any] = {}
+        self._user_ui_agents: dict[str, AgentSession] = {}
 
         # Track which emails we're handling
         self._handled_emails: set = set()
 
         # Conversation context tracking for correlation
         # Maps user_email -> {frontend_message_id -> conversation_context}
-        self._conversation_contexts: dict[str, dict[str, dict[str, Any]]] = {}
+        self._conversation_contexts: dict[str, dict[str, ConversationContext]] = {}
 
         # UI shortcuts service for fast-path operations
         self._shortcuts_service = UIShortcutService()
@@ -126,7 +139,7 @@ class UIAgent:
         except Exception as e:
             logger.error(f"Failed to ensure UI agents project exists: {e}")
 
-    def register_websocket(self, user_email: str, websocket: Any) -> None:
+    def register_websocket(self, user_email: str, websocket: WebSocket) -> None:
         """Register a WebSocket connection for a user."""
         self._websocket_connections[user_email] = websocket
         self._handled_emails.add(user_email)
@@ -177,7 +190,7 @@ class UIAgent:
                 # Use get_service which returns an instance, not get which returns a class
                 context_provider = getattr(registry, "get_service", registry.get)(UnifiedContextProvider)  # type: ignore[type-abstract]
 
-                if context_provider and hasattr(ui_agent, "agent_id"):
+                if context_provider:
                     # Reset the UI agent's context
                     context = context_provider.get_context(ui_agent.agent_id)
                     if context:
@@ -231,7 +244,7 @@ class UIAgent:
             logger.warning(f"Failed to unsubscribe {user_email} from events: {e}")
 
     async def handle_frontend_mail(
-        self, mail: Mail, websocket: Any | None = None
+        self, mail: Mail, websocket: WebSocket | None = None
     ) -> dict[str, Any]:
         """
         Handle mail from frontend - route it based on the to_address field.
@@ -279,17 +292,14 @@ class UIAgent:
             # Generate new message ID for the forwarded mail to maintain proper threading
 
             # Store conversation context for correlation tracking
-            self._store_conversation_context(
-                user_email,
-                mail.message_id,
-                {
-                    "frontend_message_id": mail.message_id,
-                    "target_agent": target_email,
-                    "subject": mail.subject,
-                    "timestamp": datetime.now(timezone.utc).isoformat(),
-                    "forwarded_to": target_email,
-                },
-            )
+            context: ConversationContext = {
+                "frontend_message_id": mail.message_id,
+                "target_agent": target_email,
+                "subject": mail.subject,
+                "timestamp": datetime.now(timezone.utc).isoformat(),
+                "forwarded_to": target_email,
+            }
+            self._store_conversation_context(user_email, mail.message_id, context)
 
             # Store original frontend Message-ID in metadata for correlation tracking
             # IMPORTANT: Preserve all existing metadata (like X-UI-Shortcut) and only add tracking metadata
@@ -411,7 +421,7 @@ class UIAgent:
 
         return None
 
-    async def _is_agent_active(self, agent: Any) -> bool:
+    async def _is_agent_active(self, agent: AgentSession) -> bool:
         """Check if an agent is still active."""
         try:
             # Check if agent exists by trying to get from sessions
@@ -445,7 +455,7 @@ class UIAgent:
             logger.debug(f"No WebSocket connection for: {user_email}")
             return False
 
-    async def _send_mail_notification(self, websocket: Any, mail: Mail) -> None:
+    async def _send_mail_notification(self, websocket: WebSocket, mail: Mail) -> None:
         """Send mail notification via WebSocket."""
         try:
             notification = self._format_mail_notification(mail)
@@ -557,7 +567,7 @@ class UIAgent:
             return None
 
     def _store_conversation_context(
-        self, user_email: str, frontend_message_id: str, context: dict[str, Any]
+        self, user_email: str, frontend_message_id: str, context: ConversationContext
     ) -> None:
         """Store conversation context for a user's message."""
         if user_email not in self._conversation_contexts:
@@ -608,7 +618,7 @@ class UIAgent:
                 # TODO: Could implement more sophisticated matching based on subject/content
                 if contexts:
                     latest_context = max(
-                        contexts.items(), key=lambda x: x[1].get("timestamp", "")
+                        contexts.items(), key=lambda x: x[1]["timestamp"]
                     )
                     original_id = latest_context[
                         0

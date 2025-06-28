@@ -4,8 +4,7 @@ import threading
 
 from mindswarm.core.exceptions import ConfigError
 from mindswarm.core.logging import get_logger
-from mindswarm.services.ai_execution.ai_config import AIConfig
-from mindswarm.services.ai_execution.ai_config_validated import ValidatedAIConfig
+from mindswarm.services.ai_execution.ai_config import AIExecutionConfig
 from mindswarm.services.ai_providers.base import AIService
 
 logger = get_logger(__name__)
@@ -41,7 +40,7 @@ class AIProviderFactory:
     def create_provider(
         cls,
         provider_name: str,
-        config: AIConfig | ValidatedAIConfig | dict,
+        config: AIExecutionConfig,
         shutdown_event: threading.Event | None = None,
     ) -> AIService:
         """
@@ -49,7 +48,7 @@ class AIProviderFactory:
 
         Args:
             provider_name: Name of the provider to create
-            config: AI configuration (AIConfig, ValidatedAIConfig, or dict)
+            config: AI execution configuration
             shutdown_event: Optional shutdown event for graceful termination
 
         Returns:
@@ -58,21 +57,7 @@ class AIProviderFactory:
         Raises:
             ConfigError: If provider is not found or configuration is invalid
         """
-        # Import here to avoid circular imports
-        from mindswarm.services.ai_execution.ai_config_validated import (
-            ValidatedAIConfig,
-        )
-
-        # Validate and convert config if needed
-        if isinstance(config, dict):
-            try:
-                config = ValidatedAIConfig.from_dict(config)
-            except Exception as e:
-                logger.error(
-                    f"Error converting config dictionary to ValidatedAIConfig: {e}"
-                )
-                raise ConfigError(f"Invalid configuration provided: {e}") from e
-        elif not isinstance(config, AIConfig | ValidatedAIConfig):
+        if not isinstance(config, AIExecutionConfig):
             raise ConfigError(f"Invalid config type: {type(config)}")
 
         provider_key = provider_name.lower()
@@ -88,7 +73,6 @@ class AIProviderFactory:
 
         try:
             # Create provider instance
-            # Note: concrete provider classes have their own constructors
             provider = provider_class(config=config, shutdown_event=shutdown_event)  # type: ignore[call-arg]
             logger.info(
                 f"Created {provider_name} AI provider for model: {config.model_id}"

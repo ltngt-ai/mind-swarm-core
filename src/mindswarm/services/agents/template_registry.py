@@ -9,7 +9,7 @@ to avoid redundancy.
 from pathlib import Path
 
 from mindswarm.core.logging import get_logger
-from mindswarm.services.agents.registry import AgentInfo, AgentRegistry
+from mindswarm.services.agents.registry import AgentRegistry, AgentTypeInfo
 
 logger = get_logger(__name__)
 
@@ -28,18 +28,18 @@ class AgentTemplateRegistry:
         # Track instance names
         self._instance_names: set[str] = set()
         logger.info(
-            f"AgentTemplateRegistry init with {len(agent_registry._agents)} agents"
+            f"AgentTemplateRegistry init with {len(agent_registry._agent_types)} agent types"
         )
 
-    def get_agent_for_type(self, type_name: str) -> AgentInfo | None:
+    def get_agent_for_type(self, type_name: str) -> AgentTypeInfo | None:
         """Get the agent definition for a given type (agent_type)."""
         # First try exact match by agent ID
-        agent = self.agent_registry.get_agent(type_name)
+        agent = self.agent_registry.get_agent_type(type_name)
         if agent:
             return agent
 
         # Then try to find by agent_type
-        for _, agent_def in self.agent_registry._agents.items():
+        for _, agent_def in self.agent_registry._agent_types.items():
             if agent_def.agent_type == type_name:
                 return agent_def
 
@@ -47,7 +47,7 @@ class AgentTemplateRegistry:
 
     def resolve_agent_info(
         self, agent_type: str | None = None, agent_id: str | None = None
-    ) -> AgentInfo | None:
+    ) -> AgentTypeInfo | None:
         """
         Resolve agent information from either type or ID.
 
@@ -60,7 +60,7 @@ class AgentTemplateRegistry:
             agent_id: The agent ID
 
         Returns:
-            The AgentInfo definition, or None if not found
+            The AgentTypeInfo definition, or None if not found
         """
         # Try MindSwarm pattern first (by type/agent_type)
         if agent_type:
@@ -70,7 +70,7 @@ class AgentTemplateRegistry:
 
         # Fall back to MindSwarm pattern (by ID)
         if agent_id:
-            agent = self.agent_registry.get_agent(agent_id)
+            agent = self.agent_registry.get_agent_type(agent_id)
             if agent:
                 return agent
 
@@ -79,7 +79,7 @@ class AgentTemplateRegistry:
     def list_types(self) -> list[str]:
         """List all available agent types."""
         types = set()
-        for agent in self.agent_registry._agents.values():
+        for agent in self.agent_registry._agent_types.values():
             if agent.agent_type:
                 types.add(agent.agent_type)
         return sorted(types)

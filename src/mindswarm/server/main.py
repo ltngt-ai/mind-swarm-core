@@ -24,7 +24,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from mindswarm.core import get_logger, setup_logging
-from mindswarm.core.communication.mailbox import get_mailbox
+from mindswarm.core.communication.mailbox import Mail, get_mailbox
+from mindswarm.services.agents.agent_manager import AgentManager
+from mindswarm.services.agents.ui_agent import UIAgent
 
 from .auth_middleware import WebSocketAuthMiddleware
 from .auth_routes import router as auth_router
@@ -58,6 +60,12 @@ class MindSwarmServer:
         # WebSocket tracking
         self.websocket_connections: dict[str, WebSocket] = {}
         self.email_to_connection: dict[str, str] = {}  # email -> connection_id mapping
+
+        # Initialize UI Agent service
+        agent_config = self.config.copy()
+        agent_config["runtime_paths"] = [runtime_path]
+        self.agent_manager = AgentManager(config=agent_config)
+        self.ui_agent_service = UIAgent(self.agent_manager)
 
         # Setup
         self._setup_cors()
@@ -112,6 +120,7 @@ class MindSwarmServer:
             """WebSocket endpoint for mail communication with full agent support."""
             await websocket.accept()
             connection_id = str(uuid.uuid4())
+            user_id = f"user-{connection_id[:8]}"  # Default anonymous ID
             authenticated = False
             session = None
 
@@ -136,7 +145,7 @@ class MindSwarmServer:
                         f"Authenticated WebSocket connection for user: {session.username}"
                     )
                 else:
-                    user_id = f"user-{connection_id[:8]}"  # Anonymous user
+                    # user_id already set as default
                     logger.info(
                         f"Anonymous WebSocket connection: {connection_id} - {auth_message}"
                     )
@@ -144,7 +153,7 @@ class MindSwarmServer:
                 logger.error(
                     f"Error during WebSocket authentication: {e}", exc_info=True
                 )
-                user_id = f"user-{connection_id[:8]}"  # Fallback to anonymous
+                # Fallback to anonymous - user_id handled later
                 authenticated = False
                 session = None
 
@@ -232,15 +241,46 @@ class MindSwarmServer:
                                     "authenticated": False,
                                 }
                             else:
-                                # For authenticated users, we'll create UI Agent later
-                                # For now, just confirm identity
-                                response = {
-                                    "type": "identity_confirmed",
-                                    "email_address": email_address,
-                                    "connection_id": connection_id,
-                                    "authenticated": True,
-                                    "ui_agent_email": f"ui-agent-{user_id}@ui_agents.local.mindswarm.ltngt.ai",  # Placeholder
-                                }
+                                # For authenticated users, create UI Agent
+                                try:
+                                    ui_agent_email = await self.ui_agent_service.create_ui_agent_for_session(
+                                        user_id=session.user_id,
+                                        email_address=email_address,
+                                    )
+
+                                    if ui_agent_email:
+                                        # Register WebSocket connection with UI agent service
+                                        self.ui_agent_service.register_websocket(
+                                            email_address, websocket
+                                        )
+
+                                        response = {
+                                            "type": "identity_confirmed",
+                                            "email_address": email_address,
+                                            "connection_id": connection_id,
+                                            "authenticated": True,
+                                            "ui_agent_email": ui_agent_email,
+                                        }
+                                        logger.info(
+                                            f"Created UI agent {ui_agent_email} for user {email_address}"
+                                        )
+                                    else:
+                                        response = {
+                                            "type": "error",
+                                            "error": "Failed to create UI agent for authenticated user",
+                                        }
+                                        logger.error(
+                                            f"Failed to create UI agent for user {email_address}"
+                                        )
+                                except Exception as e:
+                                    logger.error(
+                                        f"Error creating UI agent for user {email_address}: {e}",
+                                        exc_info=True,
+                                    )
+                                    response = {
+                                        "type": "error",
+                                        "error": f"UI agent creation failed: {str(e)}",
+                                    }
                         else:
                             response = {
                                 "type": "error",
@@ -269,18 +309,41 @@ class MindSwarmServer:
                                 "error": "No identity set. Please send set_identity first or authenticate.",
                             }
                         else:
-                            # For now, just echo back confirmation
-                            # In full implementation, this would:
-                            # 1. Create Mail object
-                            # 2. Send via mailbox
-                            # 3. UI agent would process and respond
-                            response = {
-                                "type": "mail_sent",
-                                "to": to_address,
-                                "from": email_address
-                                or f"connection-{connection_id}@temp.mindswarm",
-                                "timestamp": datetime.now(timezone.utc).isoformat(),
-                            }
+                            # Route mail through UI agent service
+                            try:
+                                # Create Mail object from the message
+                                mail_data = message.get("mail", {})
+                                mail = Mail(
+                                    from_address=email_address
+                                    or f"connection-{connection_id}@temp.mindswarm",
+                                    to_address=to_address,
+                                    subject=mail_data.get("subject", ""),
+                                    body=mail_data.get("body", ""),
+                                    headers=mail_data.get("headers", {}),
+                                    raw_content=mail_data.get("raw_content", ""),
+                                )
+
+                                # Send through UI agent service
+                                status = (
+                                    await self.ui_agent_service.handle_frontend_mail(
+                                        mail, websocket
+                                    )
+                                )
+
+                                response = {
+                                    "type": "mail_sent",
+                                    "to": to_address,
+                                    "from": mail.from_address,
+                                    "timestamp": datetime.now(timezone.utc).isoformat(),
+                                    "status": status,
+                                }
+
+                            except Exception as e:
+                                logger.error(f"Error handling mail: {e}", exc_info=True)
+                                response = {
+                                    "type": "error",
+                                    "error": f"Mail handling failed: {str(e)}",
+                                }
                     else:
                         # Echo for other message types
                         response = {
@@ -299,10 +362,16 @@ class MindSwarmServer:
                 # Cleanup
                 if connection_id in self.websocket_connections:
                     del self.websocket_connections[connection_id]
-                # Remove email mapping
+
+                # Remove email mapping and unregister from UI agent service
                 for email, conn_id in list(self.email_to_connection.items()):
                     if conn_id == connection_id:
                         del self.email_to_connection[email]
+                        # Unregister from UI agent service
+                        self.ui_agent_service.unregister_websocket(email)
+                        logger.info(
+                            f"Unregistered WebSocket {connection_id} for user {email}"
+                        )
 
     def _setup_events(self) -> None:
         """Setup startup/shutdown events."""

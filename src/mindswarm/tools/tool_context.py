@@ -7,10 +7,11 @@ and direct access to core services via the ServiceRegistry.
 
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Optional
+from typing import TYPE_CHECKING, Any, Optional, Union
 
 if TYPE_CHECKING:
     from mindswarm.services.agents.agent_manager import AgentManager
+    from mindswarm.services.ai_execution.ai_config import AgentContext
     from mindswarm.services.event_service import EventService
     from mindswarm.services.project_service import ProjectService
 
@@ -84,7 +85,9 @@ class ToolContext:
             return None
 
     @classmethod
-    def from_agent_context(cls, agent_context: dict[str, Any]) -> "ToolContext":
+    def from_agent_context(
+        cls, agent_context: Union[dict[str, Any], "AgentContext"]
+    ) -> "ToolContext":
         """
         Create ToolContext from AI loop agent context.
 
@@ -107,8 +110,9 @@ class ToolContext:
             agent_email=agent_context.get("agent_email"),
             project_id=agent_context.get("project_id"),
             project_path=Path(project_path) if project_path else None,
-            user_email=template_vars.get("user_email"),
-            user_id=template_vars.get("user_id"),
+            user_email=agent_context.get("user_email")
+            or template_vars.get("user_email"),
+            user_id=agent_context.get("user_id") or template_vars.get("user_id"),
             current_project_id=agent_context.get("current_project_id"),
             model_name=agent_context.get("model_name"),
             metadata=agent_context,

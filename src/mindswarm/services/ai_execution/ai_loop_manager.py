@@ -9,8 +9,9 @@ from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
 from mindswarm.core.logging import get_logger
+from mindswarm.services.ai_execution.ai_config import AIExecutionConfig
 from mindswarm.services.ai_execution.ai_loop import AILoop
-from mindswarm.services.ai_execution.ai_loop_factory import AILoopConfig, AILoopFactory
+from mindswarm.services.ai_execution.ai_loop_factory import AILoopFactory
 
 if TYPE_CHECKING:
     from mindswarm.services.agents.config import AgentConfig
@@ -24,7 +25,7 @@ class AILoopEntry:
 
     agent_id: str
     ai_loop: AILoop
-    config: AILoopConfig
+    config: AIExecutionConfig
 
 
 class AILoopManager:
@@ -50,9 +51,9 @@ class AILoopManager:
     def get_or_create_ai_loop(
         self,
         agent_id: str,
+        project_id: str,
         agent_config: Optional["AgentConfig"] = None,
         fallback_config: dict[str, Any] | None = None,
-        project_id: str | None = None,
         template_vars: dict[str, str] | None = None,
     ) -> AILoop:
         """
@@ -60,12 +61,13 @@ class AILoopManager:
 
         Args:
             agent_id: Unique identifier for the agent
+            project_id: Project identifier (required for overrides and context)
             agent_config: Optional agent configuration with AI settings
             fallback_config: Fallback configuration if agent config missing
-            project_id: Optional project ID for context
+            template_vars: Optional template variables for context
 
         Returns:
-            StatelessAILoop instance for the agent
+            AILoop instance for the agent
         """
         # Check if we already have an AI loop for this agent
         if agent_id in self._ai_loops:
@@ -77,10 +79,19 @@ class AILoopManager:
 
         # Determine configuration
         if agent_config:
-            # Use agent-specific configuration
-            loop_config = AILoopConfig.from_agent_config(agent_config)
+            # Use agent-specific configuration - get API key from fallback_config or default
+            api_key = ""
+            if fallback_config and "api_key" in fallback_config:
+                api_key = fallback_config["api_key"]
+            elif "api_key" in self._default_config:
+                api_key = self._default_config["api_key"]
+            else:
+                # Try to get from agent config's api_settings
+                api_key = agent_config.api_settings.get("api_key", "")
+
+            loop_config = AIExecutionConfig.from_agent_config(agent_config, api_key)
             logger.info(
-                f"Using agent-specific config: model={loop_config.model}, "
+                f"Using agent-specific config: model={loop_config.model_id}, "
                 f"provider={loop_config.provider}"
             )
         else:
@@ -110,8 +121,10 @@ class AILoopManager:
         if template_vars:
             agent_context["template_vars"] = template_vars
 
-        # Create AI loop
-        ai_loop = AILoopFactory.create_ai_loop(loop_config, agent_context)
+        # Create AI loop with required IDs
+        ai_loop = AILoopFactory.create_ai_loop(
+            loop_config, project_id, agent_id, agent_context
+        )
 
         # Store in registry
         self._ai_loops[agent_id] = AILoopEntry(
@@ -120,8 +133,10 @@ class AILoopManager:
 
         return ai_loop
 
-    def _create_config_from_dict(self, config_dict: dict[str, Any]) -> AILoopConfig:
-        """Create AILoopConfig from a configuration dictionary."""
+    def _create_config_from_dict(
+        self, config_dict: dict[str, Any]
+    ) -> AIExecutionConfig:
+        """Create AIExecutionConfig from a configuration dictionary."""
         import os  # Import at function level to ensure it's available in all branches
 
         logger.debug(
@@ -164,16 +179,19 @@ class AILoopManager:
             # Log the model being used from agent config
             logger.info(f"Using model from agent ai_config: {config_dict['model']}")
 
-            return AILoopConfig(
-                model=config_dict["model"],
+            return AIExecutionConfig(
+                model_id=config_dict["model"],
                 provider=config_dict.get(
                     "provider", "openrouter"
                 ),  # Default to openrouter if not specified
                 temperature=temperature,
                 max_tokens=generation_params.get("max_tokens", 4000),
                 max_reasoning_tokens=generation_params.get("max_reasoning_tokens"),
-                api_key=api_key,
-                generation_params=generation_params,
+                api_key=api_key or "",
+                reasoning_strategy=generation_params.get("reasoning_strategy", "auto"),
+                store_reasoning=generation_params.get("store_reasoning", True),
+                reasoning_format=generation_params.get("reasoning_format", "text"),
+                provider_settings=generation_params,
             )
         else:
             # Main config format
@@ -198,14 +216,17 @@ class AILoopManager:
                     f"No API key found. Config api_key: {repr(openrouter_config.get('api_key'))}, env: {repr(os.environ.get('OPENROUTER_API_KEY'))}"
                 )
 
-            return AILoopConfig(
-                model=openrouter_config.get("model", "openai/gpt-3.5-turbo"),
+            return AIExecutionConfig(
+                model_id=openrouter_config.get("model", "openai/gpt-3.5-turbo"),
                 provider="openrouter",  # Default for now
                 temperature=params.get("temperature", 0.7),
                 max_tokens=params.get("max_tokens", 4000),
                 max_reasoning_tokens=params.get("max_reasoning_tokens"),
-                api_key=api_key,
-                generation_params=params,
+                api_key=api_key or "",
+                reasoning_strategy=params.get("reasoning_strategy", "auto"),
+                store_reasoning=params.get("store_reasoning", True),
+                reasoning_format=params.get("reasoning_format", "text"),
+                provider_settings=params,
             )
 
     def remove_ai_loop(self, agent_id: str) -> bool:
