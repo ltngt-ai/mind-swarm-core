@@ -8,8 +8,8 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mindswarm.core.logging import setup_logging
-from mindswarm.runtime.loader import RuntimeLoader
+from mindswarm.core.logging import setup_logging  # noqa: E402
+from mindswarm.runtime.loader import RuntimeLoader  # noqa: E402
 
 
 def main():

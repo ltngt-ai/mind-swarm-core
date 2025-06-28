@@ -15,9 +15,9 @@ from pathlib import Path
 # Add src to path
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mindswarm.core import get_logger
-from mindswarm.runtime.hot_reload import ComponentChange
-from mindswarm.runtime.loader import RuntimeLoader
+from mindswarm.core import get_logger  # noqa: E402
+from mindswarm.runtime.hot_reload import ComponentChange  # noqa: E402
+from mindswarm.runtime.loader import RuntimeLoader  # noqa: E402
 
 logger = get_logger(__name__)
 

@@ -176,7 +176,7 @@ class RuntimeLoader:
 
                 # Validate agent type
                 validation = self.validator.validate_component(
-                    agent_type_data, "agent_type"
+                    agent_type_data, "agent"
                 )
 
                 if validation.valid:
