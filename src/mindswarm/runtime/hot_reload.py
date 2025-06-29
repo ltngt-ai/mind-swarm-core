@@ -315,7 +315,7 @@ class ComponentReloadManager:
         """
         self.runtime_loader = runtime_loader
         self.reload_strategies = {
-            "agent": self._reload_agent,
+            # "agent": self._reload_agent,  # Handled by agent_manager callback
             "tool": self._reload_tool,
             "template": self._reload_template,
             "knowledge_pack": self._reload_knowledge_pack,

@@ -264,7 +264,7 @@ class RuntimeLoader:
                 )
                 if not is_valid:
                     logger.error(
-                        "REJECTING tool - YAML validation failed",
+                        f"REJECTING tool '{tool_name}' - YAML validation failed: {yaml_path}",
                         tool_name=tool_name,
                         yaml_path=str(yaml_path),
                         errors=errors,
@@ -276,7 +276,7 @@ class RuntimeLoader:
                 is_compatible, message = check_schema_compatibility(tool_version)
                 if not is_compatible:
                     logger.error(
-                        "REJECTING tool - schema version incompatible",
+                        f"REJECTING tool '{tool_name}' - schema version incompatible: {yaml_path}",
                         tool_name=tool_name,
                         yaml_path=str(yaml_path),
                         tool_version=tool_version,
@@ -289,7 +289,7 @@ class RuntimeLoader:
                     "_python_path"
                 ):
                     logger.error(
-                        "REJECTING tool - no Python implementation found",
+                        f"REJECTING tool '{tool_name}' - no Python implementation found: {yaml_path}",
                         tool_name=tool_name,
                         yaml_path=str(yaml_path),
                         expected_python_path=str(yaml_path.with_suffix(".py")),
@@ -305,7 +305,7 @@ class RuntimeLoader:
                 module = self._load_python_module(python_path)
                 if not module:
                     logger.error(
-                        "REJECTING tool - failed to load Python module",
+                        f"REJECTING tool '{tool_name}' - failed to load Python module: {python_path}",
                         tool_name=tool_name,
                         python_path=str(python_path),
                     )
@@ -313,7 +313,7 @@ class RuntimeLoader:
 
                 if not hasattr(module, "execute_async"):
                     logger.error(
-                        "REJECTING tool - Python module missing execute_async function",
+                        f"REJECTING tool '{tool_name}' - Python module missing execute_async function: {python_path}",
                         tool_name=tool_name,
                         python_path=str(python_path),
                     )
@@ -322,7 +322,7 @@ class RuntimeLoader:
                 # Validate execute_async is callable
                 if not callable(module.execute_async):
                     logger.error(
-                        "REJECTING tool - execute_async is not callable",
+                        f"REJECTING tool '{tool_name}' - execute_async is not callable: {python_path}",
                         tool_name=tool_name,
                         python_path=str(python_path),
                     )
@@ -353,7 +353,7 @@ class RuntimeLoader:
 
             except Exception as e:
                 logger.error(
-                    "REJECTING tool - unexpected error during loading",
+                    f"REJECTING tool '{tool_name}' - unexpected error during loading: {yaml_path}",
                     tool_name=tool_name,
                     yaml_path=str(yaml_path),
                     error=str(e),
