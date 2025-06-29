@@ -101,6 +101,12 @@ def validate_tool_yaml(
         Tuple of (is_valid, list_of_errors)
     """
     try:
+        # Import jsonschema at the top of try block to ensure it's in scope
+        import jsonschema
+    except ImportError:
+        return False, ["jsonschema library not available for validation"]
+
+    try:
         # First check if tool specifies a schema version
         tool_version = tool_data.get("schema_version", CURRENT_SCHEMA_VERSION)
 
@@ -114,15 +120,11 @@ def validate_tool_yaml(
         schema = get_tool_schema(tool_version, runtime_paths)
 
         # Validate against schema
-        import jsonschema
-
         jsonschema.validate(tool_data, schema)
         return True, []
 
     except jsonschema.ValidationError as e:
         return False, [f"Schema validation failed: {e.message}"]
-    except ImportError:
-        return False, ["jsonschema library not available for validation"]
     except FileNotFoundError as e:
         return False, [f"Schema file not found: {e}"]
     except Exception as e:

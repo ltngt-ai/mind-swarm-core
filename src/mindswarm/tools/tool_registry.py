@@ -242,9 +242,11 @@ class ToolRegistry:
     @classmethod
     def reset_instance(cls) -> None:
         """Reset the singleton instance for testing."""
+        global _registry
         if cls._instance is not None:
             cls._instance._registered_tools.clear()
         cls._instance = None
+        _registry = None
 
 
 # Singleton accessor

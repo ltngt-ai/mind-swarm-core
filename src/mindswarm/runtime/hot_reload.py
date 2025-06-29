@@ -175,10 +175,6 @@ class RuntimeWatcher(FileSystemEventHandler):
             # We still want the component_id to be just "send_mail"
             # The component_type should still be "tool" (singular)
 
-            # Special case: agent_types should become "agent" not "agent_type"
-            if component_type == "agent_types":
-                return "agent", component_id
-
             return component_type.rstrip("s"), component_id  # Remove plural from type
 
         except ValueError:
@@ -315,7 +311,7 @@ class ComponentReloadManager:
         """
         self.runtime_loader = runtime_loader
         self.reload_strategies = {
-            # "agent": self._reload_agent,  # Handled by agent_manager callback
+            "agent": self._reload_agent,
             "tool": self._reload_tool,
             "template": self._reload_template,
             "knowledge_pack": self._reload_knowledge_pack,
