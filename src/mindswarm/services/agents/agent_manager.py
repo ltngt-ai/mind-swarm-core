@@ -827,37 +827,76 @@ class AgentManager:
             complete_vars["model_name"] = model_name
 
             # Build tools array from tool_sets for template
-            tool_sets = getattr(agent_info, "tool_sets", None)
-            if self.tool_registry and tool_sets:
+            if (
+                self.tool_registry
+                and hasattr(agent_info, "tool_sets")
+                and agent_info.tool_sets
+            ):
                 tools = []
-                for tool_set in tool_sets:
-                    tool_instances = self.tool_registry.get_tools_by_set(tool_set)
-                    for tool in tool_instances:
-                        # Extract tool parameters (dict-based tools)
-                        parameters = {}
-                        schema = tool.get("parameters_schema", {})
-                        if isinstance(schema, dict) and "properties" in schema:
-                            required = schema.get("required", [])
-                            for param_name, param_info in schema["properties"].items():
-                                parameters[param_name] = {
-                                    "description": param_info.get("description", ""),
-                                    "type": param_info.get("type", "string"),
-                                    "required": param_name in required,
-                                    "default": param_info.get("default"),
-                                }
+                tool_instructions_parts = []
+                all_tools = self.tool_registry.get_all_tools()
 
-                        tools.append(
-                            {
-                                "name": tool.get("name", "unknown"),
-                                "description": tool.get("description", ""),
-                                "parameters": parameters,
-                                "category": None,  # Categories removed
-                                "tags": tool.get("tags", []),
-                            }
-                        )
+                # Filter tools based on agent's tool_sets (which map to directory names)
+                for tool_name, tool in all_tools.items():
+                    # Extract the tool's directory from its source path
+                    source_path = tool.get("_source_path", "")
+                    if source_path:
+                        from pathlib import Path
+
+                        # Get the parent directory name (e.g., "communication" from ".../tools/communication/send_mail.yaml")
+                        tool_dir = Path(source_path).parent.name
+
+                        # Check if the tool's directory matches any of the agent's tool_sets
+                        if tool_dir in agent_info.tool_sets:
+                            # Extract tool parameters (dict-based tools)
+                            parameters = {}
+                            schema = tool.get("parameters_schema", {})
+                            if isinstance(schema, dict) and "properties" in schema:
+                                required = schema.get("required", [])
+                                for param_name, param_info in schema[
+                                    "properties"
+                                ].items():
+                                    parameters[param_name] = {
+                                        "description": param_info.get(
+                                            "description", ""
+                                        ),
+                                        "type": param_info.get("type", "string"),
+                                        "required": param_name in required,
+                                        "default": param_info.get("default"),
+                                    }
+
+                            tools.append(
+                                {
+                                    "name": tool.get("name", "unknown"),
+                                    "description": tool.get("description", ""),
+                                    "parameters": parameters,
+                                    "category": None,  # Categories removed
+                                    "tags": tool.get("tags", []),
+                                }
+                            )
+
+                            # Collect AI prompts for filtered tools
+                            if "ai_prompt" in tool:
+                                tool_instructions_parts.append(
+                                    f"### {tool_name}\n{tool['ai_prompt']}"
+                                )
+
                 complete_vars["tools"] = tools
+
+                # Generate tool_instructions only for the filtered tools
+                if tool_instructions_parts:
+                    complete_vars["tool_instructions"] = "\n\n".join(
+                        tool_instructions_parts
+                    )
+                else:
+                    complete_vars["tool_instructions"] = ""
+
+                logger.info(
+                    f"Loaded {len(tools)} tools for agent {agent_id} with tool_sets: {agent_info.tool_sets}"
+                )
             else:
                 complete_vars["tools"] = []
+                complete_vars["tool_instructions"] = ""
 
             # Render the static template
             try:
