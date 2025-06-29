@@ -105,8 +105,8 @@ class RuntimeWatcher(FileSystemEventHandler):
 
     def _handle_change(self, file_path: Path, change_type: ChangeType) -> None:
         """Handle a file system change with debouncing."""
-        # Process YAML and Python files for tools
-        if file_path.suffix not in [".yaml", ".yml", ".py"]:
+        # Process YAML, Python, and Jinja2 template files
+        if file_path.suffix not in [".yaml", ".yml", ".py", ".j2"]:
             return
 
         # Skip schema files and __init__ files
@@ -174,6 +174,10 @@ class RuntimeWatcher(FileSystemEventHandler):
             # For tools in subdirectories (e.g., tools/communication/send_mail.py)
             # We still want the component_id to be just "send_mail"
             # The component_type should still be "tool" (singular)
+
+            # Special case: agent_types should become "agent" not "agent_type"
+            if component_type == "agent_types":
+                return "agent", component_id
 
             return component_type.rstrip("s"), component_id  # Remove plural from type
 

@@ -1568,49 +1568,101 @@ class AgentManager:
             if self.runtime_loader:
                 from mindswarm.runtime.hot_reload import ChangeType, ComponentChange
 
-                def on_tool_change(change: ComponentChange) -> None:
-                    """Handle tool changes by updating the tool registry."""
-                    if change.component_type != "tool":
-                        return
+                def on_component_change(change: ComponentChange) -> None:
+                    """Handle component changes by updating registries."""
+                    # Log hot reload to narrative
+                    from mindswarm.core.logging import get_narrative_logger
 
-                    tool_name = change.component_id
+                    narrative_logger = get_narrative_logger()
 
-                    if change.change_type == ChangeType.DELETED:
-                        # Remove tool from registry
-                        # Note: tool_registry doesn't have unregister yet
-                        logger.info(
-                            f"Tool deleted: {tool_name} (registry update pending)"
-                        )
-                    else:
-                        # Reload the specific tool
-                        logger.info(f"Reloading tool: {tool_name}")
+                    if change.component_type == "tool":
+                        tool_name = change.component_id
 
-                        # Get fresh tool data
-                        if self.runtime_loader:
-                            all_tools = self.runtime_loader.load_tools()
-                            if tool_name in all_tools:
-                                try:
-                                    # Re-register the tool (will overwrite existing)
-                                    self.tool_registry.register_tool(
-                                        all_tools[tool_name]
+                        if change.change_type == ChangeType.DELETED:
+                            # Remove tool from registry
+                            # Note: tool_registry doesn't have unregister yet
+                            logger.info(
+                                f"Tool deleted: {tool_name} (registry update pending)"
+                            )
+                            narrative_logger.log_component_reload(
+                                "tool", tool_name, "deleted", "Registry update pending"
+                            )
+                        else:
+                            # Reload the specific tool
+                            logger.info(f"Reloading tool: {tool_name}")
+
+                            # Get fresh tool data
+                            if self.runtime_loader:
+                                all_tools = self.runtime_loader.load_tools()
+                                if tool_name in all_tools:
+                                    try:
+                                        # Re-register the tool (will overwrite existing)
+                                        self.tool_registry.register_tool(
+                                            all_tools[tool_name]
+                                        )
+                                        logger.info(
+                                            f"Tool {tool_name} reloaded in registry"
+                                        )
+                                        narrative_logger.log_component_reload(
+                                            "tool",
+                                            tool_name,
+                                            change.change_type.value,
+                                            "Successfully reloaded",
+                                        )
+                                    except Exception as e:
+                                        logger.error(
+                                            f"Failed to reload tool {tool_name}: {e}"
+                                        )
+                                else:
+                                    logger.warning(
+                                        f"Tool {tool_name} not found after reload"
                                     )
-                                    logger.info(
-                                        f"Tool {tool_name} reloaded in registry"
-                                    )
-                                except Exception as e:
-                                    logger.error(
-                                        f"Failed to reload tool {tool_name}: {e}"
-                                    )
-                            else:
-                                logger.warning(
-                                    f"Tool {tool_name} not found after reload"
+
+                    elif change.component_type == "agent":
+                        # Handle agent type changes (YAML or .j2 templates)
+                        agent_type = change.component_id
+                        logger.info(f"Detected agent type change: {agent_type}")
+
+                        if change.change_type == ChangeType.DELETED:
+                            logger.info(f"Agent type deleted: {agent_type}")
+                            # Note: AgentRegistry doesn't support removal yet
+                        else:
+                            # Reload agent types
+                            logger.info(f"Reloading agent type: {agent_type}")
+                            try:
+                                # Re-initialize the agent registry to pick up changes
+                                self.agent_registry = AgentRegistry(runtime_paths)
+                                logger.info(
+                                    f"Agent registry reloaded with {len(self.agent_registry._agent_types)} types"
+                                )
+
+                                # Also reload template registry which depends on agent registry
+                                from mindswarm.services.agents.template_registry import (
+                                    AgentTemplateRegistry,
+                                )
+
+                                self.template_registry = AgentTemplateRegistry(
+                                    self.agent_registry
+                                )
+                                logger.info(
+                                    f"Template registry reloaded for agent type: {agent_type}"
+                                )
+                                narrative_logger.log_component_reload(
+                                    "agent",
+                                    agent_type,
+                                    change.change_type.value,
+                                    f"Registry reloaded with {len(self.agent_registry._agent_types)} types",
+                                )
+                            except Exception as e:
+                                logger.error(
+                                    f"Failed to reload agent type {agent_type}: {e}"
                                 )
 
                 # Enable hot reload with our callback
                 hot_reloader = self.runtime_loader.enable_hot_reload()
-                hot_reloader.add_reload_callback(on_tool_change)
+                hot_reloader.add_reload_callback(on_component_change)
                 logger.info(
-                    "Hot reload enabled for runtime tools with registry updates"
+                    "Hot reload enabled for runtime components (tools and agent types)"
                 )
 
         except Exception as e:

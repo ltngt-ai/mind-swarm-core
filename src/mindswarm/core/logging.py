@@ -766,6 +766,35 @@ class AgentNarrativeLogger:
             self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
         self._write_line(agent_id, "", agent_name)
 
+    def log_component_reload(
+        self,
+        component_type: str,
+        component_id: str,
+        change_type: str,
+        details: str | None = None,
+    ) -> None:
+        """
+        Log a component reload event.
+
+        Args:
+            component_type: Type of component (tool, agent, template)
+            component_id: ID of the component
+            change_type: Type of change (modified, created, deleted)
+            details: Optional additional details
+        """
+        # Log to all agent narratives (hot reload affects the whole system)
+        timestamp = datetime.now().strftime("%H:%M")
+
+        message = f"🔄 HOT RELOAD: {component_type} '{component_id}' {change_type}"
+        if details:
+            message += f" - {details}"
+
+        # Write to all active agent logs
+        for agent_id in list(self.agent_files.keys()):
+            self._write_line(agent_id, f"\n[{timestamp}]")
+            self._write_line(agent_id, message)
+            self._write_line(agent_id, "")
+
     def update_agent_status(
         self,
         agent_id: str,

@@ -464,9 +464,11 @@ class RuntimeLoader:
                         name=component.name,
                     )
                 else:
+                    source_path = template_data.get("_source_path", "unknown")
                     logger.warning(
                         "Template validation failed",
                         template_id=template_id,
+                        file=source_path,
                         errors=validation.errors,
                     )
 
