@@ -6,7 +6,7 @@ executing tools.
 """
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 from mindswarm.context.provider import ContextProvider
@@ -16,7 +16,7 @@ from mindswarm.services.ai_execution.ai_config import AgentContext, AIExecutionC
 from mindswarm.services.ai_execution.message_manager import MessageManager
 from mindswarm.services.ai_execution.stream_processor import StreamProcessor
 from mindswarm.services.ai_execution.tool_executor import ToolExecutor
-from mindswarm.services.ai_providers.base import AIService
+from mindswarm.services.ai_providers.base import AIService, AIStreamChunk
 
 logger = get_logger(__name__)
 
@@ -195,7 +195,7 @@ class ContinuationHandler:
         params = {**self.config.__dict__, **generation_params}
 
         # Create stream
-        stream = self.ai_service.stream_chat_completion(
+        stream: AsyncGenerator[AIStreamChunk, None] = self.ai_service.stream_chat_completion(  # type: ignore[assignment]
             messages=messages,
             tools=tools,
             response_format=response_format,
