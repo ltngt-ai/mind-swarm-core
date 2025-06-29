@@ -2,13 +2,13 @@
 Tool registry for managing AI-usable tools.
 
 This provides a simple registry for tool management without
-runtime dependencies.
+runtime dependencies. Tools are now dict objects with YAML metadata
+and execute_async functions.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 from ..core import get_logger
-from .base_tool import BaseTool
 
 logger = get_logger(__name__)
 
@@ -16,9 +16,17 @@ logger = get_logger(__name__)
 class ToolRegistry:
     """
     Central registry for managing AI-usable tools.
+
+    Tools are now dictionaries containing:
+    - name: str
+    - description: str
+    - parameters_schema: dict
+    - ai_prompt: str
+    - execute_async: Callable
+    - Other YAML metadata
     """
 
-    _instance: Optional["ToolRegistry"] = None
+    _instance: "ToolRegistry | None" = None
 
     def __new__(cls) -> "ToolRegistry":
         if cls._instance is None:
@@ -30,14 +38,26 @@ class ToolRegistry:
         if getattr(self, "_initialized", False):
             return
 
-        self._registered_tools: dict[str, BaseTool] = {}
+        self._registered_tools: dict[str, dict[str, Any]] = {}
         self._initialized: bool = True
 
         logger.info("Initialized tool registry")
 
-    def register_tool(self, tool: BaseTool) -> None:
-        """Register a tool instance."""
-        tool_name = tool.name
+    def register_tool(self, tool: dict[str, Any]) -> None:
+        """Register a tool dictionary."""
+        if not isinstance(tool, dict):
+            raise TypeError(f"Expected tool dict, got {type(tool)}")
+
+        if "name" not in tool:
+            raise ValueError("Tool must have 'name' field")
+
+        if "execute_async" not in tool:
+            raise ValueError("Tool must have 'execute_async' function")
+
+        if not callable(tool["execute_async"]):
+            raise ValueError("Tool 'execute_async' must be callable")
+
+        tool_name = tool["name"]
         self._registered_tools[tool_name] = tool
         logger.debug(f"Registered tool: {tool_name}")
 
@@ -49,11 +69,11 @@ class ToolRegistry:
         else:
             logger.warning(f"Tool '{tool_name}' not found in registry.")
 
-    def get_tool(self, name: str) -> BaseTool | None:
+    def get_tool(self, name: str) -> dict[str, Any] | None:
         """Get a tool by name."""
         return self._registered_tools.get(name)
 
-    def get_tools_by_names(self, names: list[str]) -> dict[str, BaseTool]:
+    def get_tools_by_names(self, names: list[str]) -> dict[str, dict[str, Any]]:
         """Get multiple tools by name."""
         result = {}
         for name in names:
@@ -62,7 +82,7 @@ class ToolRegistry:
                 result[name] = tool
         return result
 
-    def get_all_tools(self) -> dict[str, BaseTool]:
+    def get_all_tools(self) -> dict[str, dict[str, Any]]:
         """Get all registered tools."""
         return self._registered_tools.copy()
 
@@ -74,29 +94,32 @@ class ToolRegistry:
         """Get the count of available tools."""
         return len(self._registered_tools)
 
-    def get_tools_by_category(self, category: str) -> list[BaseTool]:
+    def get_tools_by_category(self, category: str) -> list[dict[str, Any]]:
         """Get all tools in a specific category. DEPRECATED: Categories removed."""
         logger.warning(
             "get_tools_by_category is deprecated - categories removed from tool architecture"
         )
         return []
 
-    def get_tools_by_set(self, tool_set: str) -> list[BaseTool]:
+    def get_tools_by_set(self, tool_set: str) -> list[dict[str, Any]]:
         """Get all tools in a specific tool set. DEPRECATED: Tool sets removed."""
         logger.warning(
             "get_tools_by_set is deprecated - tool sets removed from tool architecture"
         )
         return []
 
-    def search_tools(self, query: str) -> list[BaseTool]:
+    def search_tools(self, query: str) -> list[dict[str, Any]]:
         """Search for tools by name or description."""
         query_lower = query.lower()
         matching_tools = []
 
         for tool in self._registered_tools.values():
+            tool_name = tool.get("name", "")
+            tool_description = tool.get("description", "")
+
             if (
-                query_lower in tool.name.lower()
-                or query_lower in tool.description.lower()
+                query_lower in tool_name.lower()
+                or query_lower in tool_description.lower()
             ):
                 matching_tools.append(tool)
 
@@ -133,7 +156,8 @@ class ToolRegistry:
         sections.append("## Quick Reference")
         sections.append("")
         tool_names_str = [
-            f"`{t.name}`" for t in sorted(tools, key=lambda t: t.name) if t is not None
+            f"`{t.get('name', 'unknown')}`"
+            for t in sorted(tools, key=lambda t: t.get("name", ""))
         ]
         sections.append(f"**All Tools:** {', '.join(tool_names_str)}")
         sections.append("")
@@ -144,13 +168,15 @@ class ToolRegistry:
         sections.append("=" * 60)
         sections.append("")
 
-        for tool in sorted(tools, key=lambda t: t.name if t is not None else ""):
-            if tool is not None:
-                sections.append("-" * 40)
-                sections.append(f"### {tool.name}")
-                sections.append("")
-                sections.append(tool.get_ai_prompt_instructions())
-                sections.append("")
+        for tool in sorted(tools, key=lambda t: t.get("name", "")):
+            sections.append("-" * 40)
+            sections.append(f"### {tool.get('name', 'unknown')}")
+            sections.append("")
+
+            # Use ai_prompt from YAML
+            ai_prompt = tool.get("ai_prompt", "No AI prompt available")
+            sections.append(ai_prompt)
+            sections.append("")
 
         return "\n".join(sections)
 
@@ -158,12 +184,21 @@ class ToolRegistry:
         """
         Returns a list of OpenAI-compatible JSON definitions for all tools.
         """
-        return [
-            tool.get_openai_tool_definition()
-            for tool in self._registered_tools.values()
-        ]
+        definitions = []
+        for tool in self._registered_tools.values():
+            # Convert tool dict to OpenAI tool definition format
+            definition = {
+                "type": "function",
+                "function": {
+                    "name": tool.get("name", "unknown"),
+                    "description": tool.get("description", ""),
+                    "parameters": tool.get("parameters_schema", {}),
+                },
+            }
+            definitions.append(definition)
+        return definitions
 
-    def get_filtered_tools(self, criteria: dict[str, Any]) -> list[BaseTool]:
+    def get_filtered_tools(self, criteria: dict[str, Any]) -> list[dict[str, Any]]:
         """
         Retrieves a list of tools matching the given criteria.
 
@@ -185,9 +220,10 @@ class ToolRegistry:
                 try:
                     import re
 
-                    if not re.match(criteria["name_pattern"], tool.name):
+                    tool_name = tool.get("name", "")
+                    if not re.match(criteria["name_pattern"], tool_name):
                         match = False
-                except re.error:
+                except Exception:
                     logger.warning(
                         f"Invalid regex pattern '{criteria['name_pattern']}'"
                     )

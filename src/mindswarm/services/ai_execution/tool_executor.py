@@ -204,11 +204,15 @@ class ToolExecutor:
 
             # Set tool context - convert AgentContext to ToolContext
             tool_context = ToolContext.from_agent_context(self.agent_context)
-            tool.set_context(tool_context)
 
-            # Execute with timeout
+            # Get execute_async function from dict-based tool
+            execute_async = tool.get("execute_async")
+            if not execute_async:
+                raise ValueError(f"Tool '{tool_name}' has no execute_async function")
+
+            # Execute with timeout - pass context as first parameter
             result = await asyncio.wait_for(
-                tool.execute_async(**arguments), timeout=timeout
+                execute_async(tool_context, **arguments), timeout=timeout
             )
 
             # Log success to narrative

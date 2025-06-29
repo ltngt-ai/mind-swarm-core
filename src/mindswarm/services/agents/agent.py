@@ -704,11 +704,19 @@ class Agent:
                         )
 
             # Convert tools to OpenRouter tool definitions
-            tool_definitions = [
-                tool.get_openai_tool_definition() for tool in filtered_tools
-            ]
+            tool_definitions = []
+            for tool in filtered_tools:
+                definition = {
+                    "type": "function",
+                    "function": {
+                        "name": tool.get("name", "unknown"),
+                        "description": tool.get("description", ""),
+                        "parameters": tool.get("parameters_schema", {}),
+                    },
+                }
+                tool_definitions.append(definition)
 
-            tool_names = [tool.name for tool in filtered_tools]
+            tool_names = [tool.get("name", "unknown") for tool in filtered_tools]
             logger.info(
                 f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools: {tool_names}"
             )
@@ -722,30 +730,19 @@ class Agent:
             )
             return []
 
-    def _get_tool_folder(self, tool: Any) -> str:
+    def _get_tool_folder(self, tool: dict[str, Any]) -> str:
         """Get the folder name this tool lives in under /tools/."""
         try:
-            # Get the tool's source file path
-            if hasattr(tool, "__file__") and tool.__file__:
-                file_path = tool.__file__
-            elif hasattr(tool.__class__, "__module__"):
-                # Try to get file from module
-                import importlib
-
-                try:
-                    module = importlib.import_module(tool.__class__.__module__)
-                    if hasattr(module, "__file__") and module.__file__:
-                        file_path = module.__file__
-                    else:
-                        return "unknown"
-                except Exception:
-                    return "unknown"
-            else:
+            # Get the tool's source file path from YAML metadata
+            source_path = tool.get("_source_path")
+            if not source_path:
                 return "unknown"
 
+            file_path = str(source_path)
+
             # Extract the folder name from the file path
-            # e.g., "/path/to/mindswarm-runtime/tools/communication/check_mail.py" -> "communication"
-            # e.g., "/path/to/mindswarm-runtime/tools/advanced_communication/reply_mail.py" -> "advanced_communication"
+            # e.g., "/path/to/mindswarm-runtime/tools/communication/check_mail.yaml" -> "communication"
+            # e.g., "/path/to/mindswarm-runtime/tools/advanced_communication/reply_mail.yaml" -> "advanced_communication"
             import os
 
             path_parts = os.path.normpath(file_path).split(os.sep)
@@ -761,7 +758,9 @@ class Agent:
             return "unknown"
 
         except Exception as e:
-            logger.debug(f"Error determining tool folder for {tool}: {e}")
+            logger.debug(
+                f"Error determining tool folder for {tool.get('name', 'unknown')}: {e}"
+            )
             return "unknown"
 
     async def _get_context_usage(self) -> ContextUsage | None:

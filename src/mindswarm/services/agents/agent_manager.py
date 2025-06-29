@@ -830,31 +830,26 @@ class AgentManager:
                 for tool_set in tool_sets:
                     tool_instances = self.tool_registry.get_tools_by_set(tool_set)
                     for tool in tool_instances:
-                        # Extract tool parameters
+                        # Extract tool parameters (dict-based tools)
                         parameters = {}
-                        if hasattr(tool, "parameters_schema"):
-                            schema = tool.parameters_schema
-                            if isinstance(schema, dict) and "properties" in schema:
-                                required = schema.get("required", [])
-                                for param_name, param_info in schema[
-                                    "properties"
-                                ].items():
-                                    parameters[param_name] = {
-                                        "description": param_info.get(
-                                            "description", ""
-                                        ),
-                                        "type": param_info.get("type", "string"),
-                                        "required": param_name in required,
-                                        "default": param_info.get("default"),
-                                    }
+                        schema = tool.get("parameters_schema", {})
+                        if isinstance(schema, dict) and "properties" in schema:
+                            required = schema.get("required", [])
+                            for param_name, param_info in schema["properties"].items():
+                                parameters[param_name] = {
+                                    "description": param_info.get("description", ""),
+                                    "type": param_info.get("type", "string"),
+                                    "required": param_name in required,
+                                    "default": param_info.get("default"),
+                                }
 
                         tools.append(
                             {
-                                "name": tool.name,
-                                "description": tool.description,
+                                "name": tool.get("name", "unknown"),
+                                "description": tool.get("description", ""),
                                 "parameters": parameters,
-                                "category": getattr(tool, "category", None),
-                                "tags": getattr(tool, "tags", []),
+                                "category": None,  # Categories removed
+                                "tags": tool.get("tags", []),
                             }
                         )
                 complete_vars["tools"] = tools
@@ -1551,16 +1546,15 @@ class AgentManager:
 
             runtime_loader = RuntimeLoader(runtime_paths)
 
-            # Load tools from runtime
+            # Load tools from runtime (now returns dict[str, dict] not LoadedComponent)
             loaded_tools = runtime_loader.load_tools()
 
-            # Convert loaded tools to BaseTool instances and register them
-            for tool_name, loaded_component in loaded_tools.items():
+            # Register tool dictionaries directly (new architecture)
+            for tool_name, tool_dict in loaded_tools.items():
                 try:
-                    tool_instance = self._create_tool_instance(loaded_component)
-                    if tool_instance:
-                        self.tool_registry.register_tool(tool_instance)
-                        logger.debug(f"Registered runtime tool: {tool_name}")
+                    # Tool dict already contains all needed data (YAML + execute_async)
+                    self.tool_registry.register_tool(tool_dict)
+                    logger.debug(f"Registered runtime tool: {tool_name}")
                 except Exception as e:
                     logger.warning(f"Failed to register runtime tool {tool_name}: {e}")
 
@@ -1569,86 +1563,23 @@ class AgentManager:
         except Exception as e:
             logger.error(f"Failed to load runtime tools: {e}")
 
+    # LEGACY METHOD - REMOVED in new tool architecture
+    # Tools are now dict objects, not BaseTool instances
     def _create_tool_instance(self, loaded_component: Any) -> Any:
-        """Create a BaseTool instance from a loaded component."""
-        try:
-            # For Python-based tools, try to load the module and find the tool class
-            if loaded_component.data.get(
-                "_has_implementation"
-            ) and loaded_component.data.get("_python_path"):
-                return self._create_python_tool_instance(loaded_component)
-            else:
-                logger.warning(
-                    f"Tool {loaded_component.id} has no Python implementation"
-                )
-                return None
-        except Exception as e:
-            logger.error(f"Error creating tool instance for {loaded_component.id}: {e}")
-            return None
+        """DEPRECATED: Tool creation now handled by loader directly."""
+        logger.warning(
+            "_create_tool_instance is deprecated - tools are now dict objects"
+        )
+        return None
 
+    # LEGACY METHOD - REMOVED in new tool architecture
+    # Tools are now dict objects with execute_async functions, not classes
     def _create_python_tool_instance(self, loaded_component: Any) -> Any:
-        """Create a tool instance from a Python module."""
-        import importlib.util
-        import sys
-        from pathlib import Path
-
-        python_path = loaded_component.data.get("_python_path")
-        if not python_path:
-            return None
-
-        try:
-            # Create a module name based on the path
-            module_path = Path(python_path)
-            module_name = f"runtime_tool_{module_path.stem}"
-
-            # Load the module
-            spec = importlib.util.spec_from_file_location(module_name, python_path)
-            if not spec or not spec.loader:
-                logger.error(f"Could not create spec for {python_path}")
-                return None
-
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[module_name] = module
-            spec.loader.exec_module(module)
-
-            # Find BaseTool subclasses in the module
-            from mindswarm.tools.base_tool import BaseTool
-
-            for attr_name in dir(module):
-                attr = getattr(module, attr_name)
-                if (
-                    isinstance(attr, type)
-                    and issubclass(attr, BaseTool)
-                    and attr != BaseTool
-                ):
-                    # Found a tool class, instantiate it
-                    tool_instance = attr()
-
-                    # Inject YAML metadata from the loaded component
-                    yaml_path = loaded_component.data.get("_source_path")
-                    if yaml_path:
-                        # TODO: Update for new tool architecture
-                        # tool_instance._yaml_path = Path(yaml_path)
-                        pass
-                        # Extract YAML metadata from the loaded component data
-                        yaml_metadata = {}
-                        for key, value in loaded_component.data.items():
-                            if not key.startswith("_"):  # Skip internal fields
-                                yaml_metadata[key] = value
-                        tool_instance._yaml_metadata = yaml_metadata
-                        logger.debug(
-                            f"Injected YAML metadata for {tool_instance.name} from {yaml_path}"
-                        )
-
-                    logger.debug(f"Created tool instance: {tool_instance.name}")
-                    return tool_instance
-
-            logger.warning(f"No BaseTool subclass found in {python_path}")
-            return None
-
-        except Exception as e:
-            logger.error(f"Error loading Python tool from {python_path}: {e}")
-            return None
+        """DEPRECATED: Tool instances now created by loader directly."""
+        logger.warning(
+            "_create_python_tool_instance is deprecated - tools are now dict objects"
+        )
+        return None
 
     async def _send_notification(self, method: str, params: dict[str, Any]) -> None:
         """Send a notification via the callback if available."""

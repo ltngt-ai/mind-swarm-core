@@ -1,20 +1,42 @@
 """
 Tool Discovery System for MindSwarm
 
+DEPRECATED: This module is deprecated and will be removed.
+Tools are now discovered by the RuntimeLoader using YAML + execute_async functions.
+This old discovery system was based on BaseTool classes which have been removed.
+
 Automatically discovers and loads tools from categorized directories.
 This eliminates the need for manual tool registration in tool_sets.yaml.
 """
 
+# TODO: Remove this file once all references are cleaned up
 import importlib
 import inspect
+import warnings
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
 
 from mindswarm.core import get_logger
-from mindswarm.tools.base_tool import BaseTool
+
+# from mindswarm.tools.base_tool import BaseTool  # BaseTool removed
 
 logger = get_logger(__name__)
+
+# Issue deprecation warning when module is imported
+warnings.warn(
+    "tool_discovery module is deprecated. Use RuntimeLoader for tool discovery.",
+    DeprecationWarning,
+    stacklevel=2,
+)
+
+
+# Stub type to prevent import errors
+class BaseTool:
+    """Stub class - BaseTool has been removed."""
+
+    # Add stub attributes to satisfy mypy
+    name: str = "stub"
+    description: str = "stub"
 
 
 @dataclass
@@ -48,330 +70,173 @@ class ToolDiscovery:
         """
         if base_path is None:
             # Default to the standard MindSwarm structure
-            self.base_path = Path(__file__).parent.parent
+            self.base_path = Path(__file__).parent.parent / "tools"
         else:
-            self.base_path = Path(base_path)
-
-        # Tools are in mindswarm/tools/ with category subdirectories
-        self.tools_path = self.base_path / "tools"
-        self.developer_tools_path = self.base_path / "developer_tools"
+            self.base_path = base_path
 
         self._discovered_tools: dict[str, ToolInfo] = {}
-        self._tool_sets: dict[str, ToolSet] = {}
+        self._discovered_tool_sets: dict[str, ToolSet] = {}
+        self._category_tool_mapping: dict[str, list[str]] = {}
 
-        logger.info(f"Initialized tool discovery with base path: {self.base_path}")
-
-    def discover_all_tools(self) -> dict[str, ToolInfo]:
-        """Discover all tools from the categorized directories.
+    def discover_tools(self) -> dict[str, ToolInfo]:
+        """Discover all tools in the tools directory.
 
         Returns:
             Dictionary mapping tool names to ToolInfo objects.
         """
-        self._discovered_tools.clear()
+        logger.info("Starting tool discovery...")
+        self._discovered_tools = {}
+        self._category_tool_mapping = {}
 
-        # Discover tools from categorized directories in tools/
-        if self.tools_path.exists():
-            self._discover_categorized_tools(self.tools_path, "tools")
+        # Look for tool categories (subdirectories)
+        for category_dir in self.base_path.iterdir():
+            if category_dir.is_dir() and not category_dir.name.startswith("_"):
+                self._discover_tools_in_category(category_dir.name)
 
-        # Discover developer tools
-        if self.developer_tools_path.exists():
-            self._discover_developer_tools(self.developer_tools_path)
+        logger.info(f"Discovered {len(self._discovered_tools)} tools")
+        return self._discovered_tools
 
-        logger.info(f"Discovered {len(self._discovered_tools)} tools total")
-
-        return self._discovered_tools.copy()
-
-    def _discover_categorized_tools(self, base_path: Path, tool_type: str) -> None:
-        """Discover tools from categorized subdirectories.
+    def _discover_tools_in_category(self, category: str) -> None:
+        """Discover tools in a specific category directory.
 
         Args:
-            base_path: Base path containing categorized tool directories
-            tool_type: Type of tools (e.g., 'agents', 'developer')
+            category: Category name (directory name).
         """
-        for category_dir in base_path.iterdir():
-            if not category_dir.is_dir() or category_dir.name.startswith("_"):
+        category_path = self.base_path / category
+        discovered_in_category = []
+
+        for tool_file in category_path.glob("*.py"):
+            if tool_file.name.startswith("_"):
                 continue
 
-            category_name = category_dir.name
+            tool_info = self._load_tool_from_file(tool_file, category)
+            if tool_info:
+                self._discovered_tools[tool_info.name] = tool_info
+                discovered_in_category.append(tool_info.name)
 
-            # Skip __pycache__ and other special directories
-            if category_name.startswith("__"):
-                continue
+        if discovered_in_category:
+            self._category_tool_mapping[category] = discovered_in_category
+            logger.info(
+                f"Discovered {len(discovered_in_category)} tools in category '{category}'"
+            )
 
-            logger.debug(f"Scanning {tool_type} category: {category_name}")
-
-            self._discover_tools_in_directory(category_dir, category_name, tool_type)
-
-    def _discover_developer_tools(self, tools_path: Path) -> None:
-        """Discover developer tools from the developer_tools directory.
+    def _load_tool_from_file(self, file_path: Path, category: str) -> ToolInfo | None:
+        """Load a tool from a Python file.
 
         Args:
-            tools_path: Path to developer tools directory
-        """
-        logger.debug(f"Scanning developer tools in: {tools_path}")
-
-        self._discover_tools_in_directory(tools_path, "developer", "developer")
-
-    def _discover_tools_in_directory(
-        self, directory: Path, category: str, tool_type: str
-    ) -> None:
-        """Discover tools in a specific directory.
-
-        Args:
-            directory: Directory to scan for tools
-            category: Category name for these tools
-            tool_type: Type of tools (agents, developer)
-        """
-        for tool_file in directory.iterdir():
-            if not tool_file.is_file() or not tool_file.name.endswith(".py"):
-                continue
-
-            # Skip __init__.py and other special files
-            if tool_file.name.startswith("__"):
-                continue
-
-            tool_module_name = tool_file.stem
-
-            try:
-                tool_info = self._load_tool_from_file(tool_file, category, tool_type)
-                if tool_info:
-                    self._discovered_tools[tool_info.name] = tool_info
-
-                    logger.debug(
-                        f"Loaded tool: {tool_info.name} from {category}/{tool_module_name}"
-                    )
-
-            except Exception as e:
-                logger.warning(f"Failed to load tool from {tool_file}: {str(e)}")
-
-    def _load_tool_from_file(
-        self, tool_file: Path, category: str, tool_type: str
-    ) -> ToolInfo | None:
-        """Load a tool class from a Python file.
-
-        Args:
-            tool_file: Path to the Python file
-            category: Category name
-            tool_type: Type of tools
+            file_path: Path to the Python file.
+            category: Category name.
 
         Returns:
-            ToolInfo object if successful, None otherwise
+            ToolInfo object if a valid tool is found, None otherwise.
         """
-        # Construct module path
-        relative_path = tool_file.relative_to(self.base_path)
-        module_parts = list(relative_path.parts[:-1]) + [relative_path.stem]
-        module_path = f"mindswarm.{'.'.join(module_parts)}"
-
         try:
+            # Create module name
+            module_name = f"mindswarm.tools.{category}.{file_path.stem}"
+
             # Import the module
-            module = importlib.import_module(module_path)
+            spec = importlib.util.spec_from_file_location(module_name, file_path)
+            if spec is None or spec.loader is None:
+                return None
 
-            # Find tool classes in the module
-            for name, obj in inspect.getmembers(module, inspect.isclass):
-                # Check if it's a BaseTool subclass (but not BaseTool itself)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+
+            # Find BaseTool subclass
+            for attr_name, attr_value in inspect.getmembers(module):
                 if (
-                    issubclass(obj, BaseTool)
-                    and obj != BaseTool
-                    and obj.__module__ == module_path
+                    inspect.isclass(attr_value)
+                    and issubclass(attr_value, BaseTool)
+                    and attr_value != BaseTool
                 ):
-                    # Skip abstract base classes
-                    if inspect.isabstract(obj):
-                        logger.debug(f"Skipping abstract base class {name}")
-                        continue
+                    # Found a tool class
+                    tool_class = attr_value
+                    tool_instance = tool_class()
 
-                    # Create tool instance to get metadata
-                    try:
-                        tool_instance = obj()
+                    return ToolInfo(
+                        name=getattr(tool_instance, "name", attr_name.lower()),
+                        class_obj=tool_class,
+                        module_path=module_name,
+                        category=category,
+                        description=getattr(
+                            tool_instance, "description", "No description"
+                        ),
+                    )
 
-                        return ToolInfo(
-                            name=tool_instance.name,
-                            class_obj=obj,
-                            module_path=module_path,
-                            category=category,
-                            description=tool_instance.description,
-                        )
-
-                    except Exception as e:
-                        # Check if it's a missing YAML config error
-                        if "missing required YAML config" in str(e):
-                            logger.error(f"Failed to instantiate tool {name}: {str(e)}")
-                        else:
-                            logger.warning(
-                                f"Failed to instantiate tool {name}: {str(e)}"
-                            )
-                        continue
-
-        except ImportError as e:
-            logger.warning(f"Failed to import module {module_path}: {str(e)}")
+        except Exception as e:
+            logger.error(f"Failed to load tool from {file_path}: {e}")
 
         return None
 
-    def get_tools_by_category(self, category: str) -> list[ToolInfo]:
-        """Get all tools in a specific category.
-
-        Args:
-            category: Category name
+    def discover_tool_sets(self) -> dict[str, ToolSet]:
+        """Discover tool sets based on categories and tools.
 
         Returns:
-            List of ToolInfo objects for the category
+            Dictionary mapping tool set names to ToolSet objects.
         """
-        return [
-            tool
-            for tool in self._discovered_tools.values()
-            if tool.category == category
-        ]
+        if not self._discovered_tools:
+            self.discover_tools()
 
-    def create_tool_sets_from_discovery(self) -> dict[str, ToolSet]:
-        """Create tool sets based on discovered categories.
+        self._discovered_tool_sets = {}
 
-        Returns:
-            Dictionary mapping tool set names to ToolSet objects
-        """
-        self._tool_sets.clear()
+        # Create a tool set for each category
+        for category, tool_names in self._category_tool_mapping.items():
+            tools = [self._discovered_tools[name] for name in tool_names]
+            tool_set = ToolSet(
+                name=category,
+                description=f"Tools in the {category} category",
+                tools=tools,
+            )
+            self._discovered_tool_sets[category] = tool_set
 
-        # Group tools by category
-        categories = {tool.category for tool in self._discovered_tools.values()}
-
-        for category in categories:
-            tools_in_category = self.get_tools_by_category(category)
-
-            if tools_in_category:
-                # Create description based on category
-                description = self._generate_category_description(
-                    category, tools_in_category
-                )
-
-                tool_set = ToolSet(
-                    name=category, description=description, tools=tools_in_category
-                )
-
-                self._tool_sets[category] = tool_set
-
-        logger.info(f"Created {len(self._tool_sets)} tool sets from discovery")
-
-        return self._tool_sets.copy()
-
-    def _generate_category_description(
-        self, category: str, tools: list[ToolInfo]
-    ) -> str:
-        """Generate a description for a tool category.
-
-        Args:
-            category: Category name
-            tools: List of tools in the category
-
-        Returns:
-            Generated description string
-        """
-        category_descriptions = {
-            "file_ops": "File system operations including reading, writing, and searching files",
-            "communication": "Inter-agent communication and coordination tools",
-            "code_execution": "Code and command execution tools",
-            "analysis": "Code analysis and project structure exploration tools",
-            "external": "External service integration tools (web search, APIs)",
-            "monitoring": "System monitoring and health check tools",
-            "developer": "Developer and debugging tools for system analysis",
-            "claude": "Claude-specific integration tools",
-        }
-
-        if category in category_descriptions:
-            return category_descriptions[category]
-
-        # Generate description based on tool names and descriptions
-        tool_names = [tool.name for tool in tools[:3]]  # Use first 3 tool names
-        if len(tools) > 3:
-            tool_names_str = ", ".join(tool_names) + f" and {len(tools) - 3} more"
-        else:
-            tool_names_str = ", ".join(tool_names)
-
-        return f"Tools for {category} operations including {tool_names_str}"
+        return self._discovered_tool_sets
 
     def get_tool_by_name(self, name: str) -> ToolInfo | None:
-        """Get a specific tool by name.
+        """Get a tool by its name.
 
         Args:
-            name: Tool name
+            name: Tool name.
 
         Returns:
-            ToolInfo object if found, None otherwise
+            ToolInfo object if found, None otherwise.
         """
         return self._discovered_tools.get(name)
 
-    def list_all_tools(self) -> list[str]:
-        """Get a list of all discovered tool names.
-
-        Returns:
-            List of tool names
-        """
-        return list(self._discovered_tools.keys())
-
-    def create_legacy_tool_list(self, category: str) -> list[str]:
-        """Create a legacy-style tool name list for a category.
-
-        This is for backward compatibility with existing tool_sets.yaml format.
+    def get_tools_by_category(self, category: str) -> list[ToolInfo]:
+        """Get all tools in a category.
 
         Args:
-            category: Category name
+            category: Category name.
 
         Returns:
-            List of tool names in the category
+            List of ToolInfo objects in the category.
         """
-        tools_in_category = self.get_tools_by_category(category)
-        return [tool.name for tool in tools_in_category]
+        tool_names = self._category_tool_mapping.get(category, [])
+        return [self._discovered_tools[name] for name in tool_names]
 
-    def export_discovery_results(self) -> dict[str, Any]:
-        """Export discovery results in a structured format.
+    def get_tool_set(self, name: str) -> ToolSet | None:
+        """Get a tool set by name.
+
+        Args:
+            name: Tool set name.
 
         Returns:
-            Dictionary containing all discovery results
+            ToolSet object if found, None otherwise.
         """
-        return {
-            "tools": {
-                name: {
-                    "name": tool.name,
-                    "module_path": tool.module_path,
-                    "category": tool.category,
-                    "description": tool.description,
-                }
-                for name, tool in self._discovered_tools.items()
-            },
-            "categories": {
-                category: self.create_legacy_tool_list(category)
-                for category in {
-                    tool.category for tool in self._discovered_tools.values()
-                }
-            },
-            "tool_sets": {
-                name: {
-                    "name": tool_set.name,
-                    "description": tool_set.description,
-                    "tools": [tool.name for tool in tool_set.tools],
-                }
-                for name, tool_set in self._tool_sets.items()
-            },
-        }
+        return self._discovered_tool_sets.get(name)
 
 
-# Global discovery instance
-_discovery_instance: ToolDiscovery | None = None
+# Global tool discovery instance
+_tool_discovery: ToolDiscovery | None = None
 
 
 def get_tool_discovery() -> ToolDiscovery:
     """Get the global tool discovery instance.
 
     Returns:
-        ToolDiscovery instance
+        The tool discovery instance.
     """
-    global _discovery_instance
-    if _discovery_instance is None:
-        _discovery_instance = ToolDiscovery()
-        _discovery_instance.discover_all_tools()
-        _discovery_instance.create_tool_sets_from_discovery()
-    return _discovery_instance
-
-
-def refresh_tool_discovery() -> "ToolDiscovery":
-    """Refresh the global tool discovery instance."""
-    global _discovery_instance
-    _discovery_instance = None
-    return get_tool_discovery()
+    global _tool_discovery
+    if _tool_discovery is None:
+        _tool_discovery = ToolDiscovery()
+    return _tool_discovery
