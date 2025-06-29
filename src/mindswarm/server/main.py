@@ -67,6 +67,23 @@ class MindSwarmServer:
         self.agent_manager = AgentManager(config=agent_config)
         self.ui_agent_service = UIAgent(self.agent_manager)
 
+        # Initialize core services like in LEGACY
+        data_dir = self.config.get("data_dir", "~/.mindswarm/data")
+
+        # Initialize ProjectService
+        from mindswarm.services.project_service import ProjectService
+
+        self.project_service = ProjectService(data_dir)
+
+        # Register services with ServiceRegistry like in LEGACY
+        from mindswarm.services.service_registry import get_service_registry
+
+        registry = get_service_registry()
+        registry.register(ProjectService, self.project_service)
+        registry.register(AgentManager, self.agent_manager)
+        registry.register(UIAgent, self.ui_agent_service)
+        logger.info("Registered core services with ServiceRegistry")
+
         # Setup
         self._setup_cors()
         self._setup_routes()
