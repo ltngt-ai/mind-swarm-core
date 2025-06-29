@@ -120,6 +120,9 @@ class AgentManager:
         # Tool registry for agent tools
         self.tool_registry = get_tool_registry()
 
+        # Runtime loader for hot reload support
+        self.runtime_loader: Any | None = None
+
         # Load tools from runtime system
         self._load_runtime_tools()
 
@@ -1544,10 +1547,11 @@ class AgentManager:
             # Create runtime loader
             from mindswarm.runtime.loader import RuntimeLoader
 
-            runtime_loader = RuntimeLoader(runtime_paths)
+            # Store runtime loader as instance variable for hot reload
+            self.runtime_loader = RuntimeLoader(runtime_paths)
 
             # Load tools from runtime (now returns dict[str, dict] not LoadedComponent)
-            loaded_tools = runtime_loader.load_tools()
+            loaded_tools = self.runtime_loader.load_tools()
 
             # Register tool dictionaries directly (new architecture)
             for tool_name, tool_dict in loaded_tools.items():
@@ -1559,6 +1563,55 @@ class AgentManager:
                     logger.warning(f"Failed to register runtime tool {tool_name}: {e}")
 
             logger.info(f"Loaded {len(loaded_tools)} tools from runtime system")
+
+            # Enable hot reload with custom callback to update tool registry
+            if self.runtime_loader:
+                from mindswarm.runtime.hot_reload import ChangeType, ComponentChange
+
+                def on_tool_change(change: ComponentChange) -> None:
+                    """Handle tool changes by updating the tool registry."""
+                    if change.component_type != "tool":
+                        return
+
+                    tool_name = change.component_id
+
+                    if change.change_type == ChangeType.DELETED:
+                        # Remove tool from registry
+                        # Note: tool_registry doesn't have unregister yet
+                        logger.info(
+                            f"Tool deleted: {tool_name} (registry update pending)"
+                        )
+                    else:
+                        # Reload the specific tool
+                        logger.info(f"Reloading tool: {tool_name}")
+
+                        # Get fresh tool data
+                        if self.runtime_loader:
+                            all_tools = self.runtime_loader.load_tools()
+                            if tool_name in all_tools:
+                                try:
+                                    # Re-register the tool (will overwrite existing)
+                                    self.tool_registry.register_tool(
+                                        all_tools[tool_name]
+                                    )
+                                    logger.info(
+                                        f"Tool {tool_name} reloaded in registry"
+                                    )
+                                except Exception as e:
+                                    logger.error(
+                                        f"Failed to reload tool {tool_name}: {e}"
+                                    )
+                            else:
+                                logger.warning(
+                                    f"Tool {tool_name} not found after reload"
+                                )
+
+                # Enable hot reload with our callback
+                hot_reloader = self.runtime_loader.enable_hot_reload()
+                hot_reloader.add_reload_callback(on_tool_change)
+                logger.info(
+                    "Hot reload enabled for runtime tools with registry updates"
+                )
 
         except Exception as e:
             logger.error(f"Failed to load runtime tools: {e}")

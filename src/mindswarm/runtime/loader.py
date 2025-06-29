@@ -489,6 +489,11 @@ class RuntimeLoader:
             # Create module name from path
             module_name = f"mindswarm.runtime.dynamic.{module_path.stem}"
 
+            # Remove from sys.modules if already loaded (for hot reload)
+            if module_name in sys.modules:
+                logger.debug(f"Removing cached module for hot reload: {module_name}")
+                del sys.modules[module_name]
+
             # Load module from file
             spec = importlib.util.spec_from_file_location(module_name, module_path)
             if spec and spec.loader:
