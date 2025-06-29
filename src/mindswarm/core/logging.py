@@ -610,6 +610,7 @@ class AgentNarrativeLogger:
             "read_file": "Reading",
             "execute_command": "Running command",
             "send_mail": "Sending mail to",
+            "reply_mail": "Replying to mail for",
             "list_files": "Listing files in",
             "edit_file": "Editing",
             "delete_file": "Deleting",
@@ -622,12 +623,18 @@ class AgentNarrativeLogger:
             description = f"{purpose} - {description}"
 
         # Extract key information from args for narrative
-        if tool_name == "send_mail":
+        if tool_name == "send_mail" or tool_name == "reply_mail":
             to = args.get("to", args.get("to_address", ""))
             subject = args.get("subject", "")
+            body = args.get("body", args.get("content", ""))
+
             self._write_line(agent_id, f"\n🛠️ {description} '{to}'", agent_name)
             if subject:
                 self._write_line(agent_id, f"   Subject: {subject}", agent_name)
+            if body:
+                # Truncate body if too long, but show some content
+                body_preview = body[:200] + "..." if len(body) > 200 else body
+                self._write_line(agent_id, f"   Body: {body_preview}", agent_name)
         elif tool_name in ["write_file", "read_file", "edit_file"]:
             path = args.get("path", "unknown")
             self._write_line(agent_id, f"\n🛠️ {description} '{path}'", agent_name)

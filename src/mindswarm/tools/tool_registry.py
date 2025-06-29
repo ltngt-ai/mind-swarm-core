@@ -75,20 +75,18 @@ class ToolRegistry:
         return len(self._registered_tools)
 
     def get_tools_by_category(self, category: str) -> list[BaseTool]:
-        """Get all tools in a specific category."""
-        tools = [
-            tool
-            for tool in self._registered_tools.values()
-            if tool.category == category
-        ]
-        logger.debug(
-            f"Category '{category}' has {len(tools)} tools: {[t.name for t in tools]}"
+        """Get all tools in a specific category. DEPRECATED: Categories removed."""
+        logger.warning(
+            "get_tools_by_category is deprecated - categories removed from tool architecture"
         )
-        return tools
+        return []
 
     def get_tools_by_set(self, tool_set: str) -> list[BaseTool]:
-        """Get all tools in a specific tool set (same as category for now)."""
-        return self.get_tools_by_category(tool_set)
+        """Get all tools in a specific tool set. DEPRECATED: Tool sets removed."""
+        logger.warning(
+            "get_tools_by_set is deprecated - tool sets removed from tool architecture"
+        )
+        return []
 
     def search_tools(self, query: str) -> list[BaseTool]:
         """Search for tools by name or description."""
@@ -115,7 +113,9 @@ class ToolRegistry:
             Formatted instructions for AI agents
         """
         if tool_names:
-            tools = [self.get_tool(name) for name in tool_names if self.get_tool(name)]
+            tools = [
+                tool for name in tool_names if (tool := self.get_tool(name)) is not None
+            ]
         else:
             tools = list(self._registered_tools.values())
 
@@ -123,42 +123,29 @@ class ToolRegistry:
             logger.error("No tools available for prompt generation")
             return "No tools are currently available."
 
-        # Group tools by category
-        tools_by_category: dict[str, list[BaseTool]] = {}
-        for tool in tools:
-            if tool is None:
-                continue
-            category = tool.category or "Other"
-            if category not in tools_by_category:
-                tools_by_category[category] = []
-            tools_by_category[category].append(tool)
-
-        # Build formatted instructions
+        # Build formatted instructions (no categories)
         sections = []
 
-        sections.append("Here are your available tools, organized by category:")
+        sections.append("Here are your available tools:")
         sections.append("")
 
         # Quick reference
         sections.append("## Quick Reference")
         sections.append("")
-        for category, cat_tools in sorted(tools_by_category.items()):
-            tool_names_str = [
-                f"`{t.name}`" for t in sorted(cat_tools, key=lambda t: t.name)
-            ]
-            sections.append(
-                f"**{category.replace('_', ' ').title()}:** {', '.join(tool_names_str)}"
-            )
+        tool_names_str = [
+            f"`{t.name}`" for t in sorted(tools, key=lambda t: t.name) if t is not None
+        ]
+        sections.append(f"**All Tools:** {', '.join(tool_names_str)}")
         sections.append("")
 
         # Detailed instructions
-        for category, cat_tools in sorted(tools_by_category.items()):
-            sections.append("=" * 60)
-            sections.append(f"## {category.replace('_', ' ').title()} Tools")
-            sections.append("=" * 60)
-            sections.append("")
+        sections.append("=" * 60)
+        sections.append("## Available Tools")
+        sections.append("=" * 60)
+        sections.append("")
 
-            for tool in sorted(cat_tools, key=lambda t: t.name):
+        for tool in sorted(tools, key=lambda t: t.name if t is not None else ""):
+            if tool is not None:
                 sections.append("-" * 40)
                 sections.append(f"### {tool.name}")
                 sections.append("")
@@ -180,17 +167,18 @@ class ToolRegistry:
         """
         Retrieves a list of tools matching the given criteria.
 
-        Example criteria: {"category": "file_ops", "name_pattern": "read_.*"}
+        Example criteria: {"name_pattern": "read_.*"}
         """
         filtered_list = []
 
         for tool in self._registered_tools.values():
             match = True
 
-            # Filter by category
+            # Category filtering removed - warn if used
             if "category" in criteria:
-                if tool.category != criteria["category"]:
-                    match = False
+                logger.warning(
+                    "Category filtering is deprecated - ignoring category criteria"
+                )
 
             # Filter by name pattern
             if match and "name_pattern" in criteria:

@@ -105,6 +105,7 @@ class ContinuationHandler:
                     response_data.get("response", ""),
                     response_data.get("tool_results"),
                     response_data.get("reasoning"),
+                    response_data.get("tool_calls"),
                 )
 
             # Continue processing with updated context

@@ -413,12 +413,20 @@ class AgentManager:
             if isinstance(tokens_value, int):
                 max_tokens = tokens_value
 
-        # Get model capabilities
+        # Get model capabilities from registry (enhanced with OpenRouter data)
         capabilities = None
         if model_name:
-            from mindswarm.core.ai_models import get_ai_model_capabilities
+            from mindswarm.core.model_capabilities import get_model_capabilities
 
-            capabilities = get_ai_model_capabilities(model_name)
+            # For OpenRouter provider, the model_name already includes the provider prefix
+            # so we don't need to add another one
+            if provider == "openrouter":
+                model_id = (
+                    model_name  # model_name is already "google/gemini-2.0-flash-001"
+                )
+            else:
+                model_id = f"{provider}/{model_name}" if provider else model_name
+            capabilities = get_model_capabilities(model_id)
 
         # Get context size information
         context_limit = None
@@ -1619,7 +1627,9 @@ class AgentManager:
                     # Inject YAML metadata from the loaded component
                     yaml_path = loaded_component.data.get("_source_path")
                     if yaml_path:
-                        tool_instance._yaml_path = Path(yaml_path)
+                        # TODO: Update for new tool architecture
+                        # tool_instance._yaml_path = Path(yaml_path)
+                        pass
                         # Extract YAML metadata from the loaded component data
                         yaml_metadata = {}
                         for key, value in loaded_component.data.items():

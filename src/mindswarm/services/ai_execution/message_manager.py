@@ -26,6 +26,7 @@ class MessageManager:
         assistant_response: str,
         tool_results: list[dict[str, Any]] | None = None,
         reasoning: str | None = None,
+        tool_calls: list[dict[str, Any]] | None = None,
     ) -> None:
         """Store user message, assistant response, and tool results atomically.
 
@@ -35,6 +36,7 @@ class MessageManager:
             assistant_response: Assistant's response
             tool_results: Optional tool execution results
             reasoning: Optional reasoning content
+            tool_calls: Optional tool calls made by the assistant
         """
         try:
             # Start atomic operation
@@ -48,11 +50,18 @@ class MessageManager:
                 )
 
             # Store assistant response
-            assistant_msg = {"role": "assistant", "content": assistant_response}
+            assistant_msg: dict[str, Any] = {
+                "role": "assistant",
+                "content": assistant_response,
+            }
 
             # Add reasoning if present (for models that support it)
             if reasoning:
                 assistant_msg["reasoning"] = reasoning
+
+            # Add tool calls if present (CRITICAL for Gemini API compatibility)
+            if tool_calls:
+                assistant_msg["tool_calls"] = tool_calls
 
             context_provider.store_message(assistant_msg)
 

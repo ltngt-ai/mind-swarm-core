@@ -671,24 +671,98 @@ class Agent:
             tool_registry = get_tool_registry()
 
             # Get filtered tools based on agent configuration
-            # For now, get all tools if filtering is not implemented
-            # TODO: Implement proper tool filtering based on tool_sets, allow_tools, deny_tools
-            filtered_tools = list(tool_registry.get_all_tools().values())
+            filtered_tools = []
+
+            # Get tool_sets from agent registry info
+            tool_sets = getattr(self.agent_registry_info, "tool_sets", [])
+            if not tool_sets:
+                logger.error(
+                    f"Agent {self.agent_id}: No tool_sets configured - SECURITY RISK! Defaulting to communication tools only"
+                )
+                tool_sets = ["communication"]
+            else:
+                logger.info(
+                    f"Agent {self.agent_id}: Filtering tools for tool_sets: {tool_sets}"
+                )
+
+                # Get all tools and filter by tool_sets (directory names)
+                all_tools = tool_registry.get_all_tools()
+                for tool_name, tool in all_tools.items():
+                    # Get tool folder (this IS the category)
+                    tool_folder = self._get_tool_folder(tool)
+                    logger.info(
+                        f"  Tool '{tool_name}': folder='{tool_folder}', allowed_tool_sets={tool_sets}"
+                    )
+                    if tool_folder in tool_sets:
+                        filtered_tools.append(tool)
+                        logger.info(
+                            f"  ✅ Including tool '{tool_name}' from folder '{tool_folder}'"
+                        )
+                    else:
+                        logger.info(
+                            f"  ❌ Excluding tool '{tool_name}' from folder '{tool_folder}' (not in {tool_sets})"
+                        )
 
             # Convert tools to OpenRouter tool definitions
             tool_definitions = [
                 tool.get_openai_tool_definition() for tool in filtered_tools
             ]
 
+            tool_names = [tool.name for tool in filtered_tools]
             logger.info(
-                f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools"
+                f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools: {tool_names}"
             )
             return tool_definitions
 
         except Exception as e:
             logger.error(f"Failed to get filtered tools for agent {self.agent_id}: {e}")
-            # Fallback to all tools on error
-            return None
+            # SECURITY: Never fallback to all tools - return empty list instead
+            logger.error(
+                f"Agent {self.agent_id}: Tool filtering failed - DENYING ALL TOOLS for security"
+            )
+            return []
+
+    def _get_tool_folder(self, tool: Any) -> str:
+        """Get the folder name this tool lives in under /tools/."""
+        try:
+            # Get the tool's source file path
+            if hasattr(tool, "__file__") and tool.__file__:
+                file_path = tool.__file__
+            elif hasattr(tool.__class__, "__module__"):
+                # Try to get file from module
+                import importlib
+
+                try:
+                    module = importlib.import_module(tool.__class__.__module__)
+                    if hasattr(module, "__file__") and module.__file__:
+                        file_path = module.__file__
+                    else:
+                        return "unknown"
+                except Exception:
+                    return "unknown"
+            else:
+                return "unknown"
+
+            # Extract the folder name from the file path
+            # e.g., "/path/to/mindswarm-runtime/tools/communication/check_mail.py" -> "communication"
+            # e.g., "/path/to/mindswarm-runtime/tools/advanced_communication/reply_mail.py" -> "advanced_communication"
+            import os
+
+            path_parts = os.path.normpath(file_path).split(os.sep)
+
+            # Find the "tools" directory and get the next directory
+            try:
+                tools_index = path_parts.index("tools")
+                if tools_index + 1 < len(path_parts):
+                    return str(path_parts[tools_index + 1])
+            except ValueError:
+                pass
+
+            return "unknown"
+
+        except Exception as e:
+            logger.debug(f"Error determining tool folder for {tool}: {e}")
+            return "unknown"
 
     async def _get_context_usage(self) -> ContextUsage | None:
         """Get context usage statistics."""

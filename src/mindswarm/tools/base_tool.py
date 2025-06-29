@@ -5,12 +5,8 @@ This module provides the abstract base class that all tools must extend.
 It defines the standard interface for tool execution and metadata.
 """
 
-import os
 from abc import ABC, abstractmethod
-from pathlib import Path
 from typing import Any, TypeVar
-
-import yaml
 
 from mindswarm.tools.tool_context import ToolContext
 
@@ -45,9 +41,6 @@ class BaseTool(ABC):
         """Initialize the tool."""
         self._context: ToolContext | None = None
         self._yaml_metadata: dict[str, Any] | None = None
-        self._yaml_path: Path | None = None
-        self._load_yaml_metadata()
-        self._register_hot_reload()
 
     @property
     def context(self) -> ToolContext | None:
@@ -76,6 +69,17 @@ class BaseTool(ABC):
             context: A ToolContext instance
         """
         self._context = context
+
+    def set_yaml_metadata(self, yaml_data: dict[str, Any]) -> None:
+        """
+        Set the YAML metadata for this tool.
+
+        This is called by the loader after loading the YAML file.
+
+        Args:
+            yaml_data: The loaded YAML data for this tool
+        """
+        self._yaml_metadata = yaml_data
 
     def get_service(self, service_type: type[T]) -> T | None:
         """
@@ -115,55 +119,9 @@ class BaseTool(ABC):
             )
         return service
 
-    def _get_yaml_path(self) -> Path | None:
-        """
-        Get the YAML file path for this tool.
-        Looks in runtime repositories for tool configurations.
-        """
-        # Get tool name
-        tool_name = self._get_tool_name()
-
-        # Get runtime paths from environment or defaults
-        runtime_paths_str = os.environ.get("MINDSWARM_RUNTIME_PATHS", "")
-        if runtime_paths_str:
-            runtime_paths = [
-                Path(p.strip()) for p in runtime_paths_str.split(":") if p.strip()
-            ]
-        else:
-            # Default to mindswarm-runtime directory
-            runtime_paths = [Path.home() / "projects" / "mindswarm-runtime"]
-
-        # Extract subdirectory from module path
-        module_parts = self.__module__.split(".")
-        subdirs = []
-        if (
-            len(module_parts) > 2
-            and module_parts[0] == "mindswarm"
-            and module_parts[1] == "tools"
-        ):
-            # Skip 'mindswarm.tools' and the last part (module name)
-            subdirs = module_parts[2:-1]
-        elif len(module_parts) > 1 and module_parts[0] == "tools":
-            # For runtime tools that start with 'tools.'
-            # Skip 'tools' and the last part (module name)
-            subdirs = module_parts[1:-1]
-
-        # Search for YAML file in runtime paths
-        for runtime_path in runtime_paths:
-            yaml_dir = runtime_path / "tools"
-            for subdir in subdirs:
-                yaml_dir = yaml_dir / subdir
-
-            yaml_path = yaml_dir / f"{tool_name}.yaml"
-            if yaml_path.exists():
-                return yaml_path
-
-        return None
-
     def _get_tool_name(self) -> str:
         """
-        Get the tool name, either from class or hardcoded.
-        This is needed before the property is fully initialized.
+        Get the tool name from class name.
         """
         # Try to extract from class name
         class_name = self.__class__.__name__
@@ -176,99 +134,7 @@ class BaseTool(ABC):
             return name
         return class_name.lower()
 
-    def _load_yaml_metadata(self) -> None:
-        """Load metadata from YAML file if it exists."""
-        try:
-            # Determine YAML path
-            self._yaml_path = self._get_yaml_path()
-
-            if self._yaml_path and self._yaml_path.exists():
-                with open(self._yaml_path, encoding="utf-8") as f:
-                    self._yaml_metadata = yaml.safe_load(f)
-                from mindswarm.core.logging import get_logger
-
-                logger = get_logger(__name__)
-                logger.debug(
-                    f"Loaded YAML metadata for {self._get_tool_name()} from {self._yaml_path}"
-                )
-            else:
-                # In test environment, provide minimal defaults to prevent errors
-                if os.environ.get("MINDSWARM_ENV", "").lower() == "test":
-                    self._yaml_metadata = {
-                        "description": f"Test description for {self._get_tool_name()}",
-                        "ai_prompt": f"Test prompt for {self._get_tool_name()}",
-                        "category": "test",
-                        "tags": ["test"],
-                    }
-
-        except Exception as e:
-            from mindswarm.core.logging import get_logger
-
-            logger = get_logger(__name__)
-            logger.debug(
-                f"Could not load YAML metadata for {self._get_tool_name()}: {e}"
-            )
-
-    def _register_hot_reload(self) -> None:
-        """Register for hot-reload notifications if in development mode."""
-        try:
-            # Check if we're in development mode
-            if os.environ.get("MINDSWARM_ENV", "").lower() not in [
-                "development",
-                "dev",
-            ]:
-                return
-
-            # Only register if we have a YAML file
-            if not self._yaml_path or not self._yaml_path.exists():
-                return
-
-            # Get the hot reload system from runtime
-            from mindswarm.runtime.hot_reload import create_hot_reload_system
-
-            hot_reloader = create_hot_reload_system(None)
-
-            if hot_reloader:
-                # Register for changes to our YAML file
-                hot_reloader.watch_file(str(self._yaml_path), self._on_yaml_changed)  # type: ignore[attr-defined]
-
-                from mindswarm.core.logging import get_logger
-
-                logger = get_logger(__name__)
-                logger.info(
-                    f"🔥 Tool {self._get_tool_name()} registered for YAML hot-reload"
-                )
-
-        except Exception:
-            # Hot reload is optional, don't fail if not available
-            pass
-
-    def _on_yaml_changed(self, path: str, event_type: str) -> None:
-        """
-        Handle YAML file change notification.
-
-        Args:
-            path: Path to the changed file
-            event_type: Type of change event
-        """
-        try:
-            if event_type in ["modified", "created"]:
-                self._load_yaml_metadata()
-                from mindswarm.core.logging import get_logger
-
-                logger = get_logger(__name__)
-                logger.info(f"🔥 Tool {self._get_tool_name()} YAML metadata reloaded")
-
-        except Exception as e:
-            from mindswarm.core.logging import get_logger
-
-            logger = get_logger(__name__)
-            logger.error(
-                f"Failed to reload YAML metadata for {self._get_tool_name()}: {e}"
-            )
-
     @property
-    @abstractmethod
     def name(self) -> str:
         """
         A unique, machine-readable identifier for the tool.
@@ -278,7 +144,7 @@ class BaseTool(ABC):
         Returns:
             Unique identifier string for the tool
         """
-        pass
+        return self._get_tool_name()
 
     @property
     def description(self) -> str:
@@ -300,59 +166,23 @@ class BaseTool(ABC):
         return str(self._yaml_metadata["description"])
 
     @property
-    @abstractmethod
     def parameters_schema(self) -> dict[str, Any]:
         """
         Defines the parameters accepted by this tool using JSON Schema format.
 
-        This should return a JSON Schema object that describes the parameters
-        for OpenAI/OpenRouter API compatibility.
-
-        Example:
-            {
-                "type": "object",
-                "properties": {
-                    "path": {
-                        "type": "string",
-                        "description": "File path to read"
-                    }
-                },
-                "required": ["path"]
-            }
+        This is loaded from YAML configuration and is required.
 
         Returns:
             JSON Schema dict defining the tool's parameters
+
+        Raises:
+            ValueError: If YAML config is missing parameters_schema
         """
-        pass
-
-    @property
-    def category(self) -> str | None:
-        """
-        The category this tool belongs to.
-
-        Loaded from YAML configuration (optional).
-        Default categories include:
-        - file_ops: File system operations
-        - code_execution: Code and command execution
-        - communication: Agent communication and coordination
-        - analysis: Code and project analysis
-        - monitoring: System monitoring and debugging
-        - version_control: Git and version control operations
-
-        Returns:
-            Category string for the tool, None if uncategorized
-        """
-        if self._yaml_metadata:
-            return self._yaml_metadata.get("category")
-        return None
-
-    @property
-    def tags(self) -> list[str]:
-        """Get tags from YAML (optional, defaults to empty list)."""
-        if self._yaml_metadata:
-            tags = self._yaml_metadata.get("tags", [])
-            return list(tags) if isinstance(tags, list) else []
-        return []
+        if not self._yaml_metadata or "parameters_schema" not in self._yaml_metadata:
+            raise ValueError(
+                f"Tool {self.name} missing required YAML config with 'parameters_schema' field"
+            )
+        return dict(self._yaml_metadata["parameters_schema"])
 
     @abstractmethod
     async def execute_async(self, **kwargs: Any) -> dict[str, Any]:
