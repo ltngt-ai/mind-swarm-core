@@ -1303,6 +1303,11 @@ class AgentManager:
         narrative_logger.log_agent_state_change(
             session.agent_id, "IDLE", "ACTIVE", "Mail arrived - waking up"
         )
+        narrative_logger.log_agent_awakening(
+            session.agent_id,
+            session.metadata.get("name", session.agent_id),
+            "Mail has arrived in my mailbox",
+        )
 
         # AGENT PATTERN: Check if model needs continuation markers
         model_name = None
@@ -1366,6 +1371,11 @@ class AgentManager:
                             "IDLE",
                             "Finished processing - waiting for mail",
                         )
+                        narrative_logger.log_agent_sleeping(
+                            session.agent_id,
+                            "No more mail to process. I'll wait for new mail to arrive.",
+                            session.metadata.get("name", session.agent_id),
+                        )
                         logger.info(f"Agent '{email_address}' returned to IDLE state")
 
                         # Check for race condition - if mail arrived while processing, wake again
@@ -1397,6 +1407,11 @@ class AgentManager:
                             "ACTIVE",
                             "IDLE",
                             "No explicit state, defaulting to IDLE",
+                        )
+                        narrative_logger.log_agent_sleeping(
+                            session.agent_id,
+                            "Finished current processing. Waiting for new mail.",
+                            session.metadata.get("name", session.agent_id),
                         )
                         self._check_and_wake_agent_if_mail_exists(email_address)
                         break

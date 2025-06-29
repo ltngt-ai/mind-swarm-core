@@ -187,6 +187,21 @@ class ToolExecutor:
                     "error": f"Tool not found: {tool_name}",
                 }
 
+            # Log tool use to narrative
+            narrative_logger = get_narrative_logger()
+            # Agent context MUST have agent_id
+            assert (
+                "agent_id" in self.agent_context
+            ), "agent_id is required in agent_context"
+
+            narrative_logger.log_tool_use(
+                agent_id=self.agent_context["agent_id"],
+                tool_name=tool_name,
+                purpose="",  # No specific purpose provided
+                args=arguments,
+                agent_name=str(self.agent_context.get("agent_name", "")) or None,
+            )
+
             # Set tool context - convert AgentContext to ToolContext
             tool_context = ToolContext.from_agent_context(self.agent_context)
             tool.set_context(tool_context)
@@ -197,34 +212,42 @@ class ToolExecutor:
             )
 
             # Log success to narrative
-            narrative_logger = get_narrative_logger()
             narrative_logger.log_tool_result(
-                agent_id=self.agent_context.get("agent_id", "unknown"),
+                agent_id=self.agent_context["agent_id"],
                 tool_name=tool_name,
                 success=True,
                 result=result,
-                agent_name=None,  # agent_name not in AgentContext
+                agent_name=str(self.agent_context.get("agent_name", "")) or None,
             )
 
             return {"tool_call_id": tool_id, "output": result}
 
         except asyncio.TimeoutError:
             logger.error(f"[Tool {tool_id}] Timeout after {timeout}s")
-            return {
-                "tool_call_id": tool_id,
-                "error": f"Tool execution timed out after {timeout} seconds",
-            }
-        except Exception as e:
-            logger.error(f"[Tool {tool_id}] Execution error: {e}", exc_info=True)
-
+            error_msg = f"Tool execution timed out after {timeout} seconds"
             # Log failure to narrative
             narrative_logger = get_narrative_logger()
             narrative_logger.log_tool_result(
-                agent_id=self.agent_context.get("agent_id", "unknown"),
+                agent_id=self.agent_context["agent_id"],
+                tool_name=tool_name,
+                success=False,
+                result=error_msg,
+                agent_name=str(self.agent_context.get("agent_name", "")) or None,
+            )
+            return {
+                "tool_call_id": tool_id,
+                "error": error_msg,
+            }
+        except Exception as e:
+            logger.error(f"[Tool {tool_id}] Execution error: {e}", exc_info=True)
+            # Log failure to narrative
+            narrative_logger = get_narrative_logger()
+            narrative_logger.log_tool_result(
+                agent_id=self.agent_context["agent_id"],
                 tool_name=tool_name,
                 success=False,
                 result=str(e),
-                agent_name=None,  # agent_name not in AgentContext
+                agent_name=str(self.agent_context.get("agent_name", "")) or None,
             )
 
             return {"tool_call_id": tool_id, "error": str(e)}

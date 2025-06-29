@@ -756,6 +756,43 @@ class AgentNarrativeLogger:
         self._write_status_if_needed(agent_id, agent_name)
         self._write_line(agent_id, f"📨 PROMPT: {prompt}", agent_name)
 
+    def log_token_usage(
+        self,
+        agent_id: str,
+        token_usage: dict[str, Any],
+        context: str = "",
+        agent_name: str | None = None,
+    ) -> None:
+        """
+        Log token usage information for an agent.
+
+        Args:
+            agent_id: The agent's identifier
+            token_usage: Dictionary containing token usage data
+            context: Optional context for when this usage occurred
+            agent_name: Optional agent name
+        """
+        self._write_status_if_needed(agent_id, agent_name)
+
+        # Format token usage in a compact single line
+        usage_parts = []
+
+        if "prompt_tokens" in token_usage and token_usage["prompt_tokens"] > 0:
+            usage_parts.append(f"prompt:{token_usage['prompt_tokens']}")
+        if "completion_tokens" in token_usage and token_usage["completion_tokens"] > 0:
+            usage_parts.append(f"completion:{token_usage['completion_tokens']}")
+        if "reasoning_tokens" in token_usage and token_usage["reasoning_tokens"] > 0:
+            usage_parts.append(f"reasoning:{token_usage['reasoning_tokens']}")
+        if "cached_tokens" in token_usage and token_usage["cached_tokens"] > 0:
+            usage_parts.append(f"cached:{token_usage['cached_tokens']}")
+        if "total_tokens" in token_usage:
+            usage_parts.append(f"total:{token_usage['total_tokens']}")
+
+        if usage_parts:
+            context_str = f" ({context})" if context else ""
+            usage_line = f"📊 Tokens{context_str}: {' | '.join(usage_parts)}"
+            self._write_line(agent_id, f"   {usage_line}", agent_name)
+
     def log_hot_reload(
         self, agent_id: str, system_prompt: str, agent_name: str | None = None
     ) -> None:

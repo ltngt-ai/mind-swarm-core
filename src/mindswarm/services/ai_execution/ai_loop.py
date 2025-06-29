@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from mindswarm.context.provider import ContextProvider
-from mindswarm.core.logging import get_logger
+from mindswarm.core.logging import get_logger, get_narrative_logger
 from mindswarm.services.ai_execution.agent_state_manager import AgentStateManager
 from mindswarm.services.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mindswarm.services.ai_execution.continuation_handler import ContinuationHandler
@@ -110,6 +110,22 @@ class AILoop:
             working_messages = validated_messages + [
                 {"role": "user", "content": message}
             ]
+
+            # Log the prompt to narrative logger
+            narrative_logger = get_narrative_logger()
+            # Agent context MUST have agent_id and project_id
+            assert (
+                "agent_id" in self.agent_context
+            ), "agent_id is required in agent_context"
+            assert (
+                "project_id" in self.agent_context
+            ), "project_id is required in agent_context"
+
+            narrative_logger.log_agent_prompt(
+                self.agent_context["agent_id"],
+                message,
+                str(self.agent_context.get("agent_name", "")) or None,
+            )
 
             # Get tools if not provided
             if tools is None:
@@ -306,8 +322,10 @@ class AILoop:
         retry_count = 0
 
         while retry_count < max_retries:
-            # Create log prefix
-            log_prefix = f"[{self.agent_context.get('project_id', 'unknown')}/{self.agent_context.get('agent_id', 'unknown')}]"
+            # Create log prefix - we know these exist from assertions above
+            log_prefix = (
+                f"[{self.agent_context['project_id']}/{self.agent_context['agent_id']}]"
+            )
 
             # Merge config with generation params
             params = {**self.config.__dict__, **generation_params}
@@ -331,6 +349,24 @@ class AILoop:
             else:
                 response_data = await self.stream_processor.process_stream(
                     stream, on_stream_chunk, response_format, log_prefix
+                )
+
+            # Log the AI response to narrative logger
+            narrative_logger = get_narrative_logger()
+            if response_data.get("response"):
+                narrative_logger.log_agent_monologue(
+                    self.agent_context["agent_id"],
+                    response_data["response"],
+                    str(self.agent_context.get("agent_name", "")) or None,
+                )
+
+            # Log token usage if available
+            if response_data.get("usage"):
+                narrative_logger.log_token_usage(
+                    self.agent_context["agent_id"],
+                    response_data["usage"],
+                    "AI Response",
+                    str(self.agent_context.get("agent_name", "")) or None,
                 )
 
             # Check for empty response
