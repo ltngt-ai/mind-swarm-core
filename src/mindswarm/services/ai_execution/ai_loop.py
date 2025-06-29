@@ -313,7 +313,7 @@ class AILoop:
             params = {**self.config.__dict__, **generation_params}
 
             # Create stream
-            stream = await self.ai_service.stream_chat_completion(
+            stream = self.ai_service.stream_chat_completion(
                 messages=working_messages,
                 tools=tools,
                 response_format=response_format,
