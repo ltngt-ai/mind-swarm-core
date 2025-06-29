@@ -570,7 +570,24 @@ class AgentNarrativeLogger:
         self._write_line(agent_id, f"\n📬 Received mail from {from_entity}", agent_name)
         if subject:
             self._write_line(agent_id, f"   Subject: {subject}", agent_name)
-        self._write_line(agent_id, f'   "{content}"', agent_name)
+
+        # Pretty format content if it contains JSON
+        if content.strip().startswith("{") and content.strip().endswith("}"):
+            try:
+                import json
+
+                content_dict = json.loads(content)
+                content_json = json.dumps(content_dict, indent=6)
+                for line in content_json.split("\n"):
+                    self._write_line(agent_id, f"   {line}", agent_name)
+            except (json.JSONDecodeError, ValueError):
+                # Not valid JSON, log as-is with quotes
+                for line in content.split("\n"):
+                    self._write_line(agent_id, f'   "{line}"', agent_name)
+        else:
+            # Regular content with quotes
+            for line in content.split("\n"):
+                self._write_line(agent_id, f'   "{line}"', agent_name)
 
     def log_agent_thinking(
         self, agent_id: str, thought: str, agent_name: str | None = None
@@ -627,10 +644,35 @@ class AgentNarrativeLogger:
     ) -> None:
         """Log the result of a tool use."""
         if success:
-            result_str = (
-                str(result)[:200] + "..." if len(str(result)) > 200 else str(result)
-            )
-            self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
+            # Try to pretty print if it's a dict or JSON-like result
+            if isinstance(result, dict):
+                try:
+                    import json
+
+                    result_json = json.dumps(result, indent=6)
+                    # If it's short enough, show inline
+                    if len(result_json) < 150 and "\n" not in result_json:
+                        self._write_line(
+                            agent_id, f"   ✓ Result: {result_json}", agent_name
+                        )
+                    else:
+                        # Show as pretty printed JSON
+                        self._write_line(agent_id, "   ✓ Result:", agent_name)
+                        for line in result_json.split("\n"):
+                            self._write_line(agent_id, f"     {line}", agent_name)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    # Fall back to truncated string
+                    result_str = (
+                        str(result)[:200] + "..."
+                        if len(str(result)) > 200
+                        else str(result)
+                    )
+                    self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
+            else:
+                result_str = (
+                    str(result)[:200] + "..." if len(str(result)) > 200 else str(result)
+                )
+                self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
         else:
             error_msg = str(result) if result else "Unknown error"
             self._write_line(agent_id, f"   ✗ Failed: {error_msg}", agent_name)
@@ -695,7 +737,24 @@ class AgentNarrativeLogger:
         if max_tokens:
             self._write_line(agent_id, f"   Max Tokens: {max_tokens}", agent_name)
         if capabilities:
-            self._write_line(agent_id, f"   Capabilities: {capabilities}", agent_name)
+            # Pretty print capabilities if it's a dict/str representation
+            if isinstance(capabilities, str) and capabilities.startswith("{"):
+                try:
+                    import json
+
+                    cap_dict = eval(capabilities)  # Safe since it's from our own code
+                    cap_json = json.dumps(cap_dict, indent=6)
+                    self._write_line(agent_id, "   Capabilities:", agent_name)
+                    for line in cap_json.split("\n"):
+                        self._write_line(agent_id, f"     {line}", agent_name)
+                except (json.JSONDecodeError, TypeError, ValueError, SyntaxError):
+                    self._write_line(
+                        agent_id, f"   Capabilities: {capabilities}", agent_name
+                    )
+            else:
+                self._write_line(
+                    agent_id, f"   Capabilities: {capabilities}", agent_name
+                )
         if context_limit:
             self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
         self._write_line(agent_id, "", agent_name)
