@@ -120,6 +120,9 @@ class AgentManager:
         # Tool registry for agent tools
         self.tool_registry = get_tool_registry()
 
+        # Runtime loader for hot reload support
+        self.runtime_loader: Any | None = None
+
         # Load tools from runtime system
         self._load_runtime_tools()
 
@@ -284,8 +287,13 @@ class AgentManager:
             # Extract the AI config parameters if needed
             generation_params = {
                 "temperature": agent_info.ai_config.get("temperature", 0.7),
-                "max_tokens": agent_info.ai_config.get("max_tokens"),
             }
+            # Only add max_tokens if it's specified
+            if (
+                "max_tokens" in agent_info.ai_config
+                and agent_info.ai_config["max_tokens"] is not None
+            ):
+                generation_params["max_tokens"] = agent_info.ai_config["max_tokens"]
 
         agent_config = AgentConfig(
             description=agent_info.description,
@@ -408,12 +416,20 @@ class AgentManager:
             if isinstance(tokens_value, int):
                 max_tokens = tokens_value
 
-        # Get model capabilities
+        # Get model capabilities from registry (enhanced with OpenRouter data)
         capabilities = None
         if model_name:
-            from mindswarm.core.ai_models import get_ai_model_capabilities
+            from mindswarm.core.model_capabilities import get_model_capabilities
 
-            capabilities = get_ai_model_capabilities(model_name)
+            # For OpenRouter provider, the model_name already includes the provider prefix
+            # so we don't need to add another one
+            if provider == "openrouter":
+                model_id = (
+                    model_name  # model_name is already "google/gemini-2.0-flash-001"
+                )
+            else:
+                model_id = f"{provider}/{model_name}" if provider else model_name
+            capabilities = get_model_capabilities(model_id)
 
         # Get context size information
         context_limit = None
@@ -811,16 +827,30 @@ class AgentManager:
             complete_vars["model_name"] = model_name
 
             # Build tools array from tool_sets for template
-            tool_sets = getattr(agent_info, "tool_sets", None)
-            if self.tool_registry and tool_sets:
+            if (
+                self.tool_registry
+                and hasattr(agent_info, "tool_sets")
+                and agent_info.tool_sets
+            ):
                 tools = []
-                for tool_set in tool_sets:
-                    tool_instances = self.tool_registry.get_tools_by_set(tool_set)
-                    for tool in tool_instances:
-                        # Extract tool parameters
-                        parameters = {}
-                        if hasattr(tool, "parameters_schema"):
-                            schema = tool.parameters_schema
+                tool_instructions_parts = []
+                all_tools = self.tool_registry.get_all_tools()
+
+                # Filter tools based on agent's tool_sets (which map to directory names)
+                for tool_name, tool in all_tools.items():
+                    # Extract the tool's directory from its source path
+                    source_path = tool.get("_source_path", "")
+                    if source_path:
+                        from pathlib import Path
+
+                        # Get the parent directory name (e.g., "communication" from ".../tools/communication/send_mail.yaml")
+                        tool_dir = Path(source_path).parent.name
+
+                        # Check if the tool's directory matches any of the agent's tool_sets
+                        if tool_dir in agent_info.tool_sets:
+                            # Extract tool parameters (dict-based tools)
+                            parameters = {}
+                            schema = tool.get("parameters_schema", {})
                             if isinstance(schema, dict) and "properties" in schema:
                                 required = schema.get("required", [])
                                 for param_name, param_info in schema[
@@ -835,18 +865,38 @@ class AgentManager:
                                         "default": param_info.get("default"),
                                     }
 
-                        tools.append(
-                            {
-                                "name": tool.name,
-                                "description": tool.description,
-                                "parameters": parameters,
-                                "category": getattr(tool, "category", None),
-                                "tags": getattr(tool, "tags", []),
-                            }
-                        )
+                            tools.append(
+                                {
+                                    "name": tool.get("name", "unknown"),
+                                    "description": tool.get("description", ""),
+                                    "parameters": parameters,
+                                    "category": None,  # Categories removed
+                                    "tags": tool.get("tags", []),
+                                }
+                            )
+
+                            # Collect AI prompts for filtered tools
+                            if "ai_prompt" in tool:
+                                tool_instructions_parts.append(
+                                    f"### {tool_name}\n{tool['ai_prompt']}"
+                                )
+
                 complete_vars["tools"] = tools
+
+                # Generate tool_instructions only for the filtered tools
+                if tool_instructions_parts:
+                    complete_vars["tool_instructions"] = "\n\n".join(
+                        tool_instructions_parts
+                    )
+                else:
+                    complete_vars["tool_instructions"] = ""
+
+                logger.info(
+                    f"Loaded {len(tools)} tools for agent {agent_id} with tool_sets: {agent_info.tool_sets}"
+                )
             else:
                 complete_vars["tools"] = []
+                complete_vars["tool_instructions"] = ""
 
             # Render the static template
             try:
@@ -1298,6 +1348,11 @@ class AgentManager:
         narrative_logger.log_agent_state_change(
             session.agent_id, "IDLE", "ACTIVE", "Mail arrived - waking up"
         )
+        narrative_logger.log_agent_awakening(
+            session.agent_id,
+            session.metadata.get("name", session.agent_id),
+            "Mail has arrived in my mailbox",
+        )
 
         # AGENT PATTERN: Check if model needs continuation markers
         model_name = None
@@ -1361,6 +1416,11 @@ class AgentManager:
                             "IDLE",
                             "Finished processing - waiting for mail",
                         )
+                        narrative_logger.log_agent_sleeping(
+                            session.agent_id,
+                            "No more mail to process. I'll wait for new mail to arrive.",
+                            session.metadata.get("name", session.agent_id),
+                        )
                         logger.info(f"Agent '{email_address}' returned to IDLE state")
 
                         # Check for race condition - if mail arrived while processing, wake again
@@ -1392,6 +1452,11 @@ class AgentManager:
                             "ACTIVE",
                             "IDLE",
                             "No explicit state, defaulting to IDLE",
+                        )
+                        narrative_logger.log_agent_sleeping(
+                            session.agent_id,
+                            "Finished current processing. Waiting for new mail.",
+                            session.metadata.get("name", session.agent_id),
                         )
                         self._check_and_wake_agent_if_mail_exists(email_address)
                         break
@@ -1521,104 +1586,144 @@ class AgentManager:
             # Create runtime loader
             from mindswarm.runtime.loader import RuntimeLoader
 
-            runtime_loader = RuntimeLoader(runtime_paths)
+            # Store runtime loader as instance variable for hot reload
+            self.runtime_loader = RuntimeLoader(runtime_paths)
 
-            # Load tools from runtime
-            loaded_tools = runtime_loader.load_tools()
+            # Load tools from runtime (now returns dict[str, dict] not LoadedComponent)
+            loaded_tools = self.runtime_loader.load_tools()
 
-            # Convert loaded tools to BaseTool instances and register them
-            for tool_name, loaded_component in loaded_tools.items():
+            # Register tool dictionaries directly (new architecture)
+            for tool_name, tool_dict in loaded_tools.items():
                 try:
-                    tool_instance = self._create_tool_instance(loaded_component)
-                    if tool_instance:
-                        self.tool_registry.register_tool(tool_instance)
-                        logger.debug(f"Registered runtime tool: {tool_name}")
+                    # Tool dict already contains all needed data (YAML + execute_async)
+                    self.tool_registry.register_tool(tool_dict)
+                    logger.debug(f"Registered runtime tool: {tool_name}")
                 except Exception as e:
                     logger.warning(f"Failed to register runtime tool {tool_name}: {e}")
 
             logger.info(f"Loaded {len(loaded_tools)} tools from runtime system")
 
+            # Enable hot reload with custom callback to update tool registry
+            if self.runtime_loader:
+                from mindswarm.runtime.hot_reload import ChangeType, ComponentChange
+
+                def on_component_change(change: ComponentChange) -> None:
+                    """Handle component changes by updating registries."""
+                    # Log hot reload to narrative
+                    from mindswarm.core.logging import get_narrative_logger
+
+                    narrative_logger = get_narrative_logger()
+
+                    if change.component_type == "tool":
+                        tool_name = change.component_id
+
+                        if change.change_type == ChangeType.DELETED:
+                            # Remove tool from registry
+                            # Note: tool_registry doesn't have unregister yet
+                            logger.info(
+                                f"Tool deleted: {tool_name} (registry update pending)"
+                            )
+                            narrative_logger.log_component_reload(
+                                "tool", tool_name, "deleted", "Registry update pending"
+                            )
+                        else:
+                            # Reload the specific tool
+                            logger.info(f"Reloading tool: {tool_name}")
+
+                            # Get fresh tool data
+                            if self.runtime_loader:
+                                all_tools = self.runtime_loader.load_tools()
+                                if tool_name in all_tools:
+                                    try:
+                                        # Re-register the tool (will overwrite existing)
+                                        self.tool_registry.register_tool(
+                                            all_tools[tool_name]
+                                        )
+                                        logger.info(
+                                            f"Tool {tool_name} reloaded in registry"
+                                        )
+                                        narrative_logger.log_component_reload(
+                                            "tool",
+                                            tool_name,
+                                            change.change_type.value,
+                                            "Successfully reloaded",
+                                        )
+                                    except Exception as e:
+                                        logger.error(
+                                            f"Failed to reload tool {tool_name}: {e}"
+                                        )
+                                else:
+                                    logger.warning(
+                                        f"Tool {tool_name} not found after reload"
+                                    )
+
+                    elif change.component_type == "agent":
+                        # Handle agent type changes (YAML or .j2 templates)
+                        agent_type = change.component_id
+                        logger.info(f"Detected agent type change: {agent_type}")
+
+                        if change.change_type == ChangeType.DELETED:
+                            logger.info(f"Agent type deleted: {agent_type}")
+                            # Note: AgentRegistry doesn't support removal yet
+                        else:
+                            # Reload agent types
+                            logger.info(f"Reloading agent type: {agent_type}")
+                            try:
+                                # Re-initialize the agent registry to pick up changes
+                                self.agent_registry = AgentRegistry(runtime_paths)
+                                logger.info(
+                                    f"Agent registry reloaded with {len(self.agent_registry._agent_types)} types"
+                                )
+
+                                # Also reload template registry which depends on agent registry
+                                from mindswarm.services.agents.template_registry import (
+                                    AgentTemplateRegistry,
+                                )
+
+                                self.template_registry = AgentTemplateRegistry(
+                                    self.agent_registry
+                                )
+                                logger.info(
+                                    f"Template registry reloaded for agent type: {agent_type}"
+                                )
+                                narrative_logger.log_component_reload(
+                                    "agent",
+                                    agent_type,
+                                    change.change_type.value,
+                                    f"Registry reloaded with {len(self.agent_registry._agent_types)} types",
+                                )
+                            except Exception as e:
+                                logger.error(
+                                    f"Failed to reload agent type {agent_type}: {e}"
+                                )
+
+                # Enable hot reload with our callback
+                hot_reloader = self.runtime_loader.enable_hot_reload()
+                hot_reloader.add_reload_callback(on_component_change)
+                logger.info(
+                    "Hot reload enabled for runtime components (tools and agent types)"
+                )
+
         except Exception as e:
             logger.error(f"Failed to load runtime tools: {e}")
 
+    # LEGACY METHOD - REMOVED in new tool architecture
+    # Tools are now dict objects, not BaseTool instances
     def _create_tool_instance(self, loaded_component: Any) -> Any:
-        """Create a BaseTool instance from a loaded component."""
-        try:
-            # For Python-based tools, try to load the module and find the tool class
-            if loaded_component.data.get(
-                "_has_implementation"
-            ) and loaded_component.data.get("_python_path"):
-                return self._create_python_tool_instance(loaded_component)
-            else:
-                logger.warning(
-                    f"Tool {loaded_component.id} has no Python implementation"
-                )
-                return None
-        except Exception as e:
-            logger.error(f"Error creating tool instance for {loaded_component.id}: {e}")
-            return None
+        """DEPRECATED: Tool creation now handled by loader directly."""
+        logger.warning(
+            "_create_tool_instance is deprecated - tools are now dict objects"
+        )
+        return None
 
+    # LEGACY METHOD - REMOVED in new tool architecture
+    # Tools are now dict objects with execute_async functions, not classes
     def _create_python_tool_instance(self, loaded_component: Any) -> Any:
-        """Create a tool instance from a Python module."""
-        import importlib.util
-        import sys
-        from pathlib import Path
-
-        python_path = loaded_component.data.get("_python_path")
-        if not python_path:
-            return None
-
-        try:
-            # Create a module name based on the path
-            module_path = Path(python_path)
-            module_name = f"runtime_tool_{module_path.stem}"
-
-            # Load the module
-            spec = importlib.util.spec_from_file_location(module_name, python_path)
-            if not spec or not spec.loader:
-                logger.error(f"Could not create spec for {python_path}")
-                return None
-
-            module = importlib.util.module_from_spec(spec)
-            sys.modules[module_name] = module
-            spec.loader.exec_module(module)
-
-            # Find BaseTool subclasses in the module
-            from mindswarm.tools.base_tool import BaseTool
-
-            for attr_name in dir(module):
-                attr = getattr(module, attr_name)
-                if (
-                    isinstance(attr, type)
-                    and issubclass(attr, BaseTool)
-                    and attr != BaseTool
-                ):
-                    # Found a tool class, instantiate it
-                    tool_instance = attr()
-
-                    # Inject YAML metadata from the loaded component
-                    yaml_path = loaded_component.data.get("_source_path")
-                    if yaml_path:
-                        tool_instance._yaml_path = Path(yaml_path)
-                        # Extract YAML metadata from the loaded component data
-                        yaml_metadata = {}
-                        for key, value in loaded_component.data.items():
-                            if not key.startswith("_"):  # Skip internal fields
-                                yaml_metadata[key] = value
-                        tool_instance._yaml_metadata = yaml_metadata
-                        logger.debug(
-                            f"Injected YAML metadata for {tool_instance.name} from {yaml_path}"
-                        )
-
-                    logger.debug(f"Created tool instance: {tool_instance.name}")
-                    return tool_instance
-
-            logger.warning(f"No BaseTool subclass found in {python_path}")
-            return None
-
-        except Exception as e:
-            logger.error(f"Error loading Python tool from {python_path}: {e}")
-            return None
+        """DEPRECATED: Tool instances now created by loader directly."""
+        logger.warning(
+            "_create_python_tool_instance is deprecated - tools are now dict objects"
+        )
+        return None
 
     async def _send_notification(self, method: str, params: dict[str, Any]) -> None:
         """Send a notification via the callback if available."""

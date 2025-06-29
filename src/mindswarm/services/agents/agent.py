@@ -670,15 +670,54 @@ class Agent:
 
             tool_registry = get_tool_registry()
 
-            # Get filtered tools based on agent configuration
-            # For now, get all tools if filtering is not implemented
-            # TODO: Implement proper tool filtering based on tool_sets, allow_tools, deny_tools
-            filtered_tools = list(tool_registry.get_all_tools().values())
+            # Get filtered tools based on agent's tool_sets (directory-based filtering)
+            if (
+                hasattr(self.agent_registry_info, "tool_sets")
+                and self.agent_registry_info.tool_sets
+            ):
+                from pathlib import Path
+
+                filtered_tools = []
+                all_tools = tool_registry.get_all_tools()
+
+                # Filter tools based on agent's tool_sets (which map to directory names)
+                for _, tool in all_tools.items():
+                    # Extract the tool's directory from its source path
+                    source_path = tool.get("_source_path", "")
+                    if source_path:
+                        # Get the parent directory name (e.g., "communication" from ".../tools/communication/send_mail.yaml")
+                        tool_dir = Path(source_path).parent.name
+
+                        # Check if the tool's directory matches any of the agent's tool_sets
+                        if tool_dir in self.agent_registry_info.tool_sets:
+                            filtered_tools.append(tool)
+
+                logger.info(
+                    f"Agent {self.agent_id}: Filtered {len(filtered_tools)} tools from tool_sets: {self.agent_registry_info.tool_sets}"
+                )
+            else:
+                # No tool_sets specified, use all tools (fallback behavior)
+                filtered_tools = list(tool_registry.get_all_tools().values())
+                logger.info(
+                    f"Agent {self.agent_id}: No tool_sets specified, using all {len(filtered_tools)} tools"
+                )
 
             # Convert tools to OpenRouter tool definitions
-            tool_definitions = [
-                tool.get_openai_tool_definition() for tool in filtered_tools
-            ]
+            tool_definitions = []
+            for tool in filtered_tools:
+                # All tools are now dict-based
+                if isinstance(tool, dict):
+                    schema = tool.get("parameters_schema", {})
+
+                    tool_def = {
+                        "type": "function",
+                        "function": {
+                            "name": tool.get("name", "unknown"),
+                            "description": tool.get("description", ""),
+                            "parameters": schema,
+                        },
+                    }
+                    tool_definitions.append(tool_def)
 
             logger.info(
                 f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools"

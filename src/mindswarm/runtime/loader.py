@@ -54,6 +54,20 @@ class RuntimeLoader:
         self.discovery = ComponentDiscovery(self.runtime_paths)
         self.loaded_components: dict[str, LoadedComponent] = {}
 
+        # Add runtime paths to sys.path so imports work
+        for path in self.runtime_paths:
+            path_str = str(path.resolve())
+            if path_str not in sys.path:
+                sys.path.insert(0, path_str)
+                logger.debug(f"Added runtime path to sys.path: {path_str}")
+
+            # Also add as mindswarm.runtime if it's the main runtime
+            if path.name == "mindswarm-runtime":
+                parent_path = str(path.parent.resolve())
+                if parent_path not in sys.path:
+                    sys.path.insert(0, parent_path)
+                    logger.debug(f"Added parent path to sys.path: {parent_path}")
+
         # Ensure paths exist
         for path in self.runtime_paths:
             if not path.exists():
@@ -219,53 +233,142 @@ class RuntimeLoader:
 
         return loaded
 
-    def load_tools(self) -> dict[str, LoadedComponent]:
+    def load_tools(self) -> dict[str, dict[str, Any]]:
         """Load tool implementations from runtime repository."""
         loaded = {}
         discovered = self.discover_runtime_data()
 
+        logger.info(
+            f"Starting tool loading, discovered {len(discovered['tools'])} potential tools"
+        )
+
         for tool_data in discovered["tools"]:
+            yaml_path = Path(tool_data["_source_path"])
+            tool_name = yaml_path.stem
+
             try:
-                tool_name = tool_data.get("name", "unknown")
+                # Strict YAML validation - reject anything that doesn't meet schema
+                from mindswarm.tools.tool_schema import (
+                    check_schema_compatibility,
+                    validate_tool_yaml,
+                )
 
-                # Validate tool
-                validation = self.validator.validate_component(tool_data, "tool")
+                # Filter out internal discovery metadata before validation
+                clean_tool_data = {
+                    k: v for k, v in tool_data.items() if not k.startswith("_")
+                }
 
-                if validation.valid or tool_data.get("_has_implementation"):
-                    component = LoadedComponent(
-                        id=tool_name,
-                        name=tool_name,
-                        type="tool",
-                        data=tool_data,
-                        path=Path(tool_data["_source_path"]),
-                        validation=validation,
-                    )
-
-                    # Load Python module if applicable
-                    if tool_data.get("_has_implementation") and tool_data.get(
-                        "_python_path"
-                    ):
-                        module = self._load_python_module(
-                            Path(tool_data["_python_path"])
-                        )
-                        component.module = module
-
-                    loaded[tool_name] = component
-                    self.loaded_components[f"tool:{tool_name}"] = component
-
-                    logger.debug("Tool loaded successfully", tool_name=tool_name)
-                else:
-                    logger.warning(
-                        "Tool validation failed",
+                logger.debug(f"Validating YAML for tool '{tool_name}'")
+                is_valid, errors = validate_tool_yaml(
+                    clean_tool_data, self.runtime_paths
+                )
+                if not is_valid:
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - YAML validation failed: {yaml_path}",
                         tool_name=tool_name,
-                        errors=validation.errors,
+                        yaml_path=str(yaml_path),
+                        errors=errors,
                     )
+                    continue
+
+                # Check schema version compatibility
+                tool_version = clean_tool_data.get("schema_version")
+                is_compatible, message = check_schema_compatibility(tool_version)
+                if not is_compatible:
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - schema version incompatible: {yaml_path}",
+                        tool_name=tool_name,
+                        yaml_path=str(yaml_path),
+                        tool_version=tool_version,
+                        message=message,
+                    )
+                    continue
+
+                # Require Python implementation - reject YAML-only tools
+                if not tool_data.get("_has_implementation") or not tool_data.get(
+                    "_python_path"
+                ):
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - no Python implementation found: {yaml_path}",
+                        tool_name=tool_name,
+                        yaml_path=str(yaml_path),
+                        expected_python_path=str(yaml_path.with_suffix(".py")),
+                    )
+                    continue
+
+                # Load and validate Python module
+                python_path = Path(tool_data["_python_path"])
+                logger.debug(
+                    f"Loading Python module for tool '{tool_name}' from {python_path}"
+                )
+
+                module = self._load_python_module(python_path)
+                if not module:
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - failed to load Python module: {python_path}",
+                        tool_name=tool_name,
+                        python_path=str(python_path),
+                    )
+                    continue
+
+                if not hasattr(module, "execute_async"):
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - Python module missing execute_async function: {python_path}",
+                        tool_name=tool_name,
+                        python_path=str(python_path),
+                    )
+                    continue
+
+                # Validate execute_async is callable
+                if not callable(module.execute_async):
+                    logger.error(
+                        f"REJECTING tool '{tool_name}' - execute_async is not callable: {python_path}",
+                        tool_name=tool_name,
+                        python_path=str(python_path),
+                    )
+                    continue
+
+                # Create tool object from YAML + Python function (new architecture)
+                tool = {
+                    "name": tool_name,
+                    "description": clean_tool_data["description"],
+                    "parameters_schema": clean_tool_data["parameters_schema"],
+                    "ai_prompt": clean_tool_data["ai_prompt"],
+                    "examples": clean_tool_data.get("examples", []),
+                    "tags": clean_tool_data.get("tags", []),
+                    "tips": clean_tool_data.get("tips", []),
+                    "execute_async": module.execute_async,  # The only Python part
+                    "_source_path": tool_data["_source_path"],
+                    "_python_path": tool_data["_python_path"],
+                    "_schema_version": clean_tool_data.get("schema_version", "1.0.0"),
+                }
+
+                loaded[tool_name] = tool
+                logger.info(
+                    "ACCEPTED tool - successfully loaded",
+                    tool_name=tool_name,
+                    yaml_path=str(yaml_path),
+                    python_path=str(python_path),
+                )
 
             except Exception as e:
-                logger.error("Failed to load tool", tool_data=tool_data, error=str(e))
+                logger.error(
+                    f"REJECTING tool '{tool_name}' - unexpected error during loading: {yaml_path}",
+                    tool_name=tool_name,
+                    yaml_path=str(yaml_path),
+                    error=str(e),
+                )
 
-        logger.info(
-            "Tool loading complete", loaded=len(loaded), total=len(discovered["tools"])
+        accepted_count = len(loaded)
+        total_count = len(discovered["tools"])
+        rejected_count = total_count - accepted_count
+
+        logger.warning(
+            "Tool loading complete - STRICT VALIDATION MODE",
+            accepted=accepted_count,
+            rejected=rejected_count,
+            total=total_count,
+            accepted_tools=list(loaded.keys()),
         )
 
         return loaded
@@ -361,9 +464,11 @@ class RuntimeLoader:
                         name=component.name,
                     )
                 else:
+                    source_path = template_data.get("_source_path", "unknown")
                     logger.warning(
                         "Template validation failed",
                         template_id=template_id,
+                        file=source_path,
                         errors=validation.errors,
                     )
 
@@ -385,6 +490,11 @@ class RuntimeLoader:
         try:
             # Create module name from path
             module_name = f"mindswarm.runtime.dynamic.{module_path.stem}"
+
+            # Remove from sys.modules if already loaded (for hot reload)
+            if module_name in sys.modules:
+                logger.debug(f"Removing cached module for hot reload: {module_name}")
+                del sys.modules[module_name]
 
             # Load module from file
             spec = importlib.util.spec_from_file_location(module_name, module_path)
@@ -443,26 +553,31 @@ class RuntimeLoader:
 
         return results
 
-    def load_all(self) -> dict[str, dict[str, LoadedComponent]]:
+    def load_all(self) -> dict[str, Any]:
         """Load all runtime components."""
         logger.info("Loading all runtime components")
 
+        agent_types = self.load_agent_types()
+        tools = self.load_tools()  # Now returns dict[str, dict]
+        knowledge = self.load_knowledge()
+        templates = self.load_templates()
+
         results = {
-            "agent_types": self.load_agent_types(),
-            "tools": self.load_tools(),
-            "knowledge": self.load_knowledge(),
-            "templates": self.load_templates(),
+            "agent_types": agent_types,
+            "tools": tools,
+            "knowledge": knowledge,
+            "templates": templates,
         }
 
-        total = sum(len(components) for components in results.values())
+        total = len(agent_types) + len(tools) + len(knowledge) + len(templates)
 
         logger.info(
             "All runtime components loaded",
             total=total,
-            agent_types=len(results["agent_types"]),
-            tools=len(results["tools"]),
-            knowledge=len(results["knowledge"]),
-            templates=len(results["templates"]),
+            agent_types=len(agent_types),
+            tools=len(tools),
+            knowledge=len(knowledge),
+            templates=len(templates),
         )
 
         return results

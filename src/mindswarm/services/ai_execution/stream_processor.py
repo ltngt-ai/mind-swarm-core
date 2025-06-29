@@ -5,7 +5,7 @@ reasoning extraction, tool call parsing, and response postprocessing.
 """
 
 import re
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
 from mindswarm.core.logging import get_logger
@@ -24,7 +24,7 @@ class StreamProcessor:
 
     async def process_stream(
         self,
-        stream: AsyncIterator[Any],
+        stream: AsyncGenerator[AIStreamChunk, None],
         on_stream_chunk: Callable[[str], Any] | None = None,
         response_format: dict[str, Any] | None = None,
         log_prefix: str = "",
@@ -48,10 +48,6 @@ class StreamProcessor:
 
         try:
             async for chunk in stream:
-                if not isinstance(chunk, AIStreamChunk):
-                    logger.warning(f"{log_prefix}Unexpected chunk type: {type(chunk)}")
-                    continue
-
                 # Handle content chunks
                 if chunk.delta_content:
                     response_content += chunk.delta_content

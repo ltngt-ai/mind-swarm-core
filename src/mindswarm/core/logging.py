@@ -570,7 +570,24 @@ class AgentNarrativeLogger:
         self._write_line(agent_id, f"\n📬 Received mail from {from_entity}", agent_name)
         if subject:
             self._write_line(agent_id, f"   Subject: {subject}", agent_name)
-        self._write_line(agent_id, f'   "{content}"', agent_name)
+
+        # Pretty format content if it contains JSON
+        if content.strip().startswith("{") and content.strip().endswith("}"):
+            try:
+                import json
+
+                content_dict = json.loads(content)
+                content_json = json.dumps(content_dict, indent=6)
+                for line in content_json.split("\n"):
+                    self._write_line(agent_id, f"   {line}", agent_name)
+            except (json.JSONDecodeError, ValueError):
+                # Not valid JSON, log as-is with quotes
+                for line in content.split("\n"):
+                    self._write_line(agent_id, f'   "{line}"', agent_name)
+        else:
+            # Regular content with quotes
+            for line in content.split("\n"):
+                self._write_line(agent_id, f'   "{line}"', agent_name)
 
     def log_agent_thinking(
         self, agent_id: str, thought: str, agent_name: str | None = None
@@ -593,6 +610,7 @@ class AgentNarrativeLogger:
             "read_file": "Reading",
             "execute_command": "Running command",
             "send_mail": "Sending mail to",
+            "reply_mail": "Replying to mail for",
             "list_files": "Listing files in",
             "edit_file": "Editing",
             "delete_file": "Deleting",
@@ -605,12 +623,18 @@ class AgentNarrativeLogger:
             description = f"{purpose} - {description}"
 
         # Extract key information from args for narrative
-        if tool_name == "send_mail":
+        if tool_name == "send_mail" or tool_name == "reply_mail":
             to = args.get("to", args.get("to_address", ""))
             subject = args.get("subject", "")
+            body = args.get("body", args.get("content", ""))
+
             self._write_line(agent_id, f"\n🛠️ {description} '{to}'", agent_name)
             if subject:
                 self._write_line(agent_id, f"   Subject: {subject}", agent_name)
+            if body:
+                # Truncate body if too long, but show some content
+                body_preview = body[:200] + "..." if len(body) > 200 else body
+                self._write_line(agent_id, f"   Body: {body_preview}", agent_name)
         elif tool_name in ["write_file", "read_file", "edit_file"]:
             path = args.get("path", "unknown")
             self._write_line(agent_id, f"\n🛠️ {description} '{path}'", agent_name)
@@ -627,10 +651,35 @@ class AgentNarrativeLogger:
     ) -> None:
         """Log the result of a tool use."""
         if success:
-            result_str = (
-                str(result)[:200] + "..." if len(str(result)) > 200 else str(result)
-            )
-            self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
+            # Try to pretty print if it's a dict or JSON-like result
+            if isinstance(result, dict):
+                try:
+                    import json
+
+                    result_json = json.dumps(result, indent=6)
+                    # If it's short enough, show inline
+                    if len(result_json) < 150 and "\n" not in result_json:
+                        self._write_line(
+                            agent_id, f"   ✓ Result: {result_json}", agent_name
+                        )
+                    else:
+                        # Show as pretty printed JSON
+                        self._write_line(agent_id, "   ✓ Result:", agent_name)
+                        for line in result_json.split("\n"):
+                            self._write_line(agent_id, f"     {line}", agent_name)
+                except (json.JSONDecodeError, TypeError, ValueError):
+                    # Fall back to truncated string
+                    result_str = (
+                        str(result)[:200] + "..."
+                        if len(str(result)) > 200
+                        else str(result)
+                    )
+                    self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
+            else:
+                result_str = (
+                    str(result)[:200] + "..." if len(str(result)) > 200 else str(result)
+                )
+                self._write_line(agent_id, f"   ✓ Result: {result_str}", agent_name)
         else:
             error_msg = str(result) if result else "Unknown error"
             self._write_line(agent_id, f"   ✗ Failed: {error_msg}", agent_name)
@@ -695,10 +744,56 @@ class AgentNarrativeLogger:
         if max_tokens:
             self._write_line(agent_id, f"   Max Tokens: {max_tokens}", agent_name)
         if capabilities:
-            self._write_line(agent_id, f"   Capabilities: {capabilities}", agent_name)
+            # Pretty print capabilities if it's a dict/str representation
+            if isinstance(capabilities, str) and capabilities.startswith("{"):
+                try:
+                    import json
+
+                    cap_dict = eval(capabilities)  # Safe since it's from our own code
+                    cap_json = json.dumps(cap_dict, indent=6)
+                    self._write_line(agent_id, "   Capabilities:", agent_name)
+                    for line in cap_json.split("\n"):
+                        self._write_line(agent_id, f"     {line}", agent_name)
+                except (json.JSONDecodeError, TypeError, ValueError, SyntaxError):
+                    self._write_line(
+                        agent_id, f"   Capabilities: {capabilities}", agent_name
+                    )
+            else:
+                self._write_line(
+                    agent_id, f"   Capabilities: {capabilities}", agent_name
+                )
         if context_limit:
             self._write_line(agent_id, f"   Context Limit: {context_limit}", agent_name)
         self._write_line(agent_id, "", agent_name)
+
+    def log_component_reload(
+        self,
+        component_type: str,
+        component_id: str,
+        change_type: str,
+        details: str | None = None,
+    ) -> None:
+        """
+        Log a component reload event.
+
+        Args:
+            component_type: Type of component (tool, agent, template)
+            component_id: ID of the component
+            change_type: Type of change (modified, created, deleted)
+            details: Optional additional details
+        """
+        # Log to all agent narratives (hot reload affects the whole system)
+        timestamp = datetime.now().strftime("%H:%M")
+
+        message = f"🔄 HOT RELOAD: {component_type} '{component_id}' {change_type}"
+        if details:
+            message += f" - {details}"
+
+        # Write to all active agent logs
+        for agent_id in list(self.agent_files.keys()):
+            self._write_line(agent_id, f"\n[{timestamp}]")
+            self._write_line(agent_id, message)
+            self._write_line(agent_id, "")
 
     def update_agent_status(
         self,
@@ -755,6 +850,43 @@ class AgentNarrativeLogger:
         """Log the prompt sent to an agent."""
         self._write_status_if_needed(agent_id, agent_name)
         self._write_line(agent_id, f"📨 PROMPT: {prompt}", agent_name)
+
+    def log_token_usage(
+        self,
+        agent_id: str,
+        token_usage: dict[str, Any],
+        context: str = "",
+        agent_name: str | None = None,
+    ) -> None:
+        """
+        Log token usage information for an agent.
+
+        Args:
+            agent_id: The agent's identifier
+            token_usage: Dictionary containing token usage data
+            context: Optional context for when this usage occurred
+            agent_name: Optional agent name
+        """
+        self._write_status_if_needed(agent_id, agent_name)
+
+        # Format token usage in a compact single line
+        usage_parts = []
+
+        if "prompt_tokens" in token_usage and token_usage["prompt_tokens"] > 0:
+            usage_parts.append(f"prompt:{token_usage['prompt_tokens']}")
+        if "completion_tokens" in token_usage and token_usage["completion_tokens"] > 0:
+            usage_parts.append(f"completion:{token_usage['completion_tokens']}")
+        if "reasoning_tokens" in token_usage and token_usage["reasoning_tokens"] > 0:
+            usage_parts.append(f"reasoning:{token_usage['reasoning_tokens']}")
+        if "cached_tokens" in token_usage and token_usage["cached_tokens"] > 0:
+            usage_parts.append(f"cached:{token_usage['cached_tokens']}")
+        if "total_tokens" in token_usage:
+            usage_parts.append(f"total:{token_usage['total_tokens']}")
+
+        if usage_parts:
+            context_str = f" ({context})" if context else ""
+            usage_line = f"📊 Tokens{context_str}: {' | '.join(usage_parts)}"
+            self._write_line(agent_id, f"   {usage_line}", agent_name)
 
     def log_hot_reload(
         self, agent_id: str, system_prompt: str, agent_name: str | None = None

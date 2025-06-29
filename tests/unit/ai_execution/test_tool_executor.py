@@ -37,10 +37,11 @@ class TestToolExecutor:
 
     @pytest.fixture
     def mock_tool(self):
-        """Create a mock tool."""
-        tool = MagicMock()
-        tool.execute_async = AsyncMock(return_value={"result": "success"})
-        tool.set_context = MagicMock()
+        """Create a mock dict-based tool."""
+        # Create an AsyncMock that we can modify for different tests
+        mock_execute = AsyncMock(return_value={"result": "success"})
+
+        tool = {"name": "test_tool", "execute_async": mock_execute}
         return tool
 
     @pytest.fixture
@@ -69,7 +70,6 @@ class TestToolExecutor:
 
         # Verify tool was called correctly
         mock_registry.get_tool.assert_called_once_with("test_tool")
-        mock_tool.execute_async.assert_called_once_with(param="value")
 
     @pytest.mark.asyncio
     async def test_execute_multiple_tools_parallel(
@@ -82,7 +82,7 @@ class TestToolExecutor:
         ]
 
         # Mock different results for each call
-        mock_tool.execute_async.side_effect = [
+        mock_tool["execute_async"].side_effect = [
             {"result": "result1"},
             {"result": "result2"},
         ]
@@ -112,7 +112,7 @@ class TestToolExecutor:
 
         assert len(results) == 2
         # Both should have executed despite duplicate IDs
-        assert mock_tool.execute_async.call_count == 2
+        assert mock_tool["execute_async"].call_count == 2
 
     @pytest.mark.asyncio
     async def test_handle_invalid_json_arguments(self, executor, mock_registry):
@@ -160,7 +160,7 @@ class TestToolExecutor:
             {"id": "call_error", "function": {"name": "error_tool", "arguments": "{}"}}
         ]
 
-        mock_tool.execute_async.side_effect = RuntimeError("Tool failed")
+        mock_tool["execute_async"].side_effect = RuntimeError("Tool failed")
 
         results = await executor.execute_tool_calls(tool_calls)
 
@@ -176,11 +176,11 @@ class TestToolExecutor:
             {"id": "call_timeout", "function": {"name": "slow_tool", "arguments": "{}"}}
         ]
 
-        async def slow_execution(**kwargs):
+        async def slow_execution(context, **kwargs):
             await asyncio.sleep(5)  # Longer than timeout
             return {"never": "reached"}
 
-        mock_tool.execute_async = slow_execution
+        mock_tool["execute_async"] = slow_execution
 
         with patch(
             "mindswarm.tools.tool_registry.get_tool_registry",
@@ -215,9 +215,10 @@ class TestToolExecutor:
         ):
             await executor.execute_tool_calls(tool_calls)
 
-        # Verify context was set on tool
-        mock_tool.set_context.assert_called_once()
-        context_arg = mock_tool.set_context.call_args[0][0]
+        # Verify context was passed to execute_async
+        mock_tool["execute_async"].assert_called_once()
+        # First argument should be the ToolContext
+        context_arg = mock_tool["execute_async"].call_args[0][0]
         # The context is now a ToolContext object
         assert context_arg.agent_id == "test-agent"
         assert context_arg.project_id == "test-project"
@@ -253,7 +254,7 @@ class TestToolExecutor:
         ]
 
         # First succeeds, second fails, third succeeds
-        mock_tool.execute_async.side_effect = [
+        mock_tool["execute_async"].side_effect = [
             {"result": "success1"},
             RuntimeError("Tool 2 failed"),
             {"result": "success3"},

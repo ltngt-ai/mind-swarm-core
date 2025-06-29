@@ -98,6 +98,14 @@ class AgentConfig:
         for param, (min_val, max_val) in self.GENERATION_PARAM_RANGES.items():
             if param in self.generation_params:
                 value = self.generation_params[param]
+                # Debug logging for max_tokens
+                if param == "max_tokens":
+                    from mindswarm.core.logging import get_logger
+
+                    logger = get_logger(__name__)
+                    logger.info(
+                        f"DEBUG: Checking {param} = {value}, type = {type(value).__name__}"
+                    )
                 if not isinstance(value, int | float):
                     raise AgentConfigError(f"{param} must be a number")
                 if not (min_val <= value <= max_val):
@@ -106,6 +114,15 @@ class AgentConfig:
                     )
         # max_tokens must be int
         if "max_tokens" in self.generation_params:
+            # Debug logging
+            from mindswarm.core.logging import get_logger
+
+            logger = get_logger(__name__)
+            logger.info(f"DEBUG: generation_params = {self.generation_params}")
+            logger.info(
+                f"DEBUG: max_tokens = {self.generation_params.get('max_tokens')}, type = {type(self.generation_params.get('max_tokens')).__name__}"
+            )
+
             if not isinstance(self.generation_params["max_tokens"], int):
                 raise AgentConfigError("max_tokens must be an integer")
             if self.generation_params["max_tokens"] < 1:

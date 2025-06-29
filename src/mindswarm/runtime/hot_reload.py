@@ -105,12 +105,12 @@ class RuntimeWatcher(FileSystemEventHandler):
 
     def _handle_change(self, file_path: Path, change_type: ChangeType) -> None:
         """Handle a file system change with debouncing."""
-        # Only process YAML files
-        if file_path.suffix not in [".yaml", ".yml"]:
+        # Process YAML, Python, and Jinja2 template files
+        if file_path.suffix not in [".yaml", ".yml", ".py", ".j2"]:
             return
 
-        # Skip schema files
-        if file_path.name in ["schema.yaml", "schema.yml"]:
+        # Skip schema files and __init__ files
+        if file_path.name in ["schema.yaml", "schema.yml", "__init__.py"]:
             return
 
         # Determine component type and ID
@@ -119,6 +119,10 @@ class RuntimeWatcher(FileSystemEventHandler):
             return
 
         component_type, component_id = component_info
+
+        # For Python files in tools directory, ensure we treat them as tool changes
+        if file_path.suffix == ".py" and component_type == "tool":
+            logger.debug(f"Detected Python tool change: {component_id}.py")
 
         # Create change object
         change = ComponentChange(
@@ -166,6 +170,10 @@ class RuntimeWatcher(FileSystemEventHandler):
 
             # Component ID is filename without extension
             component_id = file_path.stem
+
+            # For tools in subdirectories (e.g., tools/communication/send_mail.py)
+            # We still want the component_id to be just "send_mail"
+            # The component_type should still be "tool" (singular)
 
             return component_type.rstrip("s"), component_id  # Remove plural from type
 

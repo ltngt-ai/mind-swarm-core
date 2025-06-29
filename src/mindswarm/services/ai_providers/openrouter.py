@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from typing import Any
 
 import requests
@@ -127,12 +127,12 @@ class OpenRouterAIService(AIService):
         except requests.exceptions.RequestException as e:
             raise OpenRouterConnectionError(f"Network error: {e}") from e
 
-    async def stream_chat_completion(  # type: ignore[override,misc]
+    async def stream_chat_completion(  # type: ignore[override]
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         **kwargs: Any,
-    ) -> AsyncIterator[AIStreamChunk]:
+    ) -> AsyncGenerator[AIStreamChunk, None]:
         """
         Streaming chat completion.
         """
@@ -166,7 +166,7 @@ class OpenRouterAIService(AIService):
 
     async def _stream_internal(
         self, payload: dict[str, Any]
-    ) -> AsyncIterator[dict[str, Any]]:
+    ) -> AsyncGenerator[dict[str, Any], None]:
         """Internal streaming implementation."""
         import asyncio
 
@@ -196,6 +196,47 @@ class OpenRouterAIService(AIService):
                 content = last_msg.get("content", "")
                 preview = content[:100] + "..." if len(content) > 100 else content
                 logger.info(f"[OPENROUTER] Last message preview: {preview}")
+
+            # Log only the last few messages to avoid system prompt spam
+            logger.info("[OPENROUTER] Request summary:")
+            logger.info(f"  Model: {payload.get('model')}")
+            logger.info(f"  Tools: {len(payload.get('tools', []))} tools")
+            logger.info(f"  Messages: {len(messages)} total")
+
+            # Show only last 3 messages (skip system prompts)
+            recent_messages = [msg for msg in messages if msg.get("role") != "system"][
+                -3:
+            ]
+            if recent_messages:
+                logger.info("  Recent messages:")
+                for i, msg in enumerate(recent_messages):
+                    role = msg.get("role", "unknown")
+                    content = msg.get("content", "")
+                    preview = content[:100] + "..." if len(content) > 100 else content
+                    logger.info(f"    {i+1}. {role}: {preview}")
+                    if msg.get("tool_calls"):
+                        logger.info(f"       + {len(msg['tool_calls'])} tool calls")
+            else:
+                logger.info("  No recent non-system messages")
+
+            # Count tool calls vs tool results in messages to detect mismatch
+            tool_calls_count = 0
+            tool_results_count = 0
+            for msg in messages:
+                if msg.get("role") == "assistant" and msg.get("tool_calls"):
+                    tool_calls_count += len(msg.get("tool_calls", []))
+                elif msg.get("role") == "tool":
+                    tool_results_count += 1
+
+            logger.info(f"[OPENROUTER] Tool calls in conversation: {tool_calls_count}")
+            logger.info(
+                f"[OPENROUTER] Tool results in conversation: {tool_results_count}"
+            )
+
+            if tool_calls_count != tool_results_count:
+                logger.warning(
+                    f"[OPENROUTER] MISMATCH: {tool_calls_count} tool calls but {tool_results_count} tool results!"
+                )
 
             # Only log full payload if explicitly requested
             if logger.isEnabledFor(logging.DEBUG) and os.getenv(

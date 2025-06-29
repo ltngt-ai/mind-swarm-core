@@ -67,6 +67,23 @@ class MindSwarmServer:
         self.agent_manager = AgentManager(config=agent_config)
         self.ui_agent_service = UIAgent(self.agent_manager)
 
+        # Initialize core services like in LEGACY
+        data_dir = self.config.get("data_dir", "~/.mindswarm/data")
+
+        # Initialize ProjectService
+        from mindswarm.services.project_service import ProjectService
+
+        self.project_service = ProjectService(data_dir)
+
+        # Register services with ServiceRegistry like in LEGACY
+        from mindswarm.services.service_registry import get_service_registry
+
+        registry = get_service_registry()
+        registry.register(ProjectService, self.project_service)
+        registry.register(AgentManager, self.agent_manager)
+        registry.register(UIAgent, self.ui_agent_service)
+        logger.info("Registered core services with ServiceRegistry")
+
         # Setup
         self._setup_cors()
         self._setup_routes()
@@ -169,7 +186,7 @@ class MindSwarmServer:
                     if message.get("type") == "set_identity":
                         email_address = message.get("email_address")
 
-                        # For authenticated users, look up their system email
+                        # For authenticated users, ALWAYS use their system email
                         if authenticated and session:
                             # Get the user's system email from auth service
                             from mindswarm.auth import AuthService
@@ -180,16 +197,11 @@ class MindSwarmServer:
                             )
 
                             if user and user.system_email:
-                                # Validate that claimed email matches authenticated user
-                                if email_address and email_address != user.system_email:
-                                    logger.warning(
-                                        f"User {session.username} attempted to claim identity as {email_address}"
-                                    )
-                                    # Use authenticated system email instead
-                                    email_address = user.system_email
-                                elif not email_address:
-                                    # No email claimed, use authenticated system email
-                                    email_address = user.system_email
+                                # ALWAYS use the system email, ignore what frontend sends
+                                email_address = user.system_email
+                                logger.info(
+                                    f"Using system email {email_address} for user {session.username}"
+                                )
                             else:
                                 logger.error(
                                     f"Could not find system_email for user {session.user_id}"

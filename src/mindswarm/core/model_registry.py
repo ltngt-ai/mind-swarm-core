@@ -343,9 +343,13 @@ class ModelRegistry:
         }
 
         # Update feature support based on provider data
-        if model_info.supports_functions:
+        # Only enhance capabilities - don't downgrade static ones unless provider is more accurate
+        # OpenRouter often reports false negatives for newer models
+        if model_info.supports_functions and not enhanced.get("multi_tool", False):
             enhanced["multi_tool"] = True
-        if model_info.supports_parallel_functions:
+        if model_info.supports_parallel_functions and not enhanced.get(
+            "parallel_tools", False
+        ):
             enhanced["parallel_tools"] = True
         if model_info.supports_reasoning:
             enhanced["supports_reasoning"] = True
