@@ -169,7 +169,7 @@ class MindSwarmServer:
                     if message.get("type") == "set_identity":
                         email_address = message.get("email_address")
 
-                        # For authenticated users, look up their system email
+                        # For authenticated users, ALWAYS use their system email
                         if authenticated and session:
                             # Get the user's system email from auth service
                             from mindswarm.auth import AuthService
@@ -180,16 +180,11 @@ class MindSwarmServer:
                             )
 
                             if user and user.system_email:
-                                # Validate that claimed email matches authenticated user
-                                if email_address and email_address != user.system_email:
-                                    logger.warning(
-                                        f"User {session.username} attempted to claim identity as {email_address}"
-                                    )
-                                    # Use authenticated system email instead
-                                    email_address = user.system_email
-                                elif not email_address:
-                                    # No email claimed, use authenticated system email
-                                    email_address = user.system_email
+                                # ALWAYS use the system email, ignore what frontend sends
+                                email_address = user.system_email
+                                logger.info(
+                                    f"Using system email {email_address} for user {session.username}"
+                                )
                             else:
                                 logger.error(
                                     f"Could not find system_email for user {session.user_id}"

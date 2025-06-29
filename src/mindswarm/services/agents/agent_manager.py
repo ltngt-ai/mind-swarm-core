@@ -284,8 +284,13 @@ class AgentManager:
             # Extract the AI config parameters if needed
             generation_params = {
                 "temperature": agent_info.ai_config.get("temperature", 0.7),
-                "max_tokens": agent_info.ai_config.get("max_tokens"),
             }
+            # Only add max_tokens if it's specified
+            if (
+                "max_tokens" in agent_info.ai_config
+                and agent_info.ai_config["max_tokens"] is not None
+            ):
+                generation_params["max_tokens"] = agent_info.ai_config["max_tokens"]
 
         agent_config = AgentConfig(
             description=agent_info.description,

@@ -4,7 +4,7 @@ import json
 import logging
 import os
 import threading
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from typing import Any
 
 import requests
@@ -127,12 +127,12 @@ class OpenRouterAIService(AIService):
         except requests.exceptions.RequestException as e:
             raise OpenRouterConnectionError(f"Network error: {e}") from e
 
-    async def stream_chat_completion(  # type: ignore[override,misc]
+    async def stream_chat_completion(
         self,
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         **kwargs: Any,
-    ) -> AsyncIterator[AIStreamChunk]:
+    ) -> AsyncGenerator[AIStreamChunk, None]:
         """
         Streaming chat completion.
         """
@@ -166,7 +166,7 @@ class OpenRouterAIService(AIService):
 
     async def _stream_internal(
         self, payload: dict[str, Any]
-    ) -> AsyncIterator[dict[str, Any]]:
+    ) -> AsyncGenerator[dict[str, Any], None]:
         """Internal streaming implementation."""
         import asyncio
 

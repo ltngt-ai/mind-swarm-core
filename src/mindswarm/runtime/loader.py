@@ -54,6 +54,20 @@ class RuntimeLoader:
         self.discovery = ComponentDiscovery(self.runtime_paths)
         self.loaded_components: dict[str, LoadedComponent] = {}
 
+        # Add runtime paths to sys.path so imports work
+        for path in self.runtime_paths:
+            path_str = str(path.resolve())
+            if path_str not in sys.path:
+                sys.path.insert(0, path_str)
+                logger.debug(f"Added runtime path to sys.path: {path_str}")
+
+            # Also add as mindswarm.runtime if it's the main runtime
+            if path.name == "mindswarm-runtime":
+                parent_path = str(path.parent.resolve())
+                if parent_path not in sys.path:
+                    sys.path.insert(0, parent_path)
+                    logger.debug(f"Added parent path to sys.path: {parent_path}")
+
         # Ensure paths exist
         for path in self.runtime_paths:
             if not path.exists():
