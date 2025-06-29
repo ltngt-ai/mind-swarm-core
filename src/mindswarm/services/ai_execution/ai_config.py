@@ -1,12 +1,8 @@
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, TypedDict
 
-from mindswarm.core.logging import get_logger
-
 if TYPE_CHECKING:
     from mindswarm.services.agents.config import AgentConfig
-
-logger = get_logger(__name__)
 
 
 class AgentContext(TypedDict, total=False):

@@ -670,98 +670,73 @@ class Agent:
 
             tool_registry = get_tool_registry()
 
-            # Get filtered tools based on agent configuration
-            filtered_tools = []
-
-            # Get tool_sets from agent registry info
-            tool_sets = getattr(self.agent_registry_info, "tool_sets", [])
-            if not tool_sets:
-                logger.error(
-                    f"Agent {self.agent_id}: No tool_sets configured - SECURITY RISK! Defaulting to communication tools only"
-                )
-                tool_sets = ["communication"]
-            else:
-                logger.info(
-                    f"Agent {self.agent_id}: Filtering tools for tool_sets: {tool_sets}"
-                )
-
-                # Get all tools and filter by tool_sets (directory names)
+            # Get filtered tools based on agent's tool_sets (directory-based filtering)
+            if hasattr(self.agent_registry_info, "tool_sets") and self.agent_registry_info.tool_sets:
+                from pathlib import Path
+                
+                filtered_tools = []
                 all_tools = tool_registry.get_all_tools()
+                
+                # Filter tools based on agent's tool_sets (which map to directory names)
                 for tool_name, tool in all_tools.items():
-                    # Get tool folder (this IS the category)
-                    tool_folder = self._get_tool_folder(tool)
-                    logger.info(
-                        f"  Tool '{tool_name}': folder='{tool_folder}', allowed_tool_sets={tool_sets}"
-                    )
-                    if tool_folder in tool_sets:
-                        filtered_tools.append(tool)
-                        logger.info(
-                            f"  ✅ Including tool '{tool_name}' from folder '{tool_folder}'"
-                        )
-                    else:
-                        logger.info(
-                            f"  ❌ Excluding tool '{tool_name}' from folder '{tool_folder}' (not in {tool_sets})"
-                        )
+                    # Extract the tool's directory from its source path
+                    source_path = tool.get("_source_path", "")
+                    if source_path:
+                        # Get the parent directory name (e.g., "communication" from ".../tools/communication/send_mail.yaml")
+                        tool_dir = Path(source_path).parent.name
+                        
+                        # Check if the tool's directory matches any of the agent's tool_sets
+                        if tool_dir in self.agent_registry_info.tool_sets:
+                            filtered_tools.append(tool)
+                
+                logger.info(
+                    f"Agent {self.agent_id}: Filtered {len(filtered_tools)} tools from tool_sets: {self.agent_registry_info.tool_sets}"
+                )
+            else:
+                # No tool_sets specified, use all tools (fallback behavior)
+                filtered_tools = list(tool_registry.get_all_tools().values())
+                logger.info(f"Agent {self.agent_id}: No tool_sets specified, using all {len(filtered_tools)} tools")
 
             # Convert tools to OpenRouter tool definitions
             tool_definitions = []
             for tool in filtered_tools:
-                definition = {
-                    "type": "function",
-                    "function": {
-                        "name": tool.get("name", "unknown"),
-                        "description": tool.get("description", ""),
-                        "parameters": tool.get("parameters_schema", {}),
-                    },
-                }
-                tool_definitions.append(definition)
+                if isinstance(tool, dict):
+                    # New dict-based tool
+                    parameters = {}
+                    schema = tool.get("parameters_schema", {})
+                    if isinstance(schema, dict) and "properties" in schema:
+                        required = schema.get("required", [])
+                        for param_name, param_info in schema["properties"].items():
+                            parameters[param_name] = {
+                                "description": param_info.get("description", ""),
+                                "type": param_info.get("type", "string"),
+                                "required": param_name in required,
+                                "default": param_info.get("default"),
+                            }
+                    
+                    tool_def = {
+                        "type": "function",
+                        "function": {
+                            "name": tool.get("name", "unknown"),
+                            "description": tool.get("description", ""),
+                            "parameters": schema,
+                        }
+                    }
+                    tool_definitions.append(tool_def)
+                else:
+                    # Old class-based tool (fallback)
+                    if hasattr(tool, "get_openai_tool_definition"):
+                        tool_definitions.append(tool.get_openai_tool_definition())
 
-            tool_names = [tool.get("name", "unknown") for tool in filtered_tools]
             logger.info(
-                f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools: {tool_names}"
+                f"Agent {self.agent_id}: Using {len(tool_definitions)} filtered tools"
             )
             return tool_definitions
 
         except Exception as e:
             logger.error(f"Failed to get filtered tools for agent {self.agent_id}: {e}")
-            # SECURITY: Never fallback to all tools - return empty list instead
-            logger.error(
-                f"Agent {self.agent_id}: Tool filtering failed - DENYING ALL TOOLS for security"
-            )
-            return []
-
-    def _get_tool_folder(self, tool: dict[str, Any]) -> str:
-        """Get the folder name this tool lives in under /tools/."""
-        try:
-            # Get the tool's source file path from YAML metadata
-            source_path = tool.get("_source_path")
-            if not source_path:
-                return "unknown"
-
-            file_path = str(source_path)
-
-            # Extract the folder name from the file path
-            # e.g., "/path/to/mindswarm-runtime/tools/communication/check_mail.yaml" -> "communication"
-            # e.g., "/path/to/mindswarm-runtime/tools/advanced_communication/reply_mail.yaml" -> "advanced_communication"
-            import os
-
-            path_parts = os.path.normpath(file_path).split(os.sep)
-
-            # Find the "tools" directory and get the next directory
-            try:
-                tools_index = path_parts.index("tools")
-                if tools_index + 1 < len(path_parts):
-                    return str(path_parts[tools_index + 1])
-            except ValueError:
-                pass
-
-            return "unknown"
-
-        except Exception as e:
-            logger.debug(
-                f"Error determining tool folder for {tool.get('name', 'unknown')}: {e}"
-            )
-            return "unknown"
+            # Fallback to all tools on error
+            return None
 
     async def _get_context_usage(self) -> ContextUsage | None:
         """Get context usage statistics."""

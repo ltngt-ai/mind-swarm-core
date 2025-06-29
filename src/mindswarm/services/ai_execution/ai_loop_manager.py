@@ -179,25 +179,13 @@ class AILoopManager:
             # Log the model being used from agent config
             logger.info(f"Using model from agent ai_config: {config_dict['model']}")
 
-            # Debug max_tokens
-            max_tokens_value = generation_params.get("max_tokens", 4000)
-            logger.info(
-                f"DEBUG: max_tokens value: {max_tokens_value}, type: {type(max_tokens_value).__name__}"
-            )
-
-            # Ensure max_tokens is an integer
-            if isinstance(max_tokens_value, str) and max_tokens_value.isdigit():
-                max_tokens_value = int(max_tokens_value)
-            elif not isinstance(max_tokens_value, int):
-                max_tokens_value = 4000  # Default if invalid type
-
             return AIExecutionConfig(
                 model_id=config_dict["model"],
                 provider=config_dict.get(
                     "provider", "openrouter"
                 ),  # Default to openrouter if not specified
                 temperature=temperature,
-                max_tokens=max_tokens_value,
+                max_tokens=generation_params.get("max_tokens", 4000),
                 max_reasoning_tokens=generation_params.get("max_reasoning_tokens"),
                 api_key=api_key or "",
                 reasoning_strategy=generation_params.get("reasoning_strategy", "auto"),
@@ -228,18 +216,11 @@ class AILoopManager:
                     f"No API key found. Config api_key: {repr(openrouter_config.get('api_key'))}, env: {repr(os.environ.get('OPENROUTER_API_KEY'))}"
                 )
 
-            # Ensure max_tokens is an integer
-            max_tokens_val = params.get("max_tokens", 4000)
-            if isinstance(max_tokens_val, str) and max_tokens_val.isdigit():
-                max_tokens_val = int(max_tokens_val)
-            elif not isinstance(max_tokens_val, int):
-                max_tokens_val = 4000  # Default if invalid type
-
             return AIExecutionConfig(
                 model_id=openrouter_config.get("model", "openai/gpt-3.5-turbo"),
                 provider="openrouter",  # Default for now
                 temperature=params.get("temperature", 0.7),
-                max_tokens=max_tokens_val,
+                max_tokens=params.get("max_tokens", 4000),
                 max_reasoning_tokens=params.get("max_reasoning_tokens"),
                 api_key=api_key or "",
                 reasoning_strategy=params.get("reasoning_strategy", "auto"),

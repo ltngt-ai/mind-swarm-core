@@ -70,11 +70,6 @@ class AILoopFactory:
             config_dict, project_id=project_id, agent_id=agent_id
         )
 
-        # Debug max_tokens after overrides
-        logger.info(
-            f"DEBUG: max_tokens after overrides: {effective_config_dict.get('max_tokens')}, type: {type(effective_config_dict.get('max_tokens')).__name__}"
-        )
-
         # Create new config with overrides applied
         effective_config = AIExecutionConfig(
             model_id=effective_config_dict["model_id"],

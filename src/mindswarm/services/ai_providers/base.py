@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from collections.abc import AsyncGenerator
+from collections.abc import AsyncIterator
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
@@ -66,7 +66,6 @@ class AIService(ABC):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]] | None = None,
         **kwargs: Any,  # For model-specific params like temperature, max_tokens
-    ) -> AsyncGenerator[AIStreamChunk, None]:
+    ) -> AsyncIterator[AIStreamChunk]:
         """Stream chat completion with tools support."""
-        raise NotImplementedError
-        yield  # type: ignore[unreachable]
+        pass

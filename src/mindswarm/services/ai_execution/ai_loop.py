@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any
 
 from mindswarm.context.provider import ContextProvider
-from mindswarm.core.logging import get_logger, get_narrative_logger
+from mindswarm.core.logging import get_logger
 from mindswarm.services.ai_execution.agent_state_manager import AgentStateManager
 from mindswarm.services.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mindswarm.services.ai_execution.continuation_handler import ContinuationHandler
@@ -111,22 +111,6 @@ class AILoop:
                 {"role": "user", "content": message}
             ]
 
-            # Log the prompt to narrative logger
-            narrative_logger = get_narrative_logger()
-            # Agent context MUST have agent_id and project_id
-            assert (
-                "agent_id" in self.agent_context
-            ), "agent_id is required in agent_context"
-            assert (
-                "project_id" in self.agent_context
-            ), "project_id is required in agent_context"
-
-            narrative_logger.log_agent_prompt(
-                self.agent_context["agent_id"],
-                message,
-                str(self.agent_context.get("agent_name", "")) or None,
-            )
-
             # Get tools if not provided
             if tools is None:
                 tools = get_tool_registry().get_all_tool_definitions()
@@ -163,72 +147,25 @@ class AILoop:
                 response_data, result, "AGENT STATE"
             )
 
-            # LEGACY-STYLE CONTINUATION LOOP: If we got tool calls, continue until final response
-            continuation_count = 0
-            max_continuations = 100
-            user_message_stored = False
-
-            while (
-                response_data.get("finish_reason") == "tool_calls"
-                and continuation_count < max_continuations
-            ):
-                logger.info(
-                    f"🔄 CONTINUING after tool calls (iteration {continuation_count + 1})"
-                )
-
-                # Store the messages first (user + assistant + tool results) - EXACTLY like LEGACY
-                if store_messages:
-                    await self._store_messages_atomically_legacy(
-                        context_provider, message, response_data
-                    )
-                    # Mark that user message is already stored
-                    user_message_stored = True
-
-                # Continue processing with updated context (including tool results)
-                if hasattr(context_provider, "set_model_info"):
-                    context_provider.set_model_info(self.config.model_id)
-
-                # Get updated messages (now includes tool results)
-                messages = context_provider.retrieve_messages()
-
-                # Get continuation response - this is the "empty poke" with tool results in context
-                response_data = await self._get_ai_response(
-                    working_messages=messages,
+            # Handle continuations if we have tool calls
+            if response_data.get("finish_reason") == "tool_calls":
+                (
+                    response_data,
+                    result,
+                ) = await self.continuation_handler.handle_continuations(
+                    initial_response_data=response_data,
+                    result=result,
+                    context_provider=context_provider,
                     tools=tools,
                     response_format=response_format,
                     on_stream_chunk=on_stream_chunk,
                     timeout=timeout,
+                    store_messages=store_messages,
                     generation_params=generation_params,
                 )
 
-                # Execute any new tool calls
-                if response_data.get("tool_calls"):
-                    tool_results = await self.tool_executor.execute_tool_calls(
-                        response_data["tool_calls"],
-                        timeout=120.0,
-                    )
-                    response_data["tool_results"] = tool_results
-
-                # Update result with latest response
-                result.update(response_data)
-
-                # Extract agent state from continuation response
-                self.state_manager.update_response_with_state(
-                    response_data, result, "CONTINUATION AGENT STATE"
-                )
-
-                continuation_count += 1
-
-                # Safety check for infinite loops
-                if continuation_count >= max_continuations:
-                    error_msg = f"FATAL: Reached maximum continuations ({max_continuations}). Agent workflow exceeded limits!"
-                    logger.error(error_msg)
-                    result["error"] = error_msg
-                    result["finish_reason"] = "error"
-                    break
-
             # Store messages atomically if successful
-            if store_messages and not user_message_stored:
+            if store_messages and message is not None:
                 has_valid_response = not response_data.get("error") and (
                     response_data.get("response")
                     or response_data.get("reasoning")
@@ -321,78 +258,6 @@ class AILoop:
 
         return result
 
-    async def _store_messages_atomically_legacy(
-        self,
-        context_provider: ContextProvider,
-        user_message: str | None,
-        response_data: dict[str, Any],
-    ) -> None:
-        """Store user message, assistant response, and tool results atomically - LEGACY style.
-
-        Args:
-            context_provider: Context provider for storing messages
-            user_message: The user message to store (can be None if already stored)
-            response_data: The AI response data containing tool calls and results
-        """
-        import json
-
-        # Store user message if provided
-        if user_message:
-            user_msg = {"role": "user", "content": user_message}
-            context_provider.store_message(user_msg)
-            logger.info("✅ ATOMIC: Stored user message")
-
-        # Store assistant message
-        assistant_message: dict[str, Any] = {"role": "assistant"}
-
-        # Handle content and reasoning
-        if response_data.get("response"):
-            assistant_message["content"] = response_data["response"]
-        elif response_data.get("reasoning"):
-            assistant_message["content"] = response_data["reasoning"]
-        elif response_data.get("tool_calls"):
-            # If only tool calls, no content needed - empty content is fine
-            assistant_message["content"] = ""
-
-        # Store reasoning separately if available
-        if response_data.get("reasoning"):
-            assistant_message["reasoning"] = response_data["reasoning"]
-
-        # CRITICAL: Add tool calls to assistant message
-        if response_data.get("tool_calls"):
-            assistant_message["tool_calls"] = response_data["tool_calls"]
-
-        context_provider.store_message(assistant_message)
-        logger.info(
-            f"✅ ATOMIC: Stored assistant message with {len(response_data.get('tool_calls', []))} tool calls"
-        )
-
-        # Store tool results if present
-        if response_data.get("tool_calls") and response_data.get("tool_results"):
-            tool_results = response_data["tool_results"]
-            for i, tool_call in enumerate(response_data["tool_calls"]):
-                if i < len(tool_results):
-                    tool_result = tool_results[i]
-                    tool_name = tool_call.get("function", {}).get("name", "unknown")
-
-                    # Convert tool result to JSON string for the content field
-                    try:
-                        content = json.dumps(tool_result)
-                    except (TypeError, ValueError):
-                        content = str(tool_result)
-
-                    # Store tool result message in OpenRouter format
-                    tool_message = {
-                        "role": "tool",
-                        "tool_call_id": tool_call.get("id"),
-                        "name": tool_name,
-                        "content": content,
-                    }
-                    context_provider.store_message(tool_message)
-                    logger.info(
-                        f"🔄 STORED TOOL RESULT for {tool_name} (ID: {tool_call.get('id')})"
-                    )
-
     def _validate_messages(self, messages: list[Any]) -> list[dict[str, Any]]:
         """Ensure all messages are dicts.
 
@@ -441,16 +306,14 @@ class AILoop:
         retry_count = 0
 
         while retry_count < max_retries:
-            # Create log prefix - we know these exist from assertions above
-            log_prefix = (
-                f"[{self.agent_context['project_id']}/{self.agent_context['agent_id']}]"
-            )
+            # Create log prefix
+            log_prefix = f"[{self.agent_context.get('project_id', 'unknown')}/{self.agent_context.get('agent_id', 'unknown')}]"
 
             # Merge config with generation params
             params = {**self.config.__dict__, **generation_params}
 
             # Create stream
-            stream = self.ai_service.stream_chat_completion(
+            stream = await self.ai_service.stream_chat_completion(
                 messages=working_messages,
                 tools=tools,
                 response_format=response_format,
@@ -468,24 +331,6 @@ class AILoop:
             else:
                 response_data = await self.stream_processor.process_stream(
                     stream, on_stream_chunk, response_format, log_prefix
-                )
-
-            # Log the AI response to narrative logger
-            narrative_logger = get_narrative_logger()
-            if response_data.get("response"):
-                narrative_logger.log_agent_monologue(
-                    self.agent_context["agent_id"],
-                    response_data["response"],
-                    str(self.agent_context.get("agent_name", "")) or None,
-                )
-
-            # Log token usage if available
-            if response_data.get("usage"):
-                narrative_logger.log_token_usage(
-                    self.agent_context["agent_id"],
-                    response_data["usage"],
-                    "AI Response",
-                    str(self.agent_context.get("agent_name", "")) or None,
                 )
 
             # Check for empty response
