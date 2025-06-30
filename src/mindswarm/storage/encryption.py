@@ -7,7 +7,6 @@ stored in the MindSwarm storage system.
 
 import base64
 import os
-from typing import Optional
 
 from cryptography.fernet import Fernet
 from cryptography.hazmat.primitives import hashes

@@ -337,47 +337,47 @@ async def test_encrypted_secret_storage(temp_storage):
     """Test encrypted secret storage functionality."""
     import os
     from mindswarm.tools.tool_storage import ToolStorage
-    
+
     # Set encryption key for test
     os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-secret-storage-testing"
-    
+
     try:
         # Create tool storage with user context
         tool_storage = ToolStorage(
             agent_id="test-agent",
-            project_id="test-project", 
+            project_id="test-project",
             user_id="test-user",
             storage_service=temp_storage,
         )
-        
+
         # Test storing encrypted secret
         secret_value = "super-secret-api-key-12345"
         metadata = await tool_storage.put_secret("github_token", secret_value)
-        
+
         assert metadata.created_by == "test-agent"
         assert metadata.version == 1
-        
+
         # Test retrieving encrypted secret
         retrieved_secret = await tool_storage.get_secret("github_token")
         assert retrieved_secret == secret_value
-        
+
         # Test retrieving non-existent secret
         missing_secret = await tool_storage.get_secret("nonexistent_key")
         assert missing_secret is None
-        
+
         # Verify that the stored data is actually encrypted by checking raw storage
         from mindswarm.storage.encryption import EncryptedData
         from mindswarm.storage.core import StorageKey, StorageScope
-        
+
         storage_key = StorageKey(StorageScope.USER, "test-user/secrets", "github_token")
         raw_encrypted = await temp_storage.get(storage_key, EncryptedData, "test-agent")
-        
+
         # The raw stored data should be encrypted (not the original secret)
         assert raw_encrypted is not None
         assert raw_encrypted.encrypted_value != secret_value
         assert raw_encrypted.algorithm == "Fernet"
         assert raw_encrypted.salt
-        
+
     finally:
         # Clean up environment
         if "MINDSWARM_ENCRYPTION_KEY" in os.environ:

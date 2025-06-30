@@ -342,7 +342,7 @@ class ToolStorage:
         encrypted_data = await self.get_user_data("secrets", key, EncryptedData)
         if not encrypted_data:
             return None
-        
+
         try:
             return decrypt_secret(encrypted_data)
         except Exception as e:

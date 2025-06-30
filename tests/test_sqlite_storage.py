@@ -14,6 +14,7 @@ from mindswarm.storage import SQLiteStorage, StorageKey, StorageScope
 
 class TestData(BaseModel):
     """Test data model."""
+
     name: str
     value: int
     timestamp: datetime
@@ -21,6 +22,7 @@ class TestData(BaseModel):
 
 class TestConfig(BaseModel):
     """Test configuration model."""
+
     enabled: bool
     threshold: float
     features: list[str]
@@ -43,13 +45,13 @@ class TestSQLiteStorage:
         """Test basic put and get operations."""
         test_data = TestData(name="test_item", value=42, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.PROJECT, "test_project", "test_key")
-        
+
         # Store data
         metadata = await sqlite_storage.put(key, test_data, "test-agent")
         assert metadata.version == 1
         assert metadata.created_by == "test-agent"
         assert metadata.content_type == "application/json"
-        
+
         # Retrieve data
         retrieved = await sqlite_storage.get(key, TestData)
         assert retrieved is not None
@@ -61,11 +63,11 @@ class TestSQLiteStorage:
         """Test that updates increment version."""
         test_data = TestData(name="test", value=1, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.USER, "user_123", "config")
-        
+
         # Store initial data
         metadata1 = await sqlite_storage.put(key, test_data, "agent1")
         assert metadata1.version == 1
-        
+
         # Update data
         test_data.value = 2
         metadata2 = await sqlite_storage.put(key, test_data, "agent2")
@@ -77,20 +79,20 @@ class TestSQLiteStorage:
         """Test delete operation."""
         test_data = TestData(name="temp", value=99, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.SYSTEM, "global", "temp_item")
-        
+
         # Store data
         await sqlite_storage.put(key, test_data, "test-agent")
-        
+
         # Verify exists
         assert await sqlite_storage.exists(key)
-        
+
         # Delete
         deleted = await sqlite_storage.delete(key)
         assert deleted is True
-        
+
         # Verify gone
         assert not await sqlite_storage.exists(key)
-        
+
         # Delete non-existent
         deleted_again = await sqlite_storage.delete(key)
         assert deleted_again is False
@@ -99,13 +101,13 @@ class TestSQLiteStorage:
     async def test_list_keys(self, sqlite_storage):
         """Test listing keys in namespace."""
         namespace = "test_list"
-        
+
         # Store multiple items
         for i in range(3):
             test_data = TestData(name=f"item_{i}", value=i, timestamp=datetime.utcnow())
             key = StorageKey(StorageScope.PROJECT, namespace, f"item_{i}")
             await sqlite_storage.put(key, test_data, "test-agent")
-        
+
         # List items
         keys = await sqlite_storage.list(StorageScope.PROJECT, namespace)
         assert len(keys) == 3
@@ -118,20 +120,20 @@ class TestSQLiteStorage:
     async def test_list_with_prefix(self, sqlite_storage):
         """Test listing keys with prefix filter."""
         namespace = "prefix_test"
-        
+
         # Store items with different prefixes
         items = [
             ("user_config", 1),
-            ("user_settings", 2), 
+            ("user_settings", 2),
             ("admin_config", 3),
-            ("system_log", 4)
+            ("system_log", 4),
         ]
-        
+
         for name, value in items:
             test_data = TestData(name=name, value=value, timestamp=datetime.utcnow())
             key = StorageKey(StorageScope.PROJECT, namespace, name)
             await sqlite_storage.put(key, test_data, "test-agent")
-        
+
         # List with prefix
         user_keys = await sqlite_storage.list(StorageScope.PROJECT, namespace, "user_")
         assert len(user_keys) == 2
@@ -145,10 +147,10 @@ class TestSQLiteStorage:
         test_data = TestData(name="meta_test", value=42, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.PROJECT, "metadata_test", "item")
         custom_meta = {"category": "test", "priority": "high"}
-        
+
         # Store with custom metadata
         await sqlite_storage.put(key, test_data, "test-agent", custom_meta)
-        
+
         # Get metadata
         metadata = await sqlite_storage.get_metadata(key)
         assert metadata is not None
@@ -161,15 +163,15 @@ class TestSQLiteStorage:
     async def test_nonexistent_operations(self, sqlite_storage):
         """Test operations on non-existent items."""
         key = StorageKey(StorageScope.PROJECT, "nonexistent", "missing")
-        
+
         # Get non-existent
         data = await sqlite_storage.get(key, TestData)
         assert data is None
-        
+
         # Get metadata for non-existent
         metadata = await sqlite_storage.get_metadata(key)
         assert metadata is None
-        
+
         # Check existence
         assert not await sqlite_storage.exists(key)
 
@@ -177,23 +179,23 @@ class TestSQLiteStorage:
     async def test_different_scopes(self, sqlite_storage):
         """Test that different scopes are isolated."""
         test_data = TestData(name="scope_test", value=42, timestamp=datetime.utcnow())
-        
+
         # Store same key in different scopes
         project_key = StorageKey(StorageScope.PROJECT, "test", "item")
-        user_key = StorageKey(StorageScope.USER, "test", "item") 
+        user_key = StorageKey(StorageScope.USER, "test", "item")
         system_key = StorageKey(StorageScope.SYSTEM, "test", "item")
-        
+
         await sqlite_storage.put(project_key, test_data, "agent1")
         test_data.value = 100
         await sqlite_storage.put(user_key, test_data, "agent2")
         test_data.value = 200
         await sqlite_storage.put(system_key, test_data, "agent3")
-        
+
         # Verify isolation
         project_data = await sqlite_storage.get(project_key, TestData)
         user_data = await sqlite_storage.get(user_key, TestData)
         system_data = await sqlite_storage.get(system_key, TestData)
-        
+
         assert project_data.value == 42
         assert user_data.value == 100
         assert system_data.value == 200
@@ -204,15 +206,17 @@ class TestSQLiteStorage:
         # Store multiple items
         items = []
         for i in range(5):
-            test_data = TestData(name=f"bulk_{i}", value=i * 10, timestamp=datetime.utcnow())
+            test_data = TestData(
+                name=f"bulk_{i}", value=i * 10, timestamp=datetime.utcnow()
+            )
             key = StorageKey(StorageScope.PROJECT, "bulk_test", f"item_{i}")
             await sqlite_storage.put(key, test_data, "test-agent")
             items.append((key, test_data))
-        
+
         # Bulk get
         keys = [item[0] for item in items]
         results = await sqlite_storage.bulk_get(keys, TestData)
-        
+
         assert len(results) == 5
         for key, expected_data in items:
             retrieved = results[key]
@@ -226,53 +230,54 @@ class TestSQLiteStorage:
         # Store only some items
         existing_keys = []
         for i in range(3):
-            test_data = TestData(name=f"existing_{i}", value=i, timestamp=datetime.utcnow())
+            test_data = TestData(
+                name=f"existing_{i}", value=i, timestamp=datetime.utcnow()
+            )
             key = StorageKey(StorageScope.PROJECT, "bulk_missing", f"item_{i}")
             await sqlite_storage.put(key, test_data, "test-agent")
             existing_keys.append(key)
-        
+
         # Add non-existent keys
         missing_keys = [
             StorageKey(StorageScope.PROJECT, "bulk_missing", "missing_1"),
             StorageKey(StorageScope.PROJECT, "bulk_missing", "missing_2"),
         ]
-        
+
         all_keys = existing_keys + missing_keys
         results = await sqlite_storage.bulk_get(all_keys, TestData)
-        
+
         assert len(results) == 5
-        
+
         # Check existing items
         for key in existing_keys:
             assert results[key] is not None
-        
+
         # Check missing items
         for key in missing_keys:
             assert results[key] is None
 
-    @pytest.mark.asyncio 
+    @pytest.mark.asyncio
     async def test_query_basic(self, sqlite_storage):
         """Test basic query functionality."""
         namespace = "query_test"
-        
+
         # Store items by different agents
         items = [
             ("item1", "agent1"),
-            ("item2", "agent1"), 
+            ("item2", "agent1"),
             ("item3", "agent2"),
         ]
-        
+
         for name, agent in items:
             test_data = TestData(name=name, value=1, timestamp=datetime.utcnow())
             key = StorageKey(StorageScope.PROJECT, namespace, name)
             await sqlite_storage.put(key, test_data, agent)
-        
+
         # Query by created_by filter
         agent1_keys = await sqlite_storage.query(
-            StorageScope.PROJECT, namespace, 
-            filters={"created_by": "agent1"}
+            StorageScope.PROJECT, namespace, filters={"created_by": "agent1"}
         )
-        
+
         assert len(agent1_keys) == 2
         agent1_names = [k.key for k in agent1_keys]
         assert "item1" in agent1_names
@@ -282,16 +287,18 @@ class TestSQLiteStorage:
     async def test_query_with_limit(self, sqlite_storage):
         """Test query with limit."""
         namespace = "limit_test"
-        
+
         # Store multiple items
         for i in range(10):
             test_data = TestData(name=f"item_{i}", value=i, timestamp=datetime.utcnow())
-            key = StorageKey(StorageScope.PROJECT, namespace, f"item_{i:02d}")  # Zero-pad for ordering
+            key = StorageKey(
+                StorageScope.PROJECT, namespace, f"item_{i:02d}"
+            )  # Zero-pad for ordering
             await sqlite_storage.put(key, test_data, "test-agent")
-        
+
         # Query with limit
         limited_keys = await sqlite_storage.query(
             StorageScope.PROJECT, namespace, limit=3
         )
-        
+
         assert len(limited_keys) == 3
