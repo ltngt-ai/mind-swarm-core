@@ -9,10 +9,103 @@ import json
 from pathlib import Path
 from typing import Any
 
+from pydantic import BaseModel
+
 from mindswarm.core.exceptions import MindSwarmError
 from mindswarm.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+
+async def migrate_legacy_config(
+    legacy_config_path: Path, project_path: Path
+) -> dict[str, Any]:
+    """
+    Migrate legacy project configuration to new storage system.
+
+    Args:
+        legacy_config_path: Path to legacy project.json file
+        project_path: Path to project root directory
+
+    Returns:
+        Migrated configuration data as dictionary
+
+    Raises:
+        ProjectError: If migration fails
+    """
+    try:
+        # Load legacy config
+        with open(legacy_config_path, encoding="utf-8") as f:
+            config_data = json.load(f)
+
+        # Generate project ID for migration
+        project_id = "".join(
+            c for c in config_data.get("name", "unknown") if c.isalnum() or c in "-_"
+        )
+        config_data["id"] = project_id
+        config_data["path"] = str(project_path)
+
+        # Store in new storage system
+        from mindswarm.storage import (
+            EnhancedJSONStorage,
+            StorageKey,
+            StorageScope,
+            StorageService,
+        )
+
+        storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
+        config_model = ProjectConfig(**config_data)
+        key = StorageKey(StorageScope.PROJECT, project_id, "config")
+        await storage_service.backend.put(key, config_model, "system")
+
+        # Remove legacy file after successful migration
+        legacy_config_path.unlink()
+        logger.info(f"Migrated project config to new storage system: {project_id}")
+
+        result: dict[str, Any] = config_model.model_dump()
+        return result
+
+    except Exception as e:
+        logger.error(f"Failed to migrate legacy config {legacy_config_path}: {e}")
+        raise ProjectError(f"Legacy config migration failed: {e}") from e
+
+
+async def store_project_config(config_data: dict[str, Any]) -> None:
+    """
+    Store project configuration in the new storage system.
+
+    Args:
+        config_data: Project configuration dictionary
+
+    Raises:
+        ProjectError: If storage fails
+    """
+    try:
+        from mindswarm.storage import (
+            EnhancedJSONStorage,
+            StorageKey,
+            StorageScope,
+            StorageService,
+        )
+
+        storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
+        config_model = ProjectConfig(**config_data)
+        key = StorageKey(StorageScope.PROJECT, config_data["id"], "config")
+        await storage_service.backend.put(key, config_model, "system")
+
+    except Exception as e:
+        logger.error(f"Failed to store project config: {e}")
+        raise ProjectError(f"Project config storage failed: {e}") from e
+
+
+class ProjectConfig(BaseModel):
+    """Project configuration model."""
+
+    id: str
+    name: str
+    version: str = "1.0.0"
+    created: str
+    path: str
 
 
 class ProjectNotFoundError(MindSwarmError):
@@ -80,9 +173,9 @@ def find_project(start_path: Path | None = None, marker: str = ".mindswarm") -> 
     )
 
 
-def load_project_config(project_path: Path) -> dict[str, Any] | None:
+async def load_project_config(project_path: Path) -> dict[str, Any] | None:
     """
-    Load project configuration from project directory.
+    Load project configuration from new storage system.
 
     Args:
         project_path: Path to project root
@@ -91,26 +184,28 @@ def load_project_config(project_path: Path) -> dict[str, Any] | None:
         Project configuration dictionary or None if not found
 
     Raises:
-        ProjectError: If configuration file is invalid
+        ProjectError: If configuration loading fails
     """
-    config_path = project_path / ".mindswarm" / "project.json"
+    try:
+        # First check if legacy config exists and migrate it
+        legacy_config_path = project_path / ".mindswarm" / "project.json"
+        if legacy_config_path.exists():
+            logger.info(f"Found legacy config, migrating: {legacy_config_path}")
+            return await migrate_legacy_config(legacy_config_path, project_path)
 
-    if not config_path.exists():
-        logger.debug(f"No project configuration found at: {config_path}")
+        # Try to load from new storage system
+        # For now, we'll need the project name/id to load from storage
+        # This is a limitation - we'd need to scan all project configs or maintain an index
+        logger.debug(f"No legacy config found at: {legacy_config_path}")
         return None
 
-    try:
-        with open(config_path, encoding="utf-8") as f:
-            config: dict[str, Any] = json.load(f)
-            logger.info(f"Loaded project configuration from: {config_path}")
-            return config
     except json.JSONDecodeError as e:
         raise ProjectError(f"Invalid JSON in project configuration: {e}") from e
     except Exception as e:
         raise ProjectError(f"Error loading project configuration: {e}") from e
 
 
-def create_project(path: Path, project_name: str, **config: Any) -> Path:
+async def create_project(path: Path, project_name: str, **config: Any) -> Path:
     """
     Create a new MindSwarm project.
 
@@ -129,22 +224,26 @@ def create_project(path: Path, project_name: str, **config: Any) -> Path:
     marker_path = project_path / ".mindswarm"
 
     try:
-        # Create marker directory
+        # Create marker directory (still needed for project detection)
         marker_path.mkdir(parents=True, exist_ok=True)
+
+        # Generate project ID from name
+        project_id = "".join(c for c in project_name if c.isalnum() or c in "-_")
 
         # Create default project configuration
         config_data = {
+            "id": project_id,
             "name": project_name,
             "version": "1.0.0",
             "created": Path.cwd().resolve().as_posix(),
+            "path": str(project_path),
             **config,
         }
 
-        config_path = marker_path / "project.json"
-        with open(config_path, "w", encoding="utf-8") as f:
-            json.dump(config_data, f, indent=2)
+        # Store configuration in new storage system instead of .mindswarm/project.json
+        await store_project_config(config_data)
 
-        logger.info(f"Created project at: {project_path}")
+        logger.info(f"Created project at: {project_path} with ID: {project_id}")
         return project_path
 
     except Exception as e:

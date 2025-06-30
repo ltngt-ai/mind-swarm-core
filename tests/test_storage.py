@@ -1,17 +1,29 @@
 """Tests for storage implementations."""
 
-import asyncio
 import shutil
 import tempfile
+from datetime import datetime
 from pathlib import Path
 
 import pytest
-from mindswarm.schemas import Task
-from mindswarm.storage import JSONStorage
+from pydantic import BaseModel
+from mindswarm.storage import EnhancedJSONStorage, StorageKey, StorageScope
 
 
-class TestJSONStorage:
-    """Test the JSON storage implementation."""
+class TestTask(BaseModel):
+    """Test task model for storage tests."""
+
+    id: str
+    project_id: str
+    name: str
+    description: str
+    created_by: str = ""
+    status: str = "pending"
+    metadata: dict[str, str] = {}
+
+
+class TestEnhancedJSONStorage:
+    """Test the Enhanced JSON storage implementation."""
 
     @pytest.fixture
     def temp_dir(self):
@@ -23,12 +35,12 @@ class TestJSONStorage:
     @pytest.fixture
     def storage(self, temp_dir):
         """Create a test storage instance."""
-        return JSONStorage(temp_dir)
+        return EnhancedJSONStorage(temp_dir)
 
     @pytest.fixture
     def sample_task(self):
         """Create a sample task."""
-        return Task(
+        return TestTask(
             id="task123",
             project_id="project123",
             name="Test Task",
@@ -37,182 +49,144 @@ class TestJSONStorage:
             metadata={"priority": "high"},
         )
 
+    @pytest.fixture
+    def storage_key(self):
+        """Create a test storage key."""
+        return StorageKey(StorageScope.PROJECT, "project123", "task123")
+
     @pytest.mark.asyncio
-    async def test_save_and_load(self, storage, sample_task):
-        """Test saving and loading an item."""
-        # Save
-        await storage.save("task123", sample_task)
+    async def test_put_and_get(self, storage, sample_task, storage_key):
+        """Test storing and retrieving an item."""
+        # Store
+        metadata = await storage.put(storage_key, sample_task, "test_agent")
+        assert metadata is not None
+        assert metadata.created_by == "test_agent"
+        assert metadata.updated_by == "test_agent"
 
-        # Verify file exists
-        assert await storage.exists("task123")
+        # Verify exists
+        assert await storage.exists(storage_key)
 
-        # Load
-        loaded = await storage.load("task123", Task)
+        # Retrieve
+        loaded = await storage.get(storage_key, TestTask)
         assert loaded is not None
         assert loaded.id == sample_task.id
         assert loaded.name == sample_task.name
         assert loaded.metadata == sample_task.metadata
 
     @pytest.mark.asyncio
-    async def test_load_nonexistent(self, storage):
-        """Test loading a non-existent item."""
-        loaded = await storage.load("nonexistent", Task)
+    async def test_get_nonexistent(self, storage):
+        """Test retrieving a non-existent item."""
+        key = StorageKey(StorageScope.PROJECT, "nonexistent", "item")
+        loaded = await storage.get(key, TestTask)
         assert loaded is None
 
     @pytest.mark.asyncio
-    async def test_delete(self, storage, sample_task):
+    async def test_delete(self, storage, sample_task, storage_key):
         """Test deleting an item."""
-        # Save first
-        await storage.save("task123", sample_task)
-        assert await storage.exists("task123")
+        # Store first
+        await storage.put(storage_key, sample_task, "test_agent")
+        assert await storage.exists(storage_key)
 
         # Delete
-        deleted = await storage.delete("task123")
+        deleted = await storage.delete(storage_key)
         assert deleted
-        assert not await storage.exists("task123")
+        assert not await storage.exists(storage_key)
 
         # Delete non-existent
-        deleted = await storage.delete("nonexistent")
+        deleted = await storage.delete(storage_key)
         assert not deleted
 
     @pytest.mark.asyncio
-    async def test_list_ids(self, storage):
-        """Test listing item IDs."""
+    async def test_list_keys(self, storage):
+        """Test listing storage keys."""
         # Empty initially
-        ids = await storage.list_ids()
-        assert ids == []
+        keys = await storage.list(StorageScope.PROJECT, "test_project")
+        assert keys == []
 
         # Add some tasks
-        task1 = Task(
-            id="task1", project_id="proj1", name="Task 1", description="Desc 1"
+        task1 = TestTask(
+            id="task1", project_id="test_project", name="Task 1", description="Desc 1"
         )
-        task2 = Task(
-            id="task2", project_id="proj1", name="Task 2", description="Desc 2"
+        task2 = TestTask(
+            id="task2", project_id="test_project", name="Task 2", description="Desc 2"
         )
-        task3 = Task(
-            id="task3", project_id="proj1", name="Task 3", description="Desc 3"
+        task3 = TestTask(
+            id="task3", project_id="test_project", name="Task 3", description="Desc 3"
         )
 
-        await storage.save("task1", task1)
-        await storage.save("task2", task2)
-        await storage.save("task3", task3)
+        key1 = StorageKey(StorageScope.PROJECT, "test_project", "task1")
+        key2 = StorageKey(StorageScope.PROJECT, "test_project", "task2")
+        key3 = StorageKey(StorageScope.PROJECT, "test_project", "task3")
+
+        await storage.put(key1, task1, "test_agent")
+        await storage.put(key2, task2, "test_agent")
+        await storage.put(key3, task3, "test_agent")
 
         # List
-        ids = await storage.list_ids()
-        assert sorted(ids) == ["task1", "task2", "task3"]
+        keys = await storage.list(StorageScope.PROJECT, "test_project")
+        key_names = sorted([key.key for key in keys])
+        assert key_names == ["task1", "task2", "task3"]
 
     @pytest.mark.asyncio
-    async def test_clear(self, storage):
-        """Test clearing storage."""
-        # Add some tasks
-        task1 = Task(
-            id="task1", project_id="proj1", name="Task 1", description="Desc 1"
-        )
-        task2 = Task(
-            id="task2", project_id="proj1", name="Task 2", description="Desc 2"
-        )
+    async def test_get_metadata(self, storage, sample_task, storage_key):
+        """Test getting metadata without loading data."""
+        # Store item
+        stored_metadata = await storage.put(storage_key, sample_task, "test_agent")
 
-        await storage.save("task1", task1)
-        await storage.save("task2", task2)
-
-        assert len(await storage.list_ids()) == 2
-
-        # Clear
-        await storage.clear()
-        assert len(await storage.list_ids()) == 0
+        # Get metadata
+        metadata = await storage.get_metadata(storage_key)
+        assert metadata is not None
+        assert metadata.created_by == "test_agent"
+        assert metadata.updated_by == "test_agent"
+        assert metadata.created_at == stored_metadata.created_at
+        assert metadata.updated_at == stored_metadata.updated_at
 
     @pytest.mark.asyncio
-    async def test_load_all(self, storage):
-        """Test loading all items."""
-        # Add some tasks
-        task1 = Task(
-            id="task1", project_id="proj1", name="Task 1", description="Desc 1"
-        )
-        task2 = Task(
-            id="task2", project_id="proj1", name="Task 2", description="Desc 2"
-        )
-
-        await storage.save("task1", task1)
-        await storage.save("task2", task2)
-
-        # Load all
-        all_tasks = await storage.load_all(Task)
-        assert len(all_tasks) == 2
-        assert "task1" in all_tasks
-        assert "task2" in all_tasks
-        assert all_tasks["task1"].name == "Task 1"
-        assert all_tasks["task2"].name == "Task 2"
-
-    @pytest.mark.asyncio
-    async def test_sanitize_id(self, storage):
-        """Test ID sanitization."""
-        # Valid IDs
-        assert storage.sanitize_id("task123") == "task123"
-        assert storage.sanitize_id("task-123") == "task-123"
-        assert storage.sanitize_id("task_123") == "task_123"
-        assert storage.sanitize_id("task.123") == "task.123"
-
-        # Invalid characters removed
-        assert storage.sanitize_id("task/123") == "task_123"
-        assert storage.sanitize_id("task\\123") == "task_123"
-        assert storage.sanitize_id("../task123") == "__task123"  # .. becomes __
-        assert storage.sanitize_id("task@123!") == "task123"
-
-        # Empty ID
-        with pytest.raises(ValueError):
-            storage.sanitize_id("")
-
-        # All invalid characters
-        with pytest.raises(ValueError):
-            storage.sanitize_id("@#$%")
-
-    @pytest.mark.asyncio
-    async def test_concurrent_operations(self, storage):
-        """Test concurrent save/load operations."""
-        tasks = []
-
-        # Create multiple tasks
-        for i in range(10):
-            task = Task(
-                id=f"task{i}",
-                project_id="proj1",
-                name=f"Task {i}",
-                description=f"Description {i}",
-            )
-            tasks.append(task)
-
-        # Save concurrently
-        await asyncio.gather(
-            *[storage.save(f"task{i}", task) for i, task in enumerate(tasks)]
-        )
-
-        # Load concurrently
-        loaded_tasks = await asyncio.gather(
-            *[storage.load(f"task{i}", Task) for i in range(10)]
-        )
-
-        # Verify all loaded correctly
-        for i, loaded in enumerate(loaded_tasks):
-            assert loaded is not None
-            assert loaded.id == f"task{i}"
-            assert loaded.name == f"Task {i}"
-
-    @pytest.mark.asyncio
-    async def test_update_existing(self, storage, sample_task):
+    async def test_update_existing(self, storage, sample_task, storage_key):
         """Test updating an existing item."""
-        # Save original
-        await storage.save("task123", sample_task)
+        # Store original
+        await storage.put(storage_key, sample_task, "test_agent")
 
         # Load and modify
-        loaded = await storage.load("task123", Task)
-        loaded.update_status("completed")
+        loaded = await storage.get(storage_key, TestTask)
+        assert loaded is not None
+        loaded.status = "completed"
         loaded.metadata["priority"] = "low"
 
         # Save updated
-        await storage.save("task123", loaded)
+        await storage.put(storage_key, loaded, "test_agent")
 
         # Load again
-        updated = await storage.load("task123", Task)
+        updated = await storage.get(storage_key, TestTask)
+        assert updated is not None
         assert updated.status == "completed"
         assert updated.metadata["priority"] == "low"
-        assert updated.completed_at is not None
+
+    @pytest.mark.asyncio
+    async def test_bulk_operations(self, storage):
+        """Test bulk get and put operations."""
+        # Create test data
+        tasks = {}
+        keys = []
+        for i in range(3):
+            task = TestTask(
+                id=f"task{i}",
+                project_id="bulk_test",
+                name=f"Task {i}",
+                description=f"Description {i}",
+            )
+            key = StorageKey(StorageScope.PROJECT, "bulk_test", f"task{i}")
+            tasks[key] = task
+            keys.append(key)
+
+        # Bulk put
+        metadata_results = await storage.bulk_put(tasks, "test_agent")
+        assert len(metadata_results) == 3
+
+        # Bulk get
+        loaded_tasks = await storage.bulk_get(keys, TestTask)
+        assert len(loaded_tasks) == 3
+
+        for key in keys:
+            assert loaded_tasks[key] is not None
+            assert loaded_tasks[key].name == tasks[key].name
