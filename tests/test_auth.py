@@ -202,11 +202,11 @@ class TestTokenManager:
     def token_manager(self):
         """Create a token manager with test secret."""
         # Set test secret
-        os.environ["MINDSWARM_JWT_SECRET"] = "test-secret-key-for-testing-only"
+        os.environ["MIND_SWARM_JWT_SECRET"] = "test-secret-key-for-testing-only"
         tm = TokenManager()
         yield tm
         # Clean up
-        del os.environ["MINDSWARM_JWT_SECRET"]
+        del os.environ["MIND_SWARM_JWT_SECRET"]
 
     def test_access_token_generation(self, token_manager):
         """Test generating access tokens."""
