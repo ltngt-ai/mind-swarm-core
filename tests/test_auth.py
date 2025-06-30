@@ -49,7 +49,7 @@ class TestUser:
         user = User(
             username="test@example.com",
             password_hash="hashed",
-            system_email="user-123@external.local.mind-swarm.ltngt.ai",
+            system_email="user-123@external.local.mind-swarm.ai",
         )
 
         assert user.username == "test@example.com"
@@ -63,7 +63,7 @@ class TestUser:
         user = User(
             username="test@example.com",
             password_hash="hashed",
-            system_email="user-123@external.local.mind-swarm.ltngt.ai",
+            system_email="user-123@external.local.mind-swarm.ai",
             security_level=SecurityLevel.ADMIN,
         )
 
@@ -87,7 +87,7 @@ class TestAuthenticatedSession:
         session = AuthenticatedSession(
             user_id="user-123",
             username="test@example.com",
-            system_email="user-123@external.local.mind-swarm.ltngt.ai",
+            system_email="user-123@external.local.mind-swarm.ai",
             auth_token="token123",
         )
 

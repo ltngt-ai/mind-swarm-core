@@ -52,7 +52,7 @@ class MailboxRegistry:
         """Register a new mailbox.
 
         Args:
-            email_address: Full email address (e.g., agent-123@project.local.mindswarm.ltngt.ai)
+            email_address: Full email address (e.g., agent-123@project.local.mind-swarm.ai)
             agent_id: Agent identifier
             project_id: Project identifier
             metadata: Optional metadata about the mailbox

@@ -417,7 +417,7 @@ class Agent:
             # Project manager email (all agents in a project have one)
             project_manager_email = None
             if hasattr(self.context, "project_id") and self.context.project_id:
-                project_manager_email = f"project_manager@{self.context.project_id}.local.mindswarm.ltngt.ai"
+                project_manager_email = f"project_manager@{self.context.project_id}.local.mind-swarm.ai"
                 logger.debug(
                     f"Set project_manager_email for {self.agent_id} in project {self.context.project_id}: {project_manager_email}"
                 )
@@ -434,7 +434,7 @@ class Agent:
             if hasattr(self.context, "get_metadata"):
                 task_manager_id = self.context.get_metadata("task_manager_id")
                 if task_manager_id and hasattr(self.context, "project_id"):
-                    task_manager_email = f"{task_manager_id}@{self.context.project_id}.local.mindswarm.ltngt.ai"
+                    task_manager_email = f"{task_manager_id}@{self.context.project_id}.local.mind-swarm.ai"
                     logger.debug(
                         f"Found task_manager_id in metadata: {task_manager_id}"
                     )

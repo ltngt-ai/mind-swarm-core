@@ -23,14 +23,14 @@ class TestMail:
     def test_mail_creation(self):
         """Test creating a mail message."""
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="agent-2@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="agent-2@project.local.mind-swarm.ai",
             subject="Test Message",
             body="Hello, this is a test.",
         )
 
-        assert mail.from_address == "agent-1@project.local.mind-swarm.ltngt.ai"
-        assert mail.to_address == "agent-2@project.local.mind-swarm.ltngt.ai"
+        assert mail.from_address == "agent-1@project.local.mind-swarm.ai"
+        assert mail.to_address == "agent-2@project.local.mind-swarm.ai"
         assert mail.subject == "Test Message"
         assert mail.body == "Hello, this is a test."
         assert mail.priority == MessagePriority.NORMAL
@@ -40,15 +40,15 @@ class TestMail:
     def test_mail_to_dict(self):
         """Test converting mail to dictionary."""
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="agent-2@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="agent-2@project.local.mind-swarm.ai",
             subject="Test",
             body="Body",
         )
 
         data = mail.to_dict()
-        assert data["from"] == "agent-1@project.local.mind-swarm.ltngt.ai"
-        assert data["to"] == "agent-2@project.local.mind-swarm.ltngt.ai"
+        assert data["from"] == "agent-1@project.local.mind-swarm.ai"
+        assert data["to"] == "agent-2@project.local.mind-swarm.ai"
         assert data["subject"] == "Test"
         assert data["body"] == "Body"
         assert "message_id" in data
@@ -57,8 +57,8 @@ class TestMail:
     def test_mail_from_dict(self):
         """Test creating mail from dictionary."""
         data = {
-            "from": "agent-1@project.local.mind-swarm.ltngt.ai",
-            "to": "agent-2@project.local.mind-swarm.ltngt.ai",
+            "from": "agent-1@project.local.mind-swarm.ai",
+            "to": "agent-2@project.local.mind-swarm.ai",
             "subject": "Test",
             "body": "Body",
             "priority": "high",
@@ -66,8 +66,8 @@ class TestMail:
         }
 
         mail = Mail.from_dict(data)
-        assert mail.from_address == "agent-1@project.local.mind-swarm.ltngt.ai"
-        assert mail.to_address == "agent-2@project.local.mind-swarm.ltngt.ai"
+        assert mail.from_address == "agent-1@project.local.mind-swarm.ai"
+        assert mail.to_address == "agent-2@project.local.mind-swarm.ai"
         assert mail.subject == "Test"
         assert mail.body == "Body"
         assert mail.priority == MessagePriority.HIGH
@@ -80,10 +80,10 @@ class TestEmailValidation:
     def test_validate_email_valid(self):
         """Test validating valid email addresses."""
         valid_emails = [
-            "agent-1@project.local.mind-swarm.ltngt.ai",
-            "ui-agent@ui_agents.local.mind-swarm.ltngt.ai",
-            "test123@test_project.local.mind-swarm.ltngt.ai",
-            "a@b.local.mind-swarm.ltngt.ai",
+            "agent-1@project.local.mind-swarm.ai",
+            "ui-agent@ui_agents.local.mind-swarm.ai",
+            "test123@test_project.local.mind-swarm.ai",
+            "a@b.local.mind-swarm.ai",
         ]
 
         for email in valid_emails:
@@ -94,13 +94,13 @@ class TestEmailValidation:
         invalid_emails = [
             "",
             "not-an-email",
-            "@project.local.mind-swarm.ltngt.ai",
+            "@project.local.mind-swarm.ai",
             "agent@",
-            "agent @project.local.mind-swarm.ltngt.ai",
+            "agent @project.local.mind-swarm.ai",
             "agent@project",
-            "agent..test@project.local.mind-swarm.ltngt.ai",
-            ".agent@project.local.mind-swarm.ltngt.ai",
-            "agent.@project.local.mind-swarm.ltngt.ai",
+            "agent..test@project.local.mind-swarm.ai",
+            ".agent@project.local.mind-swarm.ai",
+            "agent.@project.local.mind-swarm.ai",
         ]
 
         for email in invalid_emails:
@@ -109,13 +109,13 @@ class TestEmailValidation:
     def test_parse_email_address(self):
         """Test parsing email addresses."""
         agent_id, project_id = parse_email_address(
-            "agent-51@test_project.local.mind-swarm.ltngt.ai"
+            "agent-51@test_project.local.mind-swarm.ai"
         )
         assert agent_id == "agent-51"
         assert project_id == "test_project"
 
         agent_id, project_id = parse_email_address(
-            "ui-agent@ui_agents.local.mind-swarm.ltngt.ai"
+            "ui-agent@ui_agents.local.mind-swarm.ai"
         )
         assert agent_id == "ui-agent"
         assert project_id == "ui_agents"
@@ -123,7 +123,7 @@ class TestEmailValidation:
     def test_make_email_address(self):
         """Test creating email addresses."""
         email = make_email_address("agent-99", "my_project")
-        assert email == "agent-99@my_project.local.mind-swarm.ltngt.ai"
+        assert email == "agent-99@my_project.local.mind-swarm.ai"
 
 
 class TestMailbox:
@@ -135,17 +135,17 @@ class TestMailbox:
         self.mailbox = get_mailbox()
         # Register test mailboxes
         self.mailbox.register_mailbox(
-            "agent-1@project.local.mind-swarm.ltngt.ai", "agent-1", "project"
+            "agent-1@project.local.mind-swarm.ai", "agent-1", "project"
         )
         self.mailbox.register_mailbox(
-            "agent-2@project.local.mind-swarm.ltngt.ai", "agent-2", "project"
+            "agent-2@project.local.mind-swarm.ai", "agent-2", "project"
         )
 
     def test_send_mail_success(self):
         """Test sending mail successfully."""
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="agent-2@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="agent-2@project.local.mind-swarm.ai",
             subject="Test",
             body="Hello",
         )
@@ -157,7 +157,7 @@ class TestMailbox:
     def test_send_mail_invalid_recipient(self):
         """Test sending mail to invalid recipient."""
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
             to_address="invalid-email",
             subject="Test",
             body="Hello",
@@ -170,8 +170,8 @@ class TestMailbox:
     def test_send_mail_unregistered_recipient(self):
         """Test sending mail to unregistered recipient."""
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="unknown@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="unknown@project.local.mind-swarm.ai",
             subject="Test",
             body="Hello",
         )
@@ -184,51 +184,51 @@ class TestMailbox:
         """Test checking mail."""
         # Send a mail
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="agent-2@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="agent-2@project.local.mind-swarm.ai",
             subject="Test",
             body="Hello",
         )
         self.mailbox.send_mail(mail)
 
         # Check mail for agent-2
-        unread = self.mailbox.check_mail("agent-2@project.local.mind-swarm.ltngt.ai")
+        unread = self.mailbox.check_mail("agent-2@project.local.mind-swarm.ai")
         assert len(unread) == 1
         assert unread[0].subject == "Test"
         assert unread[0].body == "Hello"
         assert unread[0].status == MessageStatus.READ
 
         # Check again - should be no unread
-        unread = self.mailbox.check_mail("agent-2@project.local.mind-swarm.ltngt.ai")
+        unread = self.mailbox.check_mail("agent-2@project.local.mind-swarm.ai")
         assert len(unread) == 0
 
     def test_has_unread_mail(self):
         """Test checking for unread mail."""
         assert not self.mailbox.has_unread_mail(
-            "agent-2@project.local.mind-swarm.ltngt.ai"
+            "agent-2@project.local.mind-swarm.ai"
         )
 
         # Send mail
         mail = Mail(
-            from_address="agent-1@project.local.mind-swarm.ltngt.ai",
-            to_address="agent-2@project.local.mind-swarm.ltngt.ai",
+            from_address="agent-1@project.local.mind-swarm.ai",
+            to_address="agent-2@project.local.mind-swarm.ai",
             subject="Test",
             body="Hello",
         )
         self.mailbox.send_mail(mail)
 
-        assert self.mailbox.has_unread_mail("agent-2@project.local.mind-swarm.ltngt.ai")
+        assert self.mailbox.has_unread_mail("agent-2@project.local.mind-swarm.ai")
         assert (
-            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ltngt.ai")
+            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai")
             == 1
         )
 
         # Read mail
-        self.mailbox.check_mail("agent-2@project.local.mind-swarm.ltngt.ai")
+        self.mailbox.check_mail("agent-2@project.local.mind-swarm.ai")
         assert not self.mailbox.has_unread_mail(
-            "agent-2@project.local.mind-swarm.ltngt.ai"
+            "agent-2@project.local.mind-swarm.ai"
         )
         assert (
-            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ltngt.ai")
+            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai")
             == 0
         )
