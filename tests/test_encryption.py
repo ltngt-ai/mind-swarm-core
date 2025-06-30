@@ -73,8 +73,8 @@ class TestEncryption:
     def test_encryption_service_without_key_raises_error(self):
         """Test that EncryptionService raises error without key."""
         # Clear environment variable
-        if "MINDSWARM_ENCRYPTION_KEY" in os.environ:
-            del os.environ["MINDSWARM_ENCRYPTION_KEY"]
+        if "MIND_SWARM_ENCRYPTION_KEY" in os.environ:
+            del os.environ["MIND_SWARM_ENCRYPTION_KEY"]
 
         with pytest.raises(ValueError, match="No encryption master key available"):
             EncryptionService()
@@ -113,5 +113,5 @@ class TestEncryption:
 
     def teardown_method(self):
         """Clean up environment after each test."""
-        if "MINDSWARM_ENCRYPTION_KEY" in os.environ:
-            del os.environ["MINDSWARM_ENCRYPTION_KEY"]
+        if "MIND_SWARM_ENCRYPTION_KEY" in os.environ:
+            del os.environ["MIND_SWARM_ENCRYPTION_KEY"]
