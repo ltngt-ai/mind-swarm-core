@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from mindswarm.storage import SQLiteStorage, StorageKey, StorageScope
 
 
-class SQLiteSQLiteTestData(BaseModel):
+class SQLiteTestData(BaseModel):
     """Test data model."""
 
     name: str
@@ -20,7 +20,7 @@ class SQLiteSQLiteTestData(BaseModel):
     timestamp: datetime
 
 
-class SQLiteSQLiteTestConfig(BaseModel):
+class SQLiteTestConfig(BaseModel):
     """Test configuration model."""
 
     enabled: bool

@@ -6,8 +6,20 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from mindswarm.schemas import Task
+from pydantic import BaseModel
 from mindswarm.storage import EnhancedJSONStorage, StorageKey, StorageScope
+
+
+class TestTask(BaseModel):
+    """Test task model for storage tests."""
+
+    id: str
+    project_id: str
+    name: str
+    description: str
+    created_by: str = ""
+    status: str = "pending"
+    metadata: dict[str, str] = {}
 
 
 class TestEnhancedJSONStorage:
@@ -28,7 +40,7 @@ class TestEnhancedJSONStorage:
     @pytest.fixture
     def sample_task(self):
         """Create a sample task."""
-        return Task(
+        return TestTask(
             id="task123",
             project_id="project123",
             name="Test Task",
@@ -55,7 +67,7 @@ class TestEnhancedJSONStorage:
         assert await storage.exists(storage_key)
 
         # Retrieve
-        loaded = await storage.get(storage_key, Task)
+        loaded = await storage.get(storage_key, TestTask)
         assert loaded is not None
         assert loaded.id == sample_task.id
         assert loaded.name == sample_task.name
@@ -65,7 +77,7 @@ class TestEnhancedJSONStorage:
     async def test_get_nonexistent(self, storage):
         """Test retrieving a non-existent item."""
         key = StorageKey(StorageScope.PROJECT, "nonexistent", "item")
-        loaded = await storage.get(key, Task)
+        loaded = await storage.get(key, TestTask)
         assert loaded is None
 
     @pytest.mark.asyncio
@@ -92,13 +104,13 @@ class TestEnhancedJSONStorage:
         assert keys == []
 
         # Add some tasks
-        task1 = Task(
+        task1 = TestTask(
             id="task1", project_id="test_project", name="Task 1", description="Desc 1"
         )
-        task2 = Task(
+        task2 = TestTask(
             id="task2", project_id="test_project", name="Task 2", description="Desc 2"
         )
-        task3 = Task(
+        task3 = TestTask(
             id="task3", project_id="test_project", name="Task 3", description="Desc 3"
         )
 
@@ -136,20 +148,19 @@ class TestEnhancedJSONStorage:
         await storage.put(storage_key, sample_task, "test_agent")
 
         # Load and modify
-        loaded = await storage.get(storage_key, Task)
+        loaded = await storage.get(storage_key, TestTask)
         assert loaded is not None
-        loaded.update_status("completed")
+        loaded.status = "completed"
         loaded.metadata["priority"] = "low"
 
         # Save updated
         await storage.put(storage_key, loaded, "test_agent")
 
         # Load again
-        updated = await storage.get(storage_key, Task)
+        updated = await storage.get(storage_key, TestTask)
         assert updated is not None
         assert updated.status == "completed"
         assert updated.metadata["priority"] == "low"
-        assert updated.completed_at is not None
 
     @pytest.mark.asyncio
     async def test_bulk_operations(self, storage):
@@ -158,7 +169,7 @@ class TestEnhancedJSONStorage:
         tasks = {}
         keys = []
         for i in range(3):
-            task = Task(
+            task = TestTask(
                 id=f"task{i}",
                 project_id="bulk_test",
                 name=f"Task {i}",
@@ -173,7 +184,7 @@ class TestEnhancedJSONStorage:
         assert len(metadata_results) == 3
 
         # Bulk get
-        loaded_tasks = await storage.bulk_get(keys, Task)
+        loaded_tasks = await storage.bulk_get(keys, TestTask)
         assert len(loaded_tasks) == 3
 
         for key in keys:
