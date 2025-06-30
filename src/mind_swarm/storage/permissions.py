@@ -5,7 +5,6 @@ This module provides access control for storage operations based on agent roles,
 storage scopes, and security policies.
 """
 
-
 from ..core.logging import get_logger
 from .core import StorageKey, StorageScope
 
@@ -88,7 +87,17 @@ def _agent_belongs_to_user(agent_id: str, user_id: str) -> bool:
     """Check if agent belongs to the specified user."""
     # TODO: Implement proper user-agent relationship checking
     # For now, simple check if agent_id contains user_id or allow test agents
-    return user_id in agent_id or agent_id.startswith("test-agent")  # Allow test agents
+
+    # Allow test agents
+    if agent_id.startswith("test-agent"):
+        return True
+
+    # Allow UI agents to access user storage (they act on behalf of users)
+    if agent_id.startswith("ui_"):
+        return True
+
+    # Original logic for other agent types
+    return user_id in agent_id
 
 
 def _agent_belongs_to_project(agent_id: str, project_id: str) -> bool:

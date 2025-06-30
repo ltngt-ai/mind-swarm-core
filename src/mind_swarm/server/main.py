@@ -69,11 +69,19 @@ class MindSwarmServer:
 
         # Initialize core services like in LEGACY
         data_dir = self.config.get("data_dir", "~/.mindswarm/data")
+        # Expand tilde to home directory
+        data_dir = Path(data_dir).expanduser()
 
         # Initialize ProjectService
         from mind_swarm.services.project_service import ProjectService
 
         self.project_service = ProjectService(data_dir)
+
+        # Initialize StorageService
+        from mind_swarm.storage import EnhancedJSONStorage, StorageService
+
+        storage_backend = EnhancedJSONStorage(data_dir / "storage")
+        self.storage_service = StorageService(storage_backend, enable_cache=True)
 
         # Register services with ServiceRegistry like in LEGACY
         from mind_swarm.services.service_registry import get_service_registry
@@ -82,6 +90,7 @@ class MindSwarmServer:
         registry.register(ProjectService, self.project_service)
         registry.register(AgentManager, self.agent_manager)
         registry.register(UIAgent, self.ui_agent_service)
+        registry.register(StorageService, self.storage_service)
         logger.info("Registered core services with ServiceRegistry")
 
         # Setup
