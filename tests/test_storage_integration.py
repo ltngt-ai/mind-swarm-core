@@ -23,7 +23,7 @@ from mindswarm.tools.tool_context import ToolContext
 from mindswarm.tools.tool_storage import ToolStorage
 
 
-class IntegrationIntegrationTestData(BaseModel):
+class IntegrationTestData(BaseModel):
     """Test data model."""
 
     name: str
@@ -31,7 +31,7 @@ class IntegrationIntegrationTestData(BaseModel):
     timestamp: datetime
 
 
-class IntegrationIntegrationTestConfig(BaseModel):
+class IntegrationTestConfig(BaseModel):
     """Test configuration model."""
 
     enabled: bool
