@@ -185,6 +185,49 @@ class ToolStorage:
 
         return await self._storage.put(storage_key, data, self.agent_id)
 
+    async def delete_user_data(self, namespace: str, key: str) -> bool:
+        """
+        Delete data from user storage.
+
+        Args:
+            namespace: Namespace within the user scope
+            key: Item key
+
+        Returns:
+            True if item was deleted, False if it didn't exist
+        """
+        if not self.user_id:
+            raise ValueError("No user context available")
+
+        storage_key = StorageKey(StorageScope.USER, f"{self.user_id}/{namespace}", key)
+
+        return await self._storage.delete(storage_key, self.agent_id)
+
+    async def list_user_data(
+        self, namespace: str, prefix: str | None = None
+    ) -> list[str]:
+        """
+        List keys in user namespace.
+
+        Args:
+            namespace: Namespace within the user scope
+            prefix: Optional key prefix filter
+
+        Returns:
+            List of item keys
+        """
+        if not self.user_id:
+            raise ValueError("No user context available")
+
+        keys = await self._storage.list(
+            StorageScope.USER,
+            f"{self.user_id}/{namespace}",
+            self.agent_id,
+            prefix,
+        )
+
+        return [k.key for k in keys]
+
     # Agent state methods
     async def get_state(self, key: str, model: type[T]) -> T | None:
         """

@@ -285,3 +285,48 @@ class TestMetadata:
         assert metadata.version == 1
         assert metadata.created_by == "test-agent-123"
         assert metadata.content_type == "application/json"
+
+
+@pytest.mark.asyncio
+async def test_tool_storage_user_methods(temp_storage):
+    """Test ToolStorage user data methods."""
+    from mindswarm.tools.tool_storage import ToolStorage
+
+    # Create tool storage with user context
+    tool_storage = ToolStorage(
+        agent_id="test-agent",
+        project_id="test-project",
+        user_id="test-user",
+        storage_service=temp_storage,
+    )
+
+    # Test storing user data
+    test_data = TestData(name="user-secret", value=123, timestamp=datetime.utcnow())
+    metadata = await tool_storage.put_user_data("secrets", "api-key", test_data)
+
+    assert metadata.created_by == "test-agent"
+    assert metadata.version == 1
+
+    # Test retrieving user data
+    retrieved = await tool_storage.get_user_data("secrets", "api-key", TestData)
+    assert retrieved is not None
+    assert retrieved.name == "user-secret"
+    assert retrieved.value == 123
+
+    # Test listing user data
+    keys = await tool_storage.list_user_data("secrets")
+    assert "api-key" in keys
+
+    # Test deleting user data
+    deleted = await tool_storage.delete_user_data("secrets", "api-key")
+    assert deleted is True
+
+    # Verify deletion
+    retrieved_after_delete = await tool_storage.get_user_data(
+        "secrets", "api-key", TestData
+    )
+    assert retrieved_after_delete is None
+
+    # Test deleting non-existent data
+    deleted_nonexistent = await tool_storage.delete_user_data("secrets", "nonexistent")
+    assert deleted_nonexistent is False
