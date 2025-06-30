@@ -204,9 +204,7 @@ class TestMailbox:
 
     def test_has_unread_mail(self):
         """Test checking for unread mail."""
-        assert not self.mailbox.has_unread_mail(
-            "agent-2@project.local.mind-swarm.ai"
-        )
+        assert not self.mailbox.has_unread_mail("agent-2@project.local.mind-swarm.ai")
 
         # Send mail
         mail = Mail(
@@ -218,17 +216,9 @@ class TestMailbox:
         self.mailbox.send_mail(mail)
 
         assert self.mailbox.has_unread_mail("agent-2@project.local.mind-swarm.ai")
-        assert (
-            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai")
-            == 1
-        )
+        assert self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai") == 1
 
         # Read mail
         self.mailbox.check_mail("agent-2@project.local.mind-swarm.ai")
-        assert not self.mailbox.has_unread_mail(
-            "agent-2@project.local.mind-swarm.ai"
-        )
-        assert (
-            self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai")
-            == 0
-        )
+        assert not self.mailbox.has_unread_mail("agent-2@project.local.mind-swarm.ai")
+        assert self.mailbox.get_unread_count("agent-2@project.local.mind-swarm.ai") == 0

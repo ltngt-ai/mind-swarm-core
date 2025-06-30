@@ -417,7 +417,9 @@ class Agent:
             # Project manager email (all agents in a project have one)
             project_manager_email = None
             if hasattr(self.context, "project_id") and self.context.project_id:
-                project_manager_email = f"project_manager@{self.context.project_id}.local.mind-swarm.ai"
+                project_manager_email = (
+                    f"project_manager@{self.context.project_id}.local.mind-swarm.ai"
+                )
                 logger.debug(
                     f"Set project_manager_email for {self.agent_id} in project {self.context.project_id}: {project_manager_email}"
                 )
