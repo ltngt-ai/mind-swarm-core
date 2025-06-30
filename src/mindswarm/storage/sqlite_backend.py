@@ -5,6 +5,7 @@ This module provides a SQLite-based storage backend that offers better performan
 than file-based storage, especially for querying and concurrent access scenarios.
 """
 
+import builtins
 import json
 from datetime import datetime
 from pathlib import Path
@@ -326,7 +327,7 @@ class SQLiteStorage(IStorage):
 
     async def list(
         self, scope: StorageScope, namespace: str, prefix: str | None = None
-    ) -> list[StorageKey]:
+    ) -> builtins.list[StorageKey]:
         """
         List all keys in a namespace.
 
@@ -438,7 +439,7 @@ class SQLiteStorage(IStorage):
         namespace: str,
         filters: dict[str, Any] | None = None,
         limit: int | None = None,
-    ) -> List[StorageKey]:
+    ) -> builtins.list[StorageKey]:
         """
         Query items by metadata filters.
 
@@ -485,7 +486,7 @@ class SQLiteStorage(IStorage):
             raise StorageError(f"Failed to query: {e}") from e
 
     async def bulk_get(
-        self, keys: list[StorageKey], model: type[T]
+        self, keys: builtins.list[StorageKey], model: type[T]
     ) -> dict[StorageKey, T | None]:
         """
         Retrieve multiple items at once with optimized SQL.
@@ -507,7 +508,7 @@ class SQLiteStorage(IStorage):
 
             async with aiosqlite.connect(str(self.db_path)) as db:
                 # Group keys by scope/namespace for efficient querying
-                key_groups: dict[tuple[str, str], list[StorageKey]] = {}
+                key_groups: dict[tuple[str, str], builtins.list[StorageKey]] = {}
                 for key in keys:
                     group_key = (key.scope.value, key.namespace)
                     if group_key not in key_groups:
