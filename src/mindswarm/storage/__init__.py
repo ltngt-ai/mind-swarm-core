@@ -7,6 +7,7 @@ and access control.
 """
 
 from .core import StorageKey, StorageMetadata, StorageScope
+from .encryption import EncryptedData, EncryptionService, decrypt_secret, encrypt_secret
 from .exceptions import (
     StorageConnectionError,
     StorageEncryptionError,
@@ -25,6 +26,11 @@ __all__ = [
     "StorageKey",
     "StorageMetadata",
     "StorageScope",
+    # Encryption
+    "EncryptedData",
+    "EncryptionService",
+    "encrypt_secret",
+    "decrypt_secret",
     # Interface
     "IStorage",
     # Implementations

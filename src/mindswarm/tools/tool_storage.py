@@ -337,14 +337,17 @@ class ToolStorage:
         Returns:
             Decrypted secret value or None if not found
         """
-        # TODO: Implement with encrypted secret model
-        from pydantic import BaseModel
+        from ..storage.encryption import EncryptedData, decrypt_secret
 
-        class Secret(BaseModel):
-            value: str
-
-        secret = await self.get_user_data("secrets", key, Secret)
-        return secret.value if secret else None
+        encrypted_data = await self.get_user_data("secrets", key, EncryptedData)
+        if not encrypted_data:
+            return None
+        
+        try:
+            return decrypt_secret(encrypted_data)
+        except Exception as e:
+            logger.error(f"Failed to decrypt secret '{key}': {e}")
+            return None
 
     async def put_secret(self, key: str, value: str) -> StorageMetadata:
         """
@@ -357,14 +360,14 @@ class ToolStorage:
         Returns:
             Storage metadata
         """
-        # TODO: Implement with encrypted secret model
-        from pydantic import BaseModel
+        from ..storage.encryption import encrypt_secret
 
-        class Secret(BaseModel):
-            value: str
-
-        secret = Secret(value=value)
-        return await self.put_user_data("secrets", key, secret)
+        try:
+            encrypted_data = encrypt_secret(value)
+            return await self.put_user_data("secrets", key, encrypted_data)
+        except Exception as e:
+            logger.error(f"Failed to encrypt secret '{key}': {e}")
+            raise
 
     # Metadata and utility methods
     async def get_metadata(self, namespace: str, key: str) -> StorageMetadata | None:
