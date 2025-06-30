@@ -17,6 +17,87 @@ from mindswarm.core.logging import get_logger
 logger = get_logger(__name__)
 
 
+async def migrate_legacy_config(
+    legacy_config_path: Path, project_path: Path
+) -> dict[str, Any]:
+    """
+    Migrate legacy project configuration to new storage system.
+
+    Args:
+        legacy_config_path: Path to legacy project.json file
+        project_path: Path to project root directory
+
+    Returns:
+        Migrated configuration data as dictionary
+
+    Raises:
+        ProjectError: If migration fails
+    """
+    try:
+        # Load legacy config
+        with open(legacy_config_path, encoding="utf-8") as f:
+            config_data = json.load(f)
+
+        # Generate project ID for migration
+        project_id = "".join(
+            c for c in config_data.get("name", "unknown") if c.isalnum() or c in "-_"
+        )
+        config_data["id"] = project_id
+        config_data["path"] = str(project_path)
+
+        # Store in new storage system
+        from mindswarm.storage import (
+            EnhancedJSONStorage,
+            StorageKey,
+            StorageScope,
+            StorageService,
+        )
+
+        storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
+        config_model = ProjectConfig(**config_data)
+        key = StorageKey(StorageScope.PROJECT, project_id, "config")
+        await storage_service.backend.put(key, config_model, "system")
+
+        # Remove legacy file after successful migration
+        legacy_config_path.unlink()
+        logger.info(f"Migrated project config to new storage system: {project_id}")
+
+        result: dict[str, Any] = config_model.model_dump()
+        return result
+
+    except Exception as e:
+        logger.error(f"Failed to migrate legacy config {legacy_config_path}: {e}")
+        raise ProjectError(f"Legacy config migration failed: {e}") from e
+
+
+async def store_project_config(config_data: dict[str, Any]) -> None:
+    """
+    Store project configuration in the new storage system.
+
+    Args:
+        config_data: Project configuration dictionary
+
+    Raises:
+        ProjectError: If storage fails
+    """
+    try:
+        from mindswarm.storage import (
+            EnhancedJSONStorage,
+            StorageKey,
+            StorageScope,
+            StorageService,
+        )
+
+        storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
+        config_model = ProjectConfig(**config_data)
+        key = StorageKey(StorageScope.PROJECT, config_data["id"], "config")
+        await storage_service.backend.put(key, config_model, "system")
+
+    except Exception as e:
+        logger.error(f"Failed to store project config: {e}")
+        raise ProjectError(f"Project config storage failed: {e}") from e
+
+
 class ProjectConfig(BaseModel):
     """Project configuration model."""
 
@@ -110,34 +191,7 @@ async def load_project_config(project_path: Path) -> dict[str, Any] | None:
         legacy_config_path = project_path / ".mindswarm" / "project.json"
         if legacy_config_path.exists():
             logger.info(f"Found legacy config, migrating: {legacy_config_path}")
-            with open(legacy_config_path, encoding="utf-8") as f:
-                config_data = json.load(f)
-
-            # Generate project ID for migration
-            project_id = "".join(
-                c
-                for c in config_data.get("name", "unknown")
-                if c.isalnum() or c in "-_"
-            )
-            config_data["id"] = project_id
-            config_data["path"] = str(project_path)
-
-            # Store in new system
-            from mindswarm.storage import EnhancedJSONStorage, StorageService
-
-            storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
-            # For now, just store directly in backend since put_data doesn't exist yet
-            from mindswarm.storage import StorageKey, StorageScope
-
-            config_model = ProjectConfig(**config_data)
-            key = StorageKey(StorageScope.PROJECT, project_id, "config")
-            await storage_service.backend.put(key, config_model, "system")
-
-            # Remove legacy file
-            legacy_config_path.unlink()
-            logger.info(f"Migrated project config to new storage system: {project_id}")
-            result: dict[str, Any] = config_model.model_dump()
-            return result
+            return await migrate_legacy_config(legacy_config_path, project_path)
 
         # Try to load from new storage system
         # For now, we'll need the project name/id to load from storage
@@ -187,15 +241,7 @@ async def create_project(path: Path, project_name: str, **config: Any) -> Path:
         }
 
         # Store configuration in new storage system instead of .mindswarm/project.json
-        from mindswarm.storage import EnhancedJSONStorage, StorageService
-
-        storage_service = StorageService(EnhancedJSONStorage(Path("data/storage")))
-        # For now, just store directly in backend since put_data doesn't exist yet
-        from mindswarm.storage import StorageKey, StorageScope
-
-        config_model = ProjectConfig(**config_data)
-        key = StorageKey(StorageScope.PROJECT, project_id, "config")
-        await storage_service.backend.put(key, config_model, "system")
+        await store_project_config(config_data)
 
         logger.info(f"Created project at: {project_path} with ID: {project_id}")
         return project_path
