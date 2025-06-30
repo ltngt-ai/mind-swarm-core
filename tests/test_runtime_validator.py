@@ -73,7 +73,7 @@ class TestComponentValidator:
                 "required": ["path"],
             },
             "category": "filesystem",
-            "implementation": "mindswarm.tools.filesystem.read_file",
+            "implementation": "mind_swarm.tools.filesystem.read_file",
         }
 
         result = validator.validate_component(tool_data, "tool")

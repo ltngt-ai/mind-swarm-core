@@ -230,7 +230,7 @@ class TestContinuationHandler:
 
         # Patch MAX_CONTINUATIONS to a small value for testing
         with patch(
-            "mindswarm.services.ai_execution.continuation_handler.MAX_CONTINUATIONS", 3
+            "mind_swarm.services.ai_execution.continuation_handler.MAX_CONTINUATIONS", 3
         ):
             with patch.object(
                 handler,

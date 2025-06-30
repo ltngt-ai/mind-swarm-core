@@ -80,7 +80,7 @@ class TestAgentStateManager:
     ):
         """Test short responses without state don't trigger warning."""
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             response = "OK"  # Short response
@@ -93,7 +93,7 @@ class TestAgentStateManager:
     def test_extract_state_long_response_warning(self, manager, mock_narrative_logger):
         """Test long responses without state trigger warning."""
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             response = "This is a much longer response that should have included a state marker but didn't"
@@ -116,7 +116,7 @@ class TestAgentStateManager:
         result = {}
 
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             manager.update_response_with_state(response_data, result, "TEST PREFIX")
@@ -151,7 +151,7 @@ class TestAgentStateManager:
     def test_log_state_continue(self, manager, mock_narrative_logger):
         """Test narrative logging for CONTINUE state."""
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             manager._log_state_to_narrative("CONTINUE")
@@ -165,7 +165,7 @@ class TestAgentStateManager:
     def test_log_state_idle(self, manager, mock_narrative_logger):
         """Test narrative logging for IDLE state."""
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             manager._log_state_to_narrative("IDLE")
@@ -213,7 +213,7 @@ class TestAgentStateManager:
         manager = AgentStateManager(minimal_context)
 
         with patch(
-            "mindswarm.services.ai_execution.agent_state_manager.get_narrative_logger",
+            "mind_swarm.services.ai_execution.agent_state_manager.get_narrative_logger",
             return_value=mock_narrative_logger,
         ):
             manager._log_state_to_narrative("IDLE")

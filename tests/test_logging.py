@@ -153,7 +153,7 @@ class TestNarrativeLogging:
 
             narrator.log_mail_received(
                 "agent-1",
-                "user@external.local.mindswarm.ltngt.ai",
+                "user@external.local.mind-swarm.ltngt.ai",
                 "Test Subject",
                 "Test content",
             )

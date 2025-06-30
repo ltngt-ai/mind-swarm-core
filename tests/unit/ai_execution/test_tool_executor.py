@@ -30,7 +30,7 @@ class TestToolExecutor:
     def executor(self, agent_context, mock_registry):
         """Create a ToolExecutor instance."""
         with patch(
-            "mindswarm.services.ai_execution.tool_executor.get_tool_registry",
+            "mind_swarm.services.ai_execution.tool_executor.get_tool_registry",
             return_value=mock_registry,
         ):
             return ToolExecutor(agent_context)
@@ -183,7 +183,7 @@ class TestToolExecutor:
         mock_tool["execute_async"] = slow_execution
 
         with patch(
-            "mindswarm.tools.tool_registry.get_tool_registry",
+            "mind_swarm.tools.tool_registry.get_tool_registry",
             return_value=mock_registry,
         ):
             results = await executor.execute_tool_calls(tool_calls, timeout=0.1)
@@ -210,7 +210,7 @@ class TestToolExecutor:
         ]
 
         with patch(
-            "mindswarm.tools.tool_registry.get_tool_registry",
+            "mind_swarm.tools.tool_registry.get_tool_registry",
             return_value=mock_registry,
         ):
             await executor.execute_tool_calls(tool_calls)
