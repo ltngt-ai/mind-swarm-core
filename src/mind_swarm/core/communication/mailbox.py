@@ -38,6 +38,7 @@ from enum import Enum
 from typing import Any
 
 from mind_swarm.core.logging import get_logger
+from mind_swarm.utils.constants import MINDSWARM_LOCAL_DOMAIN
 
 from .consuming_handler import ConsumeDecision, ConsumingHandlerRegistry
 from .mail_result import MailError, MailErrorType, MailResult, MailSuccess
@@ -58,7 +59,7 @@ def generate_message_id() -> str:
     """
     import uuid
 
-    return f"<{uuid.uuid4()}@local.mindswarm.ltngt.ai>"
+    return f"<{uuid.uuid4()}@{MINDSWARM_LOCAL_DOMAIN}>"
 
 
 def validate_email_address(email: str) -> bool:
@@ -128,7 +129,7 @@ class Mail:
     """RFC 2822 compliant email message for agent communication.
 
     Follows RFC 2822 - Internet Message Format that LLMs inherently understand:
-    - Addresses: agent-id@project.local.mindswarm.ltngt.ai (RFC 2822 addr-spec)
+    - Addresses: agent-id@project.local.mind-swarm.ai (RFC 2822 addr-spec)
     - Headers: Standard RFC 2822 headers (From, To, Subject, Date, Message-ID, etc.)
     - Threading: In-Reply-To and References headers for conversation threads
     - Format: Headers and body separated by blank line (CRLF in RFC 2822)
@@ -137,8 +138,8 @@ class Mail:
     """
 
     # Required RFC Headers
-    from_address: str  # agent-51@project.local.mindswarm.ltngt.ai
-    to_address: str  # agent-99@project.local.mindswarm.ltngt.ai
+    from_address: str  # agent-51@project.local.mind-swarm.ai
+    to_address: str  # agent-99@project.local.mind-swarm.ai
     subject: str
 
     # Message Content
@@ -182,7 +183,7 @@ class Mail:
         """Create mail from dictionary."""
         return cls(
             message_id=data.get(
-                "message_id", f"<{uuid.uuid4()}@local.mindswarm.ltngt.ai>"
+                "message_id", f"<{uuid.uuid4()}@{MINDSWARM_LOCAL_DOMAIN}>"
             ),
             from_address=data.get("from", data.get("from_address", "")),
             to_address=data.get("to", data.get("to_address", "")),
@@ -209,14 +210,14 @@ def parse_email_address(address: str) -> tuple[str, str]:
     """Parse RFC email address into agent_id and project.
 
     Args:
-        address: Email like 'agent-51@test_project.local.mindswarm.ltngt.ai'
+        address: Email like 'agent-51@test_project.local.mind-swarm.ai'
 
     Returns:
         Tuple of (agent_id, project_id)
 
     Example:
-        'agent-51@test_project.local.mindswarm.ltngt.ai' -> ('agent-51', 'test_project')
-        'ui-agent@ui_agents.local.mindswarm.ltngt.ai' -> ('ui-agent', 'ui_agents')
+        'agent-51@test_project.local.mind-swarm.ai' -> ('agent-51', 'test_project')
+        'ui-agent@ui_agents.local.mind-swarm.ai' -> ('ui-agent', 'ui_agents')
     """
     if not validate_email_address(address):
         raise ValueError(f"Invalid email address: '{address}'")
@@ -225,9 +226,9 @@ def parse_email_address(address: str) -> tuple[str, str]:
     local_part, domain = address.split("@", 1)
 
     # Extract project from subdomain
-    # Format: project.local.mindswarm.ltngt.ai
+    # Format: project.local.mind-swarm.ai
     domain_parts = domain.split(".")
-    if len(domain_parts) < 4 or domain_parts[-2:] != ["ltngt", "ai"]:
+    if len(domain_parts) < 3 or ".".join(domain_parts[-2:]) != "mind-swarm.ai":
         raise ValueError(f"Invalid MindSwarm domain: '{domain}'")
 
     project_id = domain_parts[0]
@@ -243,16 +244,16 @@ def make_email_address(agent_id: str, project_id: str) -> str:
         project_id: Project identifier (e.g., 'test_project')
 
     Returns:
-        Email address like 'agent-51@test_project.local.mindswarm.ltngt.ai'
+        Email address like 'agent-51@test_project.local.mind-swarm.ai'
     """
-    return f"{agent_id}@{project_id}.local.mindswarm.ltngt.ai"
+    return f"{agent_id}@{project_id}.{MINDSWARM_LOCAL_DOMAIN}"
 
 
 def is_external_address(address: str) -> bool:
     """Check if email address is for external user.
 
     External addresses use the 'external' subdomain.
-    Example: 'user-123@external.local.mindswarm.ltngt.ai'
+    Example: 'user-123@external.local.mind-swarm.ai'
     """
     try:
         _, project_id = parse_email_address(address)
@@ -317,7 +318,7 @@ class MailboxSystem:
         if not validate_email_address(recipient):
             return MailError(
                 error_type=MailErrorType.INVALID_FORMAT,
-                message=f"Invalid recipient: '{recipient}'. Must be a valid RFC 2822 email address like 'agent-51@project.local.mindswarm.ltngt.ai'.",
+                message=f"Invalid recipient: '{recipient}'. Must be a valid RFC 2822 email address like 'agent-51@project.local.mind-swarm.ai'.",
             )
 
         # Check if recipient mailbox is registered

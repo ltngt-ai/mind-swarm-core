@@ -19,7 +19,7 @@ class TestEncryption:
     def test_encrypt_decrypt_cycle(self):
         """Test basic encrypt/decrypt cycle."""
         # Set a test encryption key
-        os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
+        os.environ["MIND_SWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
 
         # Test data
         original_secret = "super-secret-api-key-12345"
@@ -41,7 +41,7 @@ class TestEncryption:
 
     def test_different_salts_produce_different_ciphertext(self):
         """Test that same plaintext with different salts produces different ciphertext."""
-        os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
+        os.environ["MIND_SWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
 
         secret = "same-secret-value"
 
@@ -73,15 +73,15 @@ class TestEncryption:
     def test_encryption_service_without_key_raises_error(self):
         """Test that EncryptionService raises error without key."""
         # Clear environment variable
-        if "MINDSWARM_ENCRYPTION_KEY" in os.environ:
-            del os.environ["MINDSWARM_ENCRYPTION_KEY"]
+        if "MIND_SWARM_ENCRYPTION_KEY" in os.environ:
+            del os.environ["MIND_SWARM_ENCRYPTION_KEY"]
 
         with pytest.raises(ValueError, match="No encryption master key available"):
             EncryptionService()
 
     def test_invalid_algorithm_raises_error(self):
         """Test that invalid encryption algorithm raises error."""
-        os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
+        os.environ["MIND_SWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
         service = EncryptionService()
 
         # Create invalid encrypted data
@@ -96,7 +96,7 @@ class TestEncryption:
 
     def test_unicode_and_special_characters(self):
         """Test encryption with unicode and special characters."""
-        os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
+        os.environ["MIND_SWARM_ENCRYPTION_KEY"] = "test-key-for-encryption-12345"
 
         # Test various special characters and unicode
         test_secrets = [
@@ -113,5 +113,5 @@ class TestEncryption:
 
     def teardown_method(self):
         """Clean up environment after each test."""
-        if "MINDSWARM_ENCRYPTION_KEY" in os.environ:
-            del os.environ["MINDSWARM_ENCRYPTION_KEY"]
+        if "MIND_SWARM_ENCRYPTION_KEY" in os.environ:
+            del os.environ["MIND_SWARM_ENCRYPTION_KEY"]

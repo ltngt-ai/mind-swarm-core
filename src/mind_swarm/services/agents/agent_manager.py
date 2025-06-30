@@ -145,7 +145,7 @@ class AgentManager:
         """Resolve an email address to its session.
 
         Args:
-            email_address: Email like 'agent-51@project.local.mindswarm.ltngt.ai'
+            email_address: Email like 'agent-51@project.local.mind-swarm.ai'
 
         Returns:
             AgentSession if found, None otherwise
@@ -699,7 +699,7 @@ class AgentManager:
             "agent_email": (
                 make_email_address(agent_id, project_id)
                 if agent_id and project_id
-                else "unknown@local.mindswarm.ltngt.ai"
+                else "unknown@local.mind-swarm.ai"
             ),
         }
 
@@ -1170,7 +1170,7 @@ class AgentManager:
 
         # Send resume notification mail to the agent
         resume_mail = Mail(
-            from_address="context_manager@system.local.mindswarm.ltngt.ai",
+            from_address="context_manager@system.local.mind-swarm.ai",
             to_address=make_email_address(agent_id, project_id),
             subject="Context Management Complete",
             body=f"Your context has been optimized during the pause. Reason for pause: {pause_reason}. You may now continue with your tasks.",
