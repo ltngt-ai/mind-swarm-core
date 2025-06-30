@@ -54,7 +54,7 @@ class TestUser:
 
         assert user.username == "test@example.com"
         assert user.password_hash == "hashed"
-        assert user.system_email == "user-123@external.local.mind-swarm.ltngt.ai"
+        assert user.system_email == "user-123@external.local.mind-swarm.ai"
         assert user.security_level == SecurityLevel.USER
         assert user.is_active is True
 
