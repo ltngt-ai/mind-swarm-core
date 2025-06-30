@@ -26,7 +26,7 @@ from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEvent
 from watchdog.observers import Observer
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.utils.constants import MINDSWARM_ROOT
+from mind_swarm.utils.constants import MIND_SWARM_ROOT
 
 logger = get_logger(__name__)
 
@@ -324,8 +324,8 @@ def get_runtime_watcher(runtime_paths: list[Path] | None = None) -> RuntimeWatch
     global _runtime_watcher
     if _runtime_watcher is None:
         if runtime_paths is None:
-            # Default to mindswarm-runtime sibling to mindswarm-core
-            default_runtime = MINDSWARM_ROOT.parent / "mindswarm-runtime"
+            # Default to mind-swarm-runtime sibling to mind-swarm-core
+            default_runtime = MIND_SWARM_ROOT.parent / "mind-swarm-runtime"
             runtime_paths = [default_runtime] if default_runtime.exists() else []
 
         _runtime_watcher = RuntimeWatcher(runtime_paths)

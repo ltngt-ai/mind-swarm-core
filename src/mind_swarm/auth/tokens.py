@@ -24,12 +24,12 @@ class TokenManager:
         Args:
             secret_key: Secret key for signing tokens. If not provided, uses environment variable.
         """
-        env_secret = os.environ.get("MINDSWARM_JWT_SECRET", "")
+        env_secret = os.environ.get("MIND_SWARM_JWT_SECRET", "")
         self.secret_key: str = secret_key or env_secret
 
         if not self.secret_key:
             raise ValueError(
-                "JWT secret key is required. Set MINDSWARM_JWT_SECRET environment variable."
+                "JWT secret key is required. Set MIND_SWARM_JWT_SECRET environment variable."
             )
 
         self.algorithm = "HS256"

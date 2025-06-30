@@ -130,9 +130,9 @@ class MyHandler(WebSocketHandler):
 
 ## Environment Variables
 
-- `MINDSWARM_JWT_SECRET` - Required for JWT token signing
-- `MINDSWARM_LOG_LEVEL` - Logging level (default: INFO)
-- `MINDSWARM_CORS_ORIGINS` - Allowed CORS origins (default: *)
+- `MIND_SWARM_JWT_SECRET` - Required for JWT token signing
+- `MIND_SWARM_LOG_LEVEL` - Logging level (default: INFO)
+- `MIND_SWARM_CORS_ORIGINS` - Allowed CORS origins (default: *)
 
 ## Testing
 

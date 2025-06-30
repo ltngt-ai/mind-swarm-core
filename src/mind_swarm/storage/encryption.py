@@ -39,19 +39,19 @@ class EncryptionService:
         self._master_key = master_key or self._get_master_key()
         if not self._master_key:
             raise ValueError(
-                "No encryption master key available. Set MINDSWARM_ENCRYPTION_KEY environment variable."
+                "No encryption master key available. Set MIND_SWARM_ENCRYPTION_KEY environment variable."
             )
 
     def _get_master_key(self) -> str | None:
         """Get master key from environment or generate one."""
         # Try to get from environment first
-        env_key = os.getenv("MINDSWARM_ENCRYPTION_KEY")
+        env_key = os.getenv("MIND_SWARM_ENCRYPTION_KEY")
         if env_key:
             return env_key
 
         # For development/testing, we could generate a key, but this is not recommended for production
         logger.warning(
-            "No MINDSWARM_ENCRYPTION_KEY found in environment. Consider setting one for production."
+            "No MIND_SWARM_ENCRYPTION_KEY found in environment. Consider setting one for production."
         )
         return None
 

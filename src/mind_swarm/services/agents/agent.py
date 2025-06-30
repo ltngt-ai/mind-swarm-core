@@ -828,7 +828,7 @@ class Agent:
             # Check if we're in development mode
             import os
 
-            if os.environ.get("MINDSWARM_ENV", "").lower() not in [
+            if os.environ.get("MIND_SWARM_ENV", "").lower() not in [
                 "development",
                 "dev",
             ]:

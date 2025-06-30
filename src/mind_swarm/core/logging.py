@@ -476,7 +476,7 @@ class AgentNarrativeLogger:
         """
         if log_dir is None:
             # Check if we have a specific port
-            server_port = os.environ.get("MINDSWARM_PORT", "8000")
+            server_port = os.environ.get("MIND_SWARM_PORT", "8000")
             if server_port != "8000":
                 log_dir = os.path.join(os.getcwd(), "logs", f"agents_port{server_port}")
             else:

@@ -34,12 +34,12 @@ def _load_schema_file(
         runtime_paths = []
 
         # Try to get runtime paths from environment or default location
-        if "MINDSWARM_RUNTIME_PATH" in os.environ:
-            runtime_paths = [Path(os.environ["MINDSWARM_RUNTIME_PATH"])]
+        if "MIND_SWARM_RUNTIME_PATH" in os.environ:
+            runtime_paths = [Path(os.environ["MIND_SWARM_RUNTIME_PATH"])]
         else:
             # Default runtime path relative to this file
             default_runtime = (
-                Path(__file__).parent.parent.parent.parent.parent / "mindswarm-runtime"
+                Path(__file__).parent.parent.parent.parent.parent / "mind-swarm-runtime"
             )
             if default_runtime.exists():
                 runtime_paths = [default_runtime]

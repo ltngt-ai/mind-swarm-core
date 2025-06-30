@@ -40,9 +40,9 @@ class MindSwarmServer:
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
 
-        # Set up runtime path - default to ../mindswarm-runtime
+        # Set up runtime path - default to ../mind-swarm-runtime
         runtime_path_str = os.environ.get(
-            "MINDSWARM_RUNTIME_PATH", "../mindswarm-runtime"
+            "MIND_SWARM_RUNTIME_PATH", "../mind-swarm-runtime"
         )
         runtime_path = Path(runtime_path_str).resolve()
 
@@ -426,8 +426,8 @@ def main() -> None:
     setup_logging(level=log_level)
 
     # Get configuration
-    host = os.environ.get("MINDSWARM_HOST", "0.0.0.0")
-    port = int(os.environ.get("MINDSWARM_PORT", "8000"))
+    host = os.environ.get("MIND_SWARM_HOST", "0.0.0.0")
+    port = int(os.environ.get("MIND_SWARM_PORT", "8000"))
 
     # Create and run server
     server = MindSwarmServer()

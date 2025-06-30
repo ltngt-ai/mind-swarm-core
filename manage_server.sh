@@ -1,12 +1,12 @@
 #!/bin/bash
-# MindSwarm Server Management Script
+# Mind-Swarm Server Management Script
 
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
 
 # Default values
 PORT=8000
-PID_FILE="$HOME/.mindswarm/server.pid"
+PID_FILE="$HOME/.mind-swarm/server.pid"
 
 # Colors for output
 RED='\033[0;31m'
@@ -77,7 +77,7 @@ start_server() {
             return 1
         fi
     fi
-    echo -e "${GREEN}🧠 Starting MindSwarm Server on port $PORT...${NC}"
+    echo -e "${GREEN}🧠 Starting Mind-Swarm Server on port $PORT...${NC}"
     echo "================================"
 
     # Set PYTHONPATH to include src directory
@@ -90,14 +90,14 @@ start_server() {
     fi
 
     # Set JWT secret if not already set
-    if [ -z "$MINDSWARM_JWT_SECRET" ]; then
-        export MINDSWARM_JWT_SECRET="dev_secret_key_change_in_production_$(date +%s)"
-        echo -e "${YELLOW}Using development JWT secret. Set MINDSWARM_JWT_SECRET for production.${NC}"
+    if [ -z "$MIND_SWARM_JWT_SECRET" ]; then
+        export MIND_SWARM_JWT_SECRET="dev_secret_key_change_in_production_$(date +%s)"
+        echo -e "${YELLOW}Using development JWT secret. Set MIND_SWARM_JWT_SECRET for production.${NC}"
     fi
     # Start the server in the background
     # Use run_server.py to avoid sys.modules warning
     # Redirect to both server.log AND structured logs that logview can read
-    nohup env MINDSWARM_JWT_SECRET="$MINDSWARM_JWT_SECRET" $PYTHON_CMD "$SCRIPT_DIR/run_server.py" --port "$PORT" > server.log 2>&1 &
+    nohup env MIND_SWARM_JWT_SECRET="$MIND_SWARM_JWT_SECRET" $PYTHON_CMD "$SCRIPT_DIR/run_server.py" --port "$PORT" > server.log 2>&1 &
     SERVER_PID=$!
 
     # Save PID
@@ -127,7 +127,7 @@ stop_server() {
     fi
 
     PID=$(cat "$PID_FILE")
-    echo -e "${YELLOW}Stopping MindSwarm Server (PID: $PID)...${NC}"
+    echo -e "${YELLOW}Stopping Mind-Swarm Server (PID: $PID)...${NC}"
 
     # Try graceful shutdown first
     kill "$PID" 2>/dev/null
@@ -152,7 +152,7 @@ stop_server() {
 
 # Function to restart the server
 restart_server() {
-    echo -e "${YELLOW}Restarting MindSwarm Server...${NC}"
+    echo -e "${YELLOW}Restarting Mind-Swarm Server...${NC}"
 
     # First try normal stop
     if is_running; then
@@ -175,7 +175,7 @@ restart_server() {
 status_server() {
     if is_running; then
         PID=$(cat "$PID_FILE")
-        echo -e "${GREEN}● MindSwarm Server is running${NC}"
+        echo -e "${GREEN}● Mind-Swarm Server is running${NC}"
         echo "  PID: $PID"
         echo "  Port: $PORT"
         echo "  WebSocket: ws://127.0.0.1:$PORT/ws"
@@ -189,7 +189,7 @@ status_server() {
             fi
         fi
     else
-        echo -e "${RED}● MindSwarm Server is not running${NC}"
+        echo -e "${RED}● Mind-Swarm Server is not running${NC}"
     fi
 }
 
@@ -216,7 +216,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --help|-h)
-            echo "MindSwarm Server Management Script"
+            echo "Mind-Swarm Server Management Script"
             echo ""
             echo "Usage: $0 [command] [options]"
             echo ""

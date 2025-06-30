@@ -62,7 +62,7 @@ user = User(
 ```python
 from mindswarm.auth import TokenManager
 
-tm = TokenManager()  # Requires MINDSWARM_JWT_SECRET env var
+tm = TokenManager()  # Requires MIND_SWARM_JWT_SECRET env var
 
 # Generate tokens
 access_token = tm.generate_access_token(
@@ -88,7 +88,7 @@ secure_password = pm.generate_secure_password(length=16)
 
 ## Environment Variables
 
-- `MINDSWARM_JWT_SECRET` - Required secret key for JWT signing
+- `MIND_SWARM_JWT_SECRET` - Required secret key for JWT signing
 
 ## Token Lifetimes
 
