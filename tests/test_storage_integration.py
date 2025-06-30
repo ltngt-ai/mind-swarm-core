@@ -23,7 +23,7 @@ from mindswarm.tools.tool_context import ToolContext
 from mindswarm.tools.tool_storage import ToolStorage
 
 
-class TestData(BaseModel):
+class IntegrationIntegrationTestData(BaseModel):
     """Test data model."""
 
     name: str
@@ -31,7 +31,7 @@ class TestData(BaseModel):
     timestamp: datetime
 
 
-class TestConfig(BaseModel):
+class IntegrationIntegrationTestConfig(BaseModel):
     """Test configuration model."""
 
     enabled: bool
@@ -76,7 +76,9 @@ class TestStorageBasics:
     async def test_store_and_retrieve_data(self, tool_storage):
         """Test storing and retrieving project data."""
         # Create test data
-        test_data = TestData(name="test_item", value=42, timestamp=datetime.utcnow())
+        test_data = IntegrationTestData(
+            name="test_item", value=42, timestamp=datetime.utcnow()
+        )
 
         # Store data
         metadata = await tool_storage.put_project_data(
@@ -88,7 +90,7 @@ class TestStorageBasics:
 
         # Retrieve data
         retrieved = await tool_storage.get_project_data(
-            namespace="test_namespace", key="test_key", model=TestData
+            namespace="test_namespace", key="test_key", model=IntegrationTestData
         )
 
         assert retrieved is not None
@@ -99,7 +101,9 @@ class TestStorageBasics:
     async def test_data_versioning(self, tool_storage):
         """Test that data versioning works correctly."""
         # Store initial data
-        test_data = TestData(name="test", value=1, timestamp=datetime.utcnow())
+        test_data = IntegrationTestData(
+            name="test", value=1, timestamp=datetime.utcnow()
+        )
         metadata1 = await tool_storage.put_project_data("test", "item", test_data)
         assert metadata1.version == 1
 
@@ -114,7 +118,9 @@ class TestStorageBasics:
         """Test listing data in a namespace."""
         # Store multiple items
         for i in range(3):
-            test_data = TestData(name=f"item_{i}", value=i, timestamp=datetime.utcnow())
+            test_data = IntegrationTestData(
+                name=f"item_{i}", value=i, timestamp=datetime.utcnow()
+            )
             await tool_storage.put_project_data("test_list", f"item_{i}", test_data)
 
         # List items
@@ -128,7 +134,9 @@ class TestStorageBasics:
     async def test_delete_data(self, tool_storage):
         """Test deleting data."""
         # Store data
-        test_data = TestData(name="temp", value=99, timestamp=datetime.utcnow())
+        test_data = IntegrationTestData(
+            name="temp", value=99, timestamp=datetime.utcnow()
+        )
         await tool_storage.put_project_data("test_delete", "temp_item", test_data)
 
         # Verify it exists
@@ -148,7 +156,7 @@ class TestAgentState:
     @pytest.mark.asyncio
     async def test_agent_state_storage(self, tool_storage):
         """Test storing and retrieving agent state."""
-        config = TestConfig(
+        config = IntegrationTestConfig(
             enabled=True, threshold=0.85, features=["auto_save", "notifications"]
         )
 
@@ -157,7 +165,7 @@ class TestAgentState:
         assert metadata.created_by == "test-agent-123"
 
         # Retrieve state
-        retrieved = await tool_storage.get_state("config", TestConfig)
+        retrieved = await tool_storage.get_state("config", IntegrationTestConfig)
         assert retrieved is not None
         assert retrieved.enabled is True
         assert retrieved.threshold == 0.85
@@ -166,11 +174,13 @@ class TestAgentState:
     @pytest.mark.asyncio
     async def test_convenience_methods(self, tool_storage):
         """Test convenience methods for common patterns."""
-        config = TestConfig(enabled=False, threshold=0.5, features=["basic"])
+        config = IntegrationTestConfig(enabled=False, threshold=0.5, features=["basic"])
 
         # Test config convenience methods
         await tool_storage.put_config("agent_settings", config)
-        retrieved = await tool_storage.get_config("agent_settings", TestConfig)
+        retrieved = await tool_storage.get_config(
+            "agent_settings", IntegrationTestConfig
+        )
 
         assert retrieved is not None
         assert retrieved.enabled is False
@@ -183,7 +193,7 @@ class TestTaskData:
     @pytest.mark.asyncio
     async def test_task_data_storage(self, tool_storage):
         """Test storing and retrieving task data."""
-        task_data = TestData(
+        task_data = IntegrationTestData(
             name="important_task", value=100, timestamp=datetime.utcnow()
         )
 
@@ -192,7 +202,7 @@ class TestTaskData:
         assert metadata.version == 1
 
         # Retrieve task data
-        retrieved = await tool_storage.get_task_data("task_123", TestData)
+        retrieved = await tool_storage.get_task_data("task_123", IntegrationTestData)
         assert retrieved is not None
         assert retrieved.name == "important_task"
         assert retrieved.value == 100
@@ -237,13 +247,13 @@ class TestErrorHandling:
 
         # Should raise ValueError for project operations
         with pytest.raises(ValueError, match="No project context available"):
-            await tool_storage.get_project_data("test", "key", TestData)
+            await tool_storage.get_project_data("test", "key", IntegrationTestData)
 
         with pytest.raises(ValueError, match="No project context available"):
             await tool_storage.put_project_data(
                 "test",
                 "key",
-                TestData(name="test", value=1, timestamp=datetime.utcnow()),
+                IntegrationTestData(name="test", value=1, timestamp=datetime.utcnow()),
             )
 
     @pytest.mark.asyncio
@@ -259,13 +269,13 @@ class TestErrorHandling:
 
         # Should raise ValueError for user operations
         with pytest.raises(ValueError, match="No user context available"):
-            await tool_storage.get_user_data("test", "key", TestData)
+            await tool_storage.get_user_data("test", "key", IntegrationTestData)
 
         with pytest.raises(ValueError, match="No user context available"):
             await tool_storage.put_user_data(
                 "test",
                 "key",
-                TestData(name="test", value=1, timestamp=datetime.utcnow()),
+                IntegrationTestData(name="test", value=1, timestamp=datetime.utcnow()),
             )
 
 
@@ -276,7 +286,9 @@ class TestMetadata:
     async def test_get_metadata(self, tool_storage):
         """Test retrieving metadata."""
         # Store data
-        test_data = TestData(name="meta_test", value=42, timestamp=datetime.utcnow())
+        test_data = IntegrationTestData(
+            name="meta_test", value=42, timestamp=datetime.utcnow()
+        )
         await tool_storage.put_project_data("meta_namespace", "meta_key", test_data)
 
         # Get metadata
@@ -301,14 +313,18 @@ async def test_tool_storage_user_methods(temp_storage):
     )
 
     # Test storing user data
-    test_data = TestData(name="user-secret", value=123, timestamp=datetime.utcnow())
+    test_data = IntegrationTestData(
+        name="user-secret", value=123, timestamp=datetime.utcnow()
+    )
     metadata = await tool_storage.put_user_data("secrets", "api-key", test_data)
 
     assert metadata.created_by == "test-agent"
     assert metadata.version == 1
 
     # Test retrieving user data
-    retrieved = await tool_storage.get_user_data("secrets", "api-key", TestData)
+    retrieved = await tool_storage.get_user_data(
+        "secrets", "api-key", IntegrationTestData
+    )
     assert retrieved is not None
     assert retrieved.name == "user-secret"
     assert retrieved.value == 123
@@ -323,7 +339,7 @@ async def test_tool_storage_user_methods(temp_storage):
 
     # Verify deletion
     retrieved_after_delete = await tool_storage.get_user_data(
-        "secrets", "api-key", TestData
+        "secrets", "api-key", IntegrationTestData
     )
     assert retrieved_after_delete is None
 

@@ -12,7 +12,7 @@ from pydantic import BaseModel
 from mindswarm.storage import SQLiteStorage, StorageKey, StorageScope
 
 
-class TestData(BaseModel):
+class SQLiteSQLiteTestData(BaseModel):
     """Test data model."""
 
     name: str
@@ -20,7 +20,7 @@ class TestData(BaseModel):
     timestamp: datetime
 
 
-class TestConfig(BaseModel):
+class SQLiteSQLiteTestConfig(BaseModel):
     """Test configuration model."""
 
     enabled: bool
@@ -43,7 +43,9 @@ class TestSQLiteStorage:
     @pytest.mark.asyncio
     async def test_put_and_get(self, sqlite_storage):
         """Test basic put and get operations."""
-        test_data = TestData(name="test_item", value=42, timestamp=datetime.utcnow())
+        test_data = SQLiteTestData(
+            name="test_item", value=42, timestamp=datetime.utcnow()
+        )
         key = StorageKey(StorageScope.PROJECT, "test_project", "test_key")
 
         # Store data
@@ -53,7 +55,7 @@ class TestSQLiteStorage:
         assert metadata.content_type == "application/json"
 
         # Retrieve data
-        retrieved = await sqlite_storage.get(key, TestData)
+        retrieved = await sqlite_storage.get(key, SQLiteTestData)
         assert retrieved is not None
         assert retrieved.name == test_data.name
         assert retrieved.value == test_data.value
@@ -61,7 +63,7 @@ class TestSQLiteStorage:
     @pytest.mark.asyncio
     async def test_update_versioning(self, sqlite_storage):
         """Test that updates increment version."""
-        test_data = TestData(name="test", value=1, timestamp=datetime.utcnow())
+        test_data = SQLiteTestData(name="test", value=1, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.USER, "user_123", "config")
 
         # Store initial data
@@ -77,7 +79,7 @@ class TestSQLiteStorage:
     @pytest.mark.asyncio
     async def test_delete(self, sqlite_storage):
         """Test delete operation."""
-        test_data = TestData(name="temp", value=99, timestamp=datetime.utcnow())
+        test_data = SQLiteTestData(name="temp", value=99, timestamp=datetime.utcnow())
         key = StorageKey(StorageScope.SYSTEM, "global", "temp_item")
 
         # Store data
@@ -104,7 +106,9 @@ class TestSQLiteStorage:
 
         # Store multiple items
         for i in range(3):
-            test_data = TestData(name=f"item_{i}", value=i, timestamp=datetime.utcnow())
+            test_data = SQLiteTestData(
+                name=f"item_{i}", value=i, timestamp=datetime.utcnow()
+            )
             key = StorageKey(StorageScope.PROJECT, namespace, f"item_{i}")
             await sqlite_storage.put(key, test_data, "test-agent")
 
@@ -130,7 +134,9 @@ class TestSQLiteStorage:
         ]
 
         for name, value in items:
-            test_data = TestData(name=name, value=value, timestamp=datetime.utcnow())
+            test_data = SQLiteTestData(
+                name=name, value=value, timestamp=datetime.utcnow()
+            )
             key = StorageKey(StorageScope.PROJECT, namespace, name)
             await sqlite_storage.put(key, test_data, "test-agent")
 
@@ -144,7 +150,9 @@ class TestSQLiteStorage:
     @pytest.mark.asyncio
     async def test_get_metadata(self, sqlite_storage):
         """Test getting metadata without loading data."""
-        test_data = TestData(name="meta_test", value=42, timestamp=datetime.utcnow())
+        test_data = SQLiteTestData(
+            name="meta_test", value=42, timestamp=datetime.utcnow()
+        )
         key = StorageKey(StorageScope.PROJECT, "metadata_test", "item")
         custom_meta = {"category": "test", "priority": "high"}
 
@@ -165,7 +173,7 @@ class TestSQLiteStorage:
         key = StorageKey(StorageScope.PROJECT, "nonexistent", "missing")
 
         # Get non-existent
-        data = await sqlite_storage.get(key, TestData)
+        data = await sqlite_storage.get(key, SQLiteTestData)
         assert data is None
 
         # Get metadata for non-existent
@@ -178,7 +186,9 @@ class TestSQLiteStorage:
     @pytest.mark.asyncio
     async def test_different_scopes(self, sqlite_storage):
         """Test that different scopes are isolated."""
-        test_data = TestData(name="scope_test", value=42, timestamp=datetime.utcnow())
+        test_data = SQLiteTestData(
+            name="scope_test", value=42, timestamp=datetime.utcnow()
+        )
 
         # Store same key in different scopes
         project_key = StorageKey(StorageScope.PROJECT, "test", "item")
@@ -192,9 +202,9 @@ class TestSQLiteStorage:
         await sqlite_storage.put(system_key, test_data, "agent3")
 
         # Verify isolation
-        project_data = await sqlite_storage.get(project_key, TestData)
-        user_data = await sqlite_storage.get(user_key, TestData)
-        system_data = await sqlite_storage.get(system_key, TestData)
+        project_data = await sqlite_storage.get(project_key, SQLiteTestData)
+        user_data = await sqlite_storage.get(user_key, SQLiteTestData)
+        system_data = await sqlite_storage.get(system_key, SQLiteTestData)
 
         assert project_data.value == 42
         assert user_data.value == 100
@@ -206,7 +216,7 @@ class TestSQLiteStorage:
         # Store multiple items
         items = []
         for i in range(5):
-            test_data = TestData(
+            test_data = SQLiteTestData(
                 name=f"bulk_{i}", value=i * 10, timestamp=datetime.utcnow()
             )
             key = StorageKey(StorageScope.PROJECT, "bulk_test", f"item_{i}")
@@ -215,7 +225,7 @@ class TestSQLiteStorage:
 
         # Bulk get
         keys = [item[0] for item in items]
-        results = await sqlite_storage.bulk_get(keys, TestData)
+        results = await sqlite_storage.bulk_get(keys, SQLiteTestData)
 
         assert len(results) == 5
         for key, expected_data in items:
@@ -230,7 +240,7 @@ class TestSQLiteStorage:
         # Store only some items
         existing_keys = []
         for i in range(3):
-            test_data = TestData(
+            test_data = SQLiteTestData(
                 name=f"existing_{i}", value=i, timestamp=datetime.utcnow()
             )
             key = StorageKey(StorageScope.PROJECT, "bulk_missing", f"item_{i}")
@@ -244,7 +254,7 @@ class TestSQLiteStorage:
         ]
 
         all_keys = existing_keys + missing_keys
-        results = await sqlite_storage.bulk_get(all_keys, TestData)
+        results = await sqlite_storage.bulk_get(all_keys, SQLiteTestData)
 
         assert len(results) == 5
 
@@ -269,7 +279,7 @@ class TestSQLiteStorage:
         ]
 
         for name, agent in items:
-            test_data = TestData(name=name, value=1, timestamp=datetime.utcnow())
+            test_data = SQLiteTestData(name=name, value=1, timestamp=datetime.utcnow())
             key = StorageKey(StorageScope.PROJECT, namespace, name)
             await sqlite_storage.put(key, test_data, agent)
 
@@ -290,7 +300,9 @@ class TestSQLiteStorage:
 
         # Store multiple items
         for i in range(10):
-            test_data = TestData(name=f"item_{i}", value=i, timestamp=datetime.utcnow())
+            test_data = SQLiteTestData(
+                name=f"item_{i}", value=i, timestamp=datetime.utcnow()
+            )
             key = StorageKey(
                 StorageScope.PROJECT, namespace, f"item_{i:02d}"
             )  # Zero-pad for ordering
