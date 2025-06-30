@@ -65,8 +65,7 @@ Engine architecture and API documentation.
 ## Key Files
 
 ### Package Configuration
-- `pyproject.toml` - Project metadata, dependencies, tool configs
-- `requirements.txt` - Core engine dependencies only
+- `pyproject.toml` - Project metadata, dependencies, and tool configurations
 - `README.md` - Engine overview and usage guide
 
 ### Development Configuration

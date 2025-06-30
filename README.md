@@ -186,7 +186,7 @@ mindswarm-core/
 │   ├── integration/       # Integration tests
 │   └── e2e/               # End-to-end tests
 ├── docs/                  # Documentation
-└── requirements.txt       # Dependencies
+└── pyproject.toml         # Project configuration and dependencies
 ```
 
 ### Testing
