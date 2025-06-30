@@ -772,23 +772,15 @@ class Agent:
             if not task_id:
                 return None
 
-            # Get project path from context
-            project_path = self.context.get_metadata("project_path")
-            if not project_path:
+            # Get project_id from context
+            project_id = self.context.get_metadata("project_id")
+            if not project_id:
                 return None
 
-            # Load task from storage - now we can just await it!
-            from pathlib import Path
-
-            from mindswarm.storage.task_storage import TaskStorage
-
-            storage = TaskStorage(Path(project_path))
-            task = await storage.get_task(task_id)
-
-            if task:
-                # Store the task object for later use
-                self._cached_task = task
-                return task.metadata
+            # For now, return None since we need proper storage integration
+            # This will be updated when AgentContext gets storage integration
+            logger.debug("Task metadata lookup not yet implemented for new storage API")
+            return None
 
         except Exception as e:
             logger.debug(f"Could not load task metadata: {e}")
