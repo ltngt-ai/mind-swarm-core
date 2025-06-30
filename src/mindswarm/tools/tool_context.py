@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from mindswarm.services.ai_execution.ai_config import AgentContext
     from mindswarm.services.event_service import EventService
     from mindswarm.services.project_service import ProjectService
+    from mindswarm.tools.tool_storage import ToolStorage
 
 
 @dataclass
@@ -81,6 +82,27 @@ class ToolContext:
             from mindswarm.services.service_registry import get_service_registry
 
             return get_service_registry().get(EventService)
+        except ImportError:
+            return None
+
+    @property
+    def storage(self) -> Optional["ToolStorage"]:
+        """Get storage interface for tools."""
+        try:
+            from mindswarm.services.service_registry import get_service_registry
+            from mindswarm.storage.service import StorageService
+            from mindswarm.tools.tool_storage import ToolStorage
+
+            storage_service = get_service_registry().get(StorageService)
+            if not storage_service:
+                return None
+
+            return ToolStorage(
+                agent_id=self.agent_id,
+                project_id=self.project_id,
+                user_id=self.user_id,
+                storage_service=storage_service,
+            )
         except ImportError:
             return None
 

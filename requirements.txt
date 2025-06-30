@@ -41,6 +41,7 @@ watchdog>=3.0.0
 
 # Async utilities
 httpx>=0.25.0
+aiofiles>=23.2.0
 
 # Development dependencies (optional)
 pytest>=7.4.0
