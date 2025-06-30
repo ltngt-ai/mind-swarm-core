@@ -355,7 +355,7 @@ async def test_encrypted_secret_storage(temp_storage):
     from mind_swarm.tools.tool_storage import ToolStorage
 
     # Set encryption key for test
-    os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-secret-storage-testing"
+    os.environ["MIND_SWARM_ENCRYPTION_KEY"] = "test-key-for-secret-storage-testing"
 
     try:
         # Create tool storage with user context
@@ -396,5 +396,5 @@ async def test_encrypted_secret_storage(temp_storage):
 
     finally:
         # Clean up environment
-        if "MINDSWARM_ENCRYPTION_KEY" in os.environ:
-            del os.environ["MINDSWARM_ENCRYPTION_KEY"]
+        if "MIND_SWARM_ENCRYPTION_KEY" in os.environ:
+            del os.environ["MIND_SWARM_ENCRYPTION_KEY"]
