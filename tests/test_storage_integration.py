@@ -13,14 +13,14 @@ from typing import Dict, Any
 import pytest
 from pydantic import BaseModel
 
-from mindswarm.storage import (
+from mind_swarm.storage import (
     EnhancedJSONStorage,
     StorageKey,
     StorageScope,
     StorageService,
 )
-from mindswarm.tools.tool_context import ToolContext
-from mindswarm.tools.tool_storage import ToolStorage
+from mind_swarm.tools.tool_context import ToolContext
+from mind_swarm.tools.tool_storage import ToolStorage
 
 
 class IntegrationTestData(BaseModel):
@@ -302,7 +302,7 @@ class TestMetadata:
 @pytest.mark.asyncio
 async def test_tool_storage_user_methods(temp_storage):
     """Test ToolStorage user data methods."""
-    from mindswarm.tools.tool_storage import ToolStorage
+    from mind_swarm.tools.tool_storage import ToolStorage
 
     # Create tool storage with user context
     tool_storage = ToolStorage(
@@ -352,7 +352,7 @@ async def test_tool_storage_user_methods(temp_storage):
 async def test_encrypted_secret_storage(temp_storage):
     """Test encrypted secret storage functionality."""
     import os
-    from mindswarm.tools.tool_storage import ToolStorage
+    from mind_swarm.tools.tool_storage import ToolStorage
 
     # Set encryption key for test
     os.environ["MINDSWARM_ENCRYPTION_KEY"] = "test-key-for-secret-storage-testing"
@@ -382,8 +382,8 @@ async def test_encrypted_secret_storage(temp_storage):
         assert missing_secret is None
 
         # Verify that the stored data is actually encrypted by checking raw storage
-        from mindswarm.storage.encryption import EncryptedData
-        from mindswarm.storage.core import StorageKey, StorageScope
+        from mind_swarm.storage.encryption import EncryptedData
+        from mind_swarm.storage.core import StorageKey, StorageScope
 
         storage_key = StorageKey(StorageScope.USER, "test-user/secrets", "github_token")
         raw_encrypted = await temp_storage.get(storage_key, EncryptedData, "test-agent")

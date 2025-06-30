@@ -9,9 +9,9 @@ import asyncio
 from pathlib import Path
 
 import pytest
-from mindswarm.runtime.loader import RuntimeLoader
-from mindswarm.runtime.registry import RuntimeRegistry
-from mindswarm.runtime.validator import ComponentValidator
+from mind_swarm.runtime.loader import RuntimeLoader
+from mind_swarm.runtime.registry import RuntimeRegistry
+from mind_swarm.runtime.validator import ComponentValidator
 
 
 class TestRuntimeIntegration:

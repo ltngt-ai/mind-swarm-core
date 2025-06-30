@@ -2,7 +2,7 @@
 
 from datetime import datetime, timedelta, timezone
 
-from mindswarm.schemas import Session, Task
+from mind_swarm.schemas import Session, Task
 
 
 class TestSession:

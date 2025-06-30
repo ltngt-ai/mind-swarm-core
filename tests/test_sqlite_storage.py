@@ -9,7 +9,7 @@ from pathlib import Path
 import pytest
 from pydantic import BaseModel
 
-from mindswarm.storage import SQLiteStorage, StorageKey, StorageScope
+from mind_swarm.storage import SQLiteStorage, StorageKey, StorageScope
 
 
 class SQLiteTestData(BaseModel):

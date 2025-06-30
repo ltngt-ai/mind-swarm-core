@@ -4,8 +4,8 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from mindswarm.services.ai_execution.agent_state_manager import AgentStateManager
-from mindswarm.services.ai_execution.ai_config import AgentContext
+from mind_swarm.services.ai_execution.agent_state_manager import AgentStateManager
+from mind_swarm.services.ai_execution.ai_config import AgentContext
 
 
 class TestAgentStateManager:

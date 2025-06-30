@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import Mock
 
 import pytest
-from mindswarm.runtime.hot_reload import (
+from mind_swarm.runtime.hot_reload import (
     ChangeType,
     ComponentChange,
     ComponentReloadManager,
@@ -17,7 +17,7 @@ from mindswarm.runtime.hot_reload import (
     RuntimeWatcher,
     create_hot_reload_system,
 )
-from mindswarm.runtime.loader import RuntimeLoader
+from mind_swarm.runtime.loader import RuntimeLoader
 
 
 class TestComponentChange:

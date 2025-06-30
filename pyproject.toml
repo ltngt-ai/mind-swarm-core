@@ -3,9 +3,9 @@ requires = ["setuptools>=61.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "mindswarm-core"
+name = "mind-swarm-core"
 version = "0.1.0"
-description = "MindSwarm AI Agent Execution Engine"
+description = "Mind-Swarm AI Agent Execution Engine"
 readme = "README.md"
 license = {file = "LICENSE"}
 authors = [
@@ -94,19 +94,19 @@ testing = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/ltngt-ai/mindswarm-core"
-Documentation = "https://docs.mindswarm.ai/core"
-Repository = "https://github.com/ltngt-ai/mindswarm-core"
-Issues = "https://github.com/ltngt-ai/mindswarm-core/issues"
+Homepage = "https://github.com/ltngt-ai/mind-swarm-core"
+Documentation = "https://docs.mind-swarm.ai/core"
+Repository = "https://github.com/ltngt-ai/mind-swarm-core"
+Issues = "https://github.com/ltngt-ai/mind-swarm-core/issues"
 
 [project.scripts]
-mindswarm-core = "mindswarm.server.__main__:main"
+mind-swarm-core = "mind_swarm.server.__main__:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-mindswarm = ["py.typed"]
+mind_swarm = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -117,7 +117,7 @@ addopts = [
     "--strict-markers",
     "--strict-config",
     "--verbose",
-    "--cov=mindswarm",
+    "--cov=mind_swarm",
     "--cov-report=term-missing",
     "--cov-report=html",
     "--cov-report=xml",
@@ -178,7 +178,7 @@ extend-exclude = '''
 profile = "black"
 multi_line_output = 3
 line_length = 88
-known_first_party = ["mindswarm"]
+known_first_party = ["mind_swarm"]
 known_third_party = ["fastapi", "pydantic", "sqlalchemy"]
 
 [tool.mypy]

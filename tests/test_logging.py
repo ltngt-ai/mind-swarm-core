@@ -5,7 +5,7 @@ Tests for the comprehensive logging system.
 import tempfile
 from pathlib import Path
 
-from mindswarm.core.logging import (
+from mind_swarm.core.logging import (
     AgentNarrativeLogger,
     ComponentType,
     EnhancedLogMessage,

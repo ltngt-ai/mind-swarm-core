@@ -2,7 +2,7 @@
 Tests for core logging functionality.
 """
 
-from mindswarm.core.logging import (
+from mind_swarm.core.logging import (
     get_component_logger,
     get_logger,
     log_operation,

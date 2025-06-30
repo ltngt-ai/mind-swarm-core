@@ -1,0 +1,505 @@
+"""
+Prompt and Agent Configuration File Watcher
+
+Watches for changes to prompt files and agent configurations, automatically reloading
+them without requiring a server restart. This enables rapid prompt development
+and testing, especially for agents like UI Agent that are created per session.
+
+Note: Watchdog debug logs are suppressed in core/logging.py. To enable them for
+debugging file watching issues, temporarily comment out the watchdog log
+suppression lines in setup_basic_logging().
+"""
+
+from collections.abc import Callable
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import yaml
+from watchdog.events import DirModifiedEvent, FileModifiedEvent, FileSystemEventHandler
+from watchdog.observers import Observer
+
+from mind_swarm.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class PromptFileHandler(FileSystemEventHandler):
+    """Handles file system events for prompt and config files."""
+
+    def __init__(self, callback: Callable[[str], None]):
+        """
+        Initialize the handler.
+
+        Args:
+            callback: Function to call when files change, receives the file path
+        """
+        self.callback = callback
+        self._last_modified: dict[str, float] = {}
+
+    def on_modified(self, event: DirModifiedEvent | FileModifiedEvent) -> None:
+        """Handle file modification events."""
+        if event.is_directory:
+            return
+
+        # Only watch .yaml files
+        src_path = str(event.src_path)  # Convert to str to handle both bytes and str
+        path = Path(src_path)
+        if path.suffix not in [".yaml", ".yml"]:
+            return
+
+        # Debounce - some editors trigger multiple events
+        now = datetime.now().timestamp()
+        last_modified = self._last_modified.get(src_path, 0)
+        if now - last_modified < 0.5:  # Within 500ms
+            return
+
+        self._last_modified[src_path] = now
+
+        logger.info(f"Detected change in: {src_path}")
+        self.callback(src_path)
+
+
+class PromptWatcher:
+    """
+    Watches prompt files and agent configurations for changes.
+
+    This enables hot-reloading of prompts during development without
+    restarting the server. Particularly useful for UI Agent testing
+    where new sessions get fresh agent instances.
+    """
+
+    def __init__(self, app_path: Path | None = None):
+        """
+        Initialize the prompt watcher.
+
+        Args:
+            app_path: Root path of the application. If not provided,
+                     will be determined from file location.
+        """
+        if app_path is None:
+            # Determine app path from this file's location
+            # This file is in src/mindswarm/services/agents/
+            app_path = Path(__file__).parent.parent.parent.parent.parent
+
+        self.app_path = app_path.resolve()
+        self.config_dir = self.app_path / "config"
+        # Legacy config directories removed - functionality now in runtime repositories
+        # Keeping minimal config_dir for basic operations
+
+        # Cache for loaded content
+        self._prompt_cache: dict[str, str] = {}
+        self._agent_config_cache: dict | None = None
+
+        # File watchers
+        self._observer: Any | None = None  # Using Any to avoid type alias issue
+        self._running = False
+
+        # Listeners for prompt changes
+        # Key: (category, name) tuple, Value: Set of callbacks
+        self._prompt_listeners: dict[tuple, set[Callable[[str], None]]] = {}
+
+        # Listeners for agent config changes
+        # Key: agent_id, Value: Set of callbacks
+        self._agent_config_listeners: dict[str, set[Callable[[dict], None]]] = {}
+
+        logger.info(f"PromptWatcher initialized with app path: {self.app_path}")
+
+    def start(self) -> None:
+        """Start watching for file changes."""
+        if self._running:
+            logger.warning("PromptWatcher already running")
+            return
+
+        self._observer = Observer()
+
+        # Legacy prompts config directory removed
+        # Prompt watching now handled by runtime repositories
+        logger.debug("Legacy prompts config directory watching disabled")
+
+        # Watch config directory
+        if self.config_dir.exists():
+            handler = PromptFileHandler(self._handle_file_change)
+            self._observer.schedule(handler, str(self.config_dir), recursive=True)
+            logger.info(f"Watching config directory: {self.config_dir}")
+        else:
+            logger.warning(f"Config directory not found: {self.config_dir}")
+
+        # Legacy tools config directory removed
+        # Tool watching now handled by runtime repositories
+        logger.debug("Legacy tools config directory watching disabled")
+
+        self._observer.start()
+        self._running = True
+        logger.info("PromptWatcher started")
+
+    def stop(self) -> None:
+        """Stop watching for file changes."""
+        if not self._running:
+            return
+
+        if self._observer:
+            self._observer.stop()
+            self._observer.join()
+            self._observer = None
+
+        self._running = False
+        logger.info("PromptWatcher stopped")
+
+    def _handle_file_change(self, file_path: str) -> None:
+        """
+        Handle a file change event.
+
+        Args:
+            file_path: Path to the changed file
+        """
+        # Legacy config directories removed - file watching now handled by runtime repositories
+        logger.debug(f"File change detected in legacy location: {file_path}")
+        logger.debug("Legacy config file watching disabled - use runtime repositories")
+
+    def _reload_agent_config(self) -> None:
+        """Reload all agent configurations from individual YAML files."""
+        try:
+            # Legacy agent config loading disabled
+            # Agent configs now loaded from runtime repositories
+            logger.debug("Legacy agent config loading disabled")
+            return
+
+        except Exception as e:
+            logger.error(f"❌ Failed to reload agent configs: {e}")
+
+    def _reload_shared_component(self, component_path: Path) -> None:
+        """
+        Reload a specific shared component YAML file.
+
+        Args:
+            component_path: Path to the shared component YAML file
+        """
+        try:
+            with open(component_path, encoding="utf-8") as f:
+                yaml_content = yaml.safe_load(f)
+
+            if not yaml_content or "content" not in yaml_content:
+                logger.error(
+                    f"Invalid shared component YAML format in {component_path}"
+                )
+                return
+
+            # Legacy shared component loading disabled
+            logger.debug(
+                f"Legacy shared component loading disabled for: {component_path}"
+            )
+            return
+
+        except Exception as e:
+            logger.error(f"❌ Failed to reload shared component {component_path}: {e}")
+
+    def _reload_agent_yaml(self, agent_path: Path) -> None:
+        """
+        Reload a specific YAML file from config/agents (agent config or shared component).
+
+        Args:
+            agent_path: Path to the YAML file in config/agents
+        """
+        try:
+            if not agent_path.exists():
+                logger.error(f"Agent YAML file not found: {agent_path}")
+                return
+
+            # Check if this is a shared component
+            if "shared" in agent_path.parts:
+                # Handle as a shared component
+                self._reload_shared_component(agent_path)
+                return
+
+            # Otherwise, it's an individual agent config
+            # Reload all agent configs to update the cache
+            self._reload_agent_config()
+            return
+
+        except Exception as e:
+            logger.error(f"❌ Failed to handle agent YAML change {agent_path}: {e}")
+
+    def _reload_prompt_yaml(self, prompt_path: Path) -> None:
+        """
+        Reload a specific YAML prompt file from config/prompts.
+
+        Args:
+            prompt_path: Path to the YAML prompt file
+        """
+        try:
+            if not prompt_path.exists():
+                logger.error(f"Prompt YAML file not found: {prompt_path}")
+                return
+
+            with open(prompt_path, encoding="utf-8") as f:
+                yaml_content = yaml.safe_load(f)
+
+            if not yaml_content or "content" not in yaml_content:
+                logger.error(f"Invalid prompt YAML format in {prompt_path}")
+                return
+
+            # Extract the actual prompt content
+            content = yaml_content["content"]
+
+            # Store in cache with relative path as key
+            cache_key = str(prompt_path.stem)  # Just use the filename without extension
+
+            logger.debug(f"Reloading YAML prompt file: {prompt_path}")
+            logger.debug(f"Cache key: {cache_key}")
+
+            # Check if content actually changed
+            old_content = self._prompt_cache.get(cache_key)
+            if old_content == content:
+                logger.debug(f"No actual change in {cache_key}")
+                return
+
+            self._prompt_cache[cache_key] = content
+            logger.info(f"✅ Reloaded YAML prompt: {cache_key}")
+
+            # Log first 100 chars of new content for debugging
+            preview = content[:100].replace("\n", " ")
+            if len(content) > 100:
+                preview += "..."
+            logger.debug(f"  Preview: {preview}")
+
+            # Notify listeners about the change
+            self._notify_prompt_change(cache_key, content)
+
+        except Exception as e:
+            logger.error(f"❌ Failed to reload prompt YAML {prompt_path}: {e}")
+
+    def _reload_tool_config(self, tool_config_path: Path) -> None:
+        """
+        Reload a specific tool configuration file.
+
+        Args:
+            tool_config_path: Path to the tool YAML file
+        """
+        try:
+            if not tool_config_path.exists():
+                logger.error(f"Tool config file not found: {tool_config_path}")
+                return
+
+            with open(tool_config_path, encoding="utf-8") as f:
+                content = f.read()
+
+            # Extract tool name from filename (e.g., read_file.yaml -> read_file)
+            tool_name = tool_config_path.stem
+            cache_key = f"tools/{tool_name}"
+
+            logger.debug(f"Reloading tool config: {tool_config_path}")
+            logger.debug(f"Tool cache key: {cache_key}")
+
+            # Check if content actually changed
+            old_content = self._prompt_cache.get(cache_key)
+            if old_content == content:
+                logger.debug(f"No actual change in tool config {tool_name}")
+                return
+
+            self._prompt_cache[cache_key] = content
+            logger.info(f"✅ Reloaded tool config: {tool_name}")
+
+            # Parse YAML to log what changed
+            try:
+                config = yaml.safe_load(content)
+                if config and "ai_prompt" in config:
+                    preview = config["ai_prompt"][:100].replace("\n", " ")
+                    if len(config["ai_prompt"]) > 100:
+                        preview += "..."
+                    logger.debug(f"  AI Prompt preview: {preview}")
+            except Exception as e:
+                logger.debug(f"Could not parse tool YAML for preview: {e}")
+
+            # Notify listeners about the change
+            self._notify_prompt_change(cache_key, content)
+
+        except Exception as e:
+            logger.error(f"❌ Failed to reload tool config {tool_config_path}: {e}")
+
+    def get_prompt(self, prompt_file: str) -> str | None:
+        """
+        Get a prompt from cache or load it.
+
+        Args:
+            prompt_file: Relative path to prompt file (e.g., "agents/ui")
+
+        Returns:
+            Prompt content or None if not found
+        """
+        # Remove any file extension if provided
+        if prompt_file.endswith(".yaml"):
+            prompt_file = prompt_file[:-5]
+        elif prompt_file.endswith(".yml"):
+            prompt_file = prompt_file[:-4]
+
+        # Check cache first
+        if prompt_file in self._prompt_cache:
+            return self._prompt_cache[prompt_file]
+
+        # Legacy YAML loading disabled - prompts now loaded from runtime repositories
+        logger.debug(f"Legacy prompt loading disabled for: {prompt_file}")
+        logger.debug("Prompts now loaded from runtime repositories")
+
+        return None
+
+    def get_agent_config(self) -> dict | None:
+        """
+        Get the current agent configuration.
+
+        Returns:
+            Agent configuration dict or None if not loaded
+        """
+        if self._agent_config_cache is None:
+            self._reload_agent_config()
+
+        return self._agent_config_cache
+
+    def __enter__(self) -> "PromptWatcher":
+        """Context manager entry."""
+        self.start()
+        return self
+
+    def __exit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc_val: BaseException | None,
+        exc_tb: object | None,
+    ) -> None:
+        """Context manager exit."""
+        self.stop()
+
+    def register_prompt_listener(
+        self, category: str, name: str, callback: Callable[[str], None]
+    ) -> None:
+        """
+        Register a callback to be notified when a specific prompt changes.
+
+        Args:
+            category: Prompt category (e.g., "agents")
+            name: Prompt name (e.g., "ui")
+            callback: Function to call with new prompt content
+        """
+        key = (category, name)
+        if key not in self._prompt_listeners:
+            self._prompt_listeners[key] = set()
+        self._prompt_listeners[key].add(callback)
+        logger.debug(f"Registered prompt listener for {category}/{name}")
+
+    def unregister_prompt_listener(
+        self, category: str, name: str, callback: Callable[[str], None]
+    ) -> None:
+        """
+        Unregister a prompt change callback.
+
+        Args:
+            category: Prompt category
+            name: Prompt name
+            callback: Callback to remove
+        """
+        key = (category, name)
+        if key in self._prompt_listeners:
+            self._prompt_listeners[key].discard(callback)
+            if not self._prompt_listeners[key]:
+                del self._prompt_listeners[key]
+            logger.debug(f"Unregistered prompt listener for {category}/{name}")
+
+    def register_agent_config_listener(
+        self, agent_id: str, callback: Callable[[dict], None]
+    ) -> None:
+        """
+        Register a callback to be notified when an agent's config changes.
+
+        Args:
+            agent_id: Agent ID (e.g., "ui")
+            callback: Function to call with new agent config
+        """
+        if agent_id not in self._agent_config_listeners:
+            self._agent_config_listeners[agent_id] = set()
+        self._agent_config_listeners[agent_id].add(callback)
+        logger.debug(f"Registered agent config listener for {agent_id}")
+
+    def unregister_agent_config_listener(
+        self, agent_id: str, callback: Callable[[dict], None]
+    ) -> None:
+        """
+        Unregister an agent config change callback.
+
+        Args:
+            agent_id: Agent ID
+            callback: Callback to remove
+        """
+        if agent_id in self._agent_config_listeners:
+            self._agent_config_listeners[agent_id].discard(callback)
+            if not self._agent_config_listeners[agent_id]:
+                del self._agent_config_listeners[agent_id]
+            logger.debug(f"Unregistered agent config listener for {agent_id}")
+
+    def _notify_prompt_change(self, cache_key: str, content: str) -> None:
+        """
+        Notify registered listeners about a prompt change.
+
+        Args:
+            cache_key: Relative path like "agents/ui"
+            content: New prompt content
+        """
+        # Parse cache key to get category and name
+        parts = cache_key.split("/")
+        if len(parts) >= 2:
+            category = parts[0]
+            name = parts[-1]
+
+            key = (category, name)
+            if key in self._prompt_listeners:
+                logger.info(
+                    f"🔔 Notifying {len(self._prompt_listeners[key])} listeners about {category}/{name} change"
+                )
+                for callback in list(
+                    self._prompt_listeners[key]
+                ):  # Copy to avoid modification during iteration
+                    try:
+                        callback(content)
+                    except Exception as e:
+                        logger.error(f"Error in prompt listener callback: {e}")
+
+    def _notify_agent_config_change(self) -> None:
+        """
+        Notify registered listeners about agent config changes.
+        """
+        if not self._agent_config_cache or "agents" not in self._agent_config_cache:
+            return
+
+        agents = self._agent_config_cache["agents"]
+        for agent_id, config in agents.items():
+            if agent_id in self._agent_config_listeners:
+                logger.info(
+                    f"🔔 Notifying {len(self._agent_config_listeners[agent_id])} listeners about {agent_id} config change"
+                )
+                for callback in list(
+                    self._agent_config_listeners[agent_id]
+                ):  # Copy to avoid modification during iteration
+                    try:
+                        callback(config)
+                    except Exception as e:
+                        logger.error(f"Error in agent config listener callback: {e}")
+
+
+# Global instance
+_prompt_watcher: PromptWatcher | None = None
+
+
+def get_prompt_watcher() -> PromptWatcher:
+    """Get the global prompt watcher instance."""
+    global _prompt_watcher
+    if _prompt_watcher is None:
+        _prompt_watcher = PromptWatcher()
+        _prompt_watcher.start()
+    return _prompt_watcher
+
+
+def stop_prompt_watcher() -> None:
+    """Stop the global prompt watcher."""
+    global _prompt_watcher
+    if _prompt_watcher:
+        _prompt_watcher.stop()
+        _prompt_watcher = None

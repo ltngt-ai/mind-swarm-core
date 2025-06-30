@@ -7,8 +7,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from mindswarm.core.logging import setup_logging
-from mindswarm.runtime import RuntimeLoader, RuntimeRegistry
+from mind_swarm.core.logging import setup_logging
+from mind_swarm.runtime import RuntimeLoader, RuntimeRegistry
 
 
 @pytest.fixture(scope="session", autouse=True)

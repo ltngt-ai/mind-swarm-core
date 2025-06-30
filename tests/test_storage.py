@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 from pydantic import BaseModel
-from mindswarm.storage import EnhancedJSONStorage, StorageKey, StorageScope
+from mind_swarm.storage import EnhancedJSONStorage, StorageKey, StorageScope
 
 
 class TestTask(BaseModel):

@@ -3,7 +3,7 @@
 from typing import Any
 
 import pytest
-from mindswarm.tools import get_tool_registry
+from mind_swarm.tools import get_tool_registry
 
 
 def create_mock_tool() -> dict[str, Any]:
@@ -171,7 +171,7 @@ class TestToolRegistrySingleton:
 
     def test_reset_instance(self):
         """Test resetting the singleton instance."""
-        from mindswarm.tools.tool_registry import ToolRegistry
+        from mind_swarm.tools.tool_registry import ToolRegistry
 
         # Get initial instance
         registry1 = get_tool_registry()

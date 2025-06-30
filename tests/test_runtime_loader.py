@@ -7,7 +7,7 @@ from typing import Any
 
 import pytest
 import yaml
-from mindswarm.runtime import LoadedComponent, RuntimeLoader
+from mind_swarm.runtime import LoadedComponent, RuntimeLoader
 
 
 class TestRuntimeLoader:

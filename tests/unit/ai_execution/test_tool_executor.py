@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from mindswarm.services.ai_execution.ai_config import AgentContext
-from mindswarm.services.ai_execution.tool_executor import ToolExecutor
+from mind_swarm.services.ai_execution.ai_config import AgentContext
+from mind_swarm.services.ai_execution.tool_executor import ToolExecutor
 
 
 class TestToolExecutor:

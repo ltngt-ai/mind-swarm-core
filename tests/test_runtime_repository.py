@@ -6,8 +6,8 @@ from datetime import datetime
 from pathlib import Path
 
 import pytest
-from mindswarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
-from mindswarm.runtime import RepositoryManager
+from mind_swarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
+from mind_swarm.runtime import RepositoryManager
 
 
 class TestRepositoryManager:

@@ -5,8 +5,8 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from mindswarm.services.ai_execution.stream_processor import StreamProcessor
-from mindswarm.services.ai_providers.base import AIStreamChunk
+from mind_swarm.services.ai_execution.stream_processor import StreamProcessor
+from mind_swarm.services.ai_providers.base import AIStreamChunk
 
 
 class TestStreamProcessor:

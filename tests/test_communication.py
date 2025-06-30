@@ -2,7 +2,7 @@
 Tests for the core communication system.
 """
 
-from mindswarm.core.communication import (
+from mind_swarm.core.communication import (
     Mail,
     MailError,
     MailErrorType,

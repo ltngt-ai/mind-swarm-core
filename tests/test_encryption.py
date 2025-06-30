@@ -5,7 +5,7 @@ Tests for storage encryption functionality.
 import os
 import pytest
 
-from mindswarm.storage.encryption import (
+from mind_swarm.storage.encryption import (
     EncryptedData,
     EncryptionService,
     decrypt_secret,

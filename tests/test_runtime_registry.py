@@ -1,8 +1,8 @@
 """Tests for runtime registry."""
 
 import pytest
-from mindswarm.core.exceptions import ComponentError
-from mindswarm.runtime import RuntimeRegistry
+from mind_swarm.core.exceptions import ComponentError
+from mind_swarm.runtime import RuntimeRegistry
 
 
 class TestRuntimeRegistry:
@@ -216,7 +216,7 @@ class TestRuntimeRegistry:
         """Test dependency validation."""
         # Register component with non-existent dependency
         # (This would normally fail, but we're testing validation)
-        from mindswarm.runtime.registry import ComponentRegistration
+        from mind_swarm.runtime.registry import ComponentRegistration
 
         registration = ComponentRegistration(
             id="agent:test",
