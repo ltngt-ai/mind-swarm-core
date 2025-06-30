@@ -20,6 +20,7 @@ from .exceptions import (
 from .interface import IStorage
 from .json_backend import EnhancedJSONStorage
 from .service import StorageService
+from .sqlite_backend import SQLiteStorage
 
 __all__ = [
     # Core types
@@ -35,6 +36,7 @@ __all__ = [
     "IStorage",
     # Implementations
     "EnhancedJSONStorage",
+    "SQLiteStorage",
     "StorageService",
     # Exceptions
     "StorageError",
