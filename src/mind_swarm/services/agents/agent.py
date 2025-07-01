@@ -859,7 +859,6 @@ class Agent:
                         f"🔥 Agent {self.agent_id} registered for prompt hot-reload: {category}/{name}"
                     )
 
-
         except Exception as e:
             logger.debug(f"Could not register for prompt hot-reload: {e}")
 

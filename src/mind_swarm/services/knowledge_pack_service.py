@@ -51,7 +51,9 @@ class RuntimeKnowledgePack:
 
         # Prerequisites
         if self.prerequisites:
-            content_parts.append(f"\n**Prerequisites:** {', '.join(self.prerequisites)}")
+            content_parts.append(
+                f"\n**Prerequisites:** {', '.join(self.prerequisites)}"
+            )
 
         # Provides
         if self.provides:
@@ -150,7 +152,9 @@ class KnowledgePackService:
         if examples_dir.exists():
             self._load_packs_from_directory(examples_dir, "runtime-examples")
 
-        logger.info(f"Loaded {len(self.packs)} runtime knowledge packs from {runtime_dir}")
+        logger.info(
+            f"Loaded {len(self.packs)} runtime knowledge packs from {runtime_dir}"
+        )
 
     def _load_packs_from_directory(self, directory: Path, source: str) -> None:
         """Load all YAML knowledge packs from a directory."""
@@ -159,7 +163,7 @@ class KnowledgePackService:
 
         for yaml_file in directory.glob("*.yaml"):
             try:
-                with open(yaml_file, encoding='utf-8') as f:
+                with open(yaml_file, encoding="utf-8") as f:
                     pack_data = yaml.safe_load(f)
 
                 if not pack_data or not isinstance(pack_data, dict):
@@ -182,7 +186,9 @@ class KnowledgePackService:
         """Load knowledge packs from a project directory."""
         knowledge_dir = project_path / ".mindswarm" / "knowledge"
         if knowledge_dir.exists():
-            self._load_packs_from_directory(knowledge_dir, f"project-{project_path.name}")
+            self._load_packs_from_directory(
+                knowledge_dir, f"project-{project_path.name}"
+            )
 
     def load_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
         """Load a specific knowledge pack by ID."""
@@ -196,7 +202,9 @@ class KnowledgePackService:
                 matching_packs.append(pack)
         return matching_packs
 
-    def get_packs_by_capabilities(self, capabilities: list[str]) -> list[RuntimeKnowledgePack]:
+    def get_packs_by_capabilities(
+        self, capabilities: list[str]
+    ) -> list[RuntimeKnowledgePack]:
         """Get knowledge packs that provide any of the specified capabilities."""
         matching_packs = []
         for pack in self.packs.values():
@@ -218,10 +226,10 @@ class KnowledgePackService:
         if include_universal_base:
             universal_packs = [
                 "agent-operating-fundamentals",
-                "tool-usage-guide", 
-                "basic-communication"
+                "tool-usage-guide",
+                "basic-communication",
             ]
-            
+
             for pack_id in universal_packs:
                 pack = self.load_pack(pack_id)
                 if pack:
@@ -233,7 +241,7 @@ class KnowledgePackService:
             # Also include the original mind_swarm-basics for backward compatibility during transition
             basics_pack = self.load_pack("mind_swarm-basics")
             if basics_pack:
-                context_parts.append("# Legacy MindSwarm Knowledge") 
+                context_parts.append("# Legacy MindSwarm Knowledge")
                 context_parts.append(basics_pack.to_prompt_content())
 
         # Add specific packs by ID
@@ -260,9 +268,8 @@ class KnowledgePackService:
         for pack in agent_specific_packs:
             # Avoid duplicates
             pack_already_included = (
-                (knowledge_pack_ids and pack.id in knowledge_pack_ids) or
-                (knowledge_tags and any(pack.has_tag(tag) for tag in knowledge_tags))
-            )
+                knowledge_pack_ids and pack.id in knowledge_pack_ids
+            ) or (knowledge_tags and any(pack.has_tag(tag) for tag in knowledge_tags))
             if not pack_already_included:
                 context_parts.append(f"\n# Agent Type Knowledge: {pack.name}")
                 context_parts.append(pack.to_prompt_content())

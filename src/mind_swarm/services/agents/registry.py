@@ -77,7 +77,7 @@ class AgentTypeInfo:
         None  # Path to static template (e.g., "agent_types/ui.j2")
     )
     dynamic_template: str | None = None  # Path to dynamic template for runtime changes
-    
+
     # Knowledge
     starter_pack: str | None = None  # Default starter pack for this agent type
 

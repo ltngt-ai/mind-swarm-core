@@ -741,25 +741,30 @@ class AgentManager:
 
             # Build list of knowledge pack IDs to load
             pack_ids = []
-            
+
             # First, check if agent_info has a default starter_pack
-            if hasattr(agent_info, 'starter_pack') and agent_info.starter_pack:
+            if hasattr(agent_info, "starter_pack") and agent_info.starter_pack:
                 pack_ids.append(agent_info.starter_pack)
                 logger.info(f"Using agent type starter pack: {agent_info.starter_pack}")
-            
+
             # Then add any additional packs specified in template_vars
             pack_ids_raw: Any = template_vars.get("knowledge_pack_ids", [])
             if isinstance(pack_ids_raw, str):
                 additional_packs = [pack_ids_raw]
             else:
                 additional_packs = pack_ids_raw
-            
+
             # Add additional packs to the list
             pack_ids.extend(additional_packs)
-            
+
             # Remove duplicates while preserving order
-            seen = set()
-            pack_ids = [x for x in pack_ids if not (x in seen or seen.add(x))]
+            seen: set[str] = set()
+            unique_pack_ids = []
+            for pack_id in pack_ids:
+                if pack_id not in seen:
+                    seen.add(pack_id)
+                    unique_pack_ids.append(pack_id)
+            pack_ids = unique_pack_ids
 
             for pack_id in pack_ids:
                 try:
@@ -798,7 +803,9 @@ class AgentManager:
                 and service is not None
             ):
                 # Get packs that provide capabilities for this agent type
-                agent_packs = service.get_packs_by_capabilities([agent_info.agent_type, "agents"])
+                agent_packs = service.get_packs_by_capabilities(
+                    [agent_info.agent_type, "agents"]
+                )
                 for pack in agent_packs:
                     pack_content = pack.to_prompt_content()
                     if pack_content not in knowledge_packs:
@@ -826,7 +833,11 @@ class AgentManager:
             template_dirs = []
             for runtime_path in runtime_paths:
                 # Convert string path to Path object
-                runtime_path = Path(runtime_path) if isinstance(runtime_path, str) else runtime_path
+                runtime_path = (
+                    Path(runtime_path)
+                    if isinstance(runtime_path, str)
+                    else runtime_path
+                )
                 template_dir = runtime_path / "templates"
                 if template_dir.exists():
                     template_dirs.append(template_dir)
