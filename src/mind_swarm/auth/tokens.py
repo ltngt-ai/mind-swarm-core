@@ -33,8 +33,8 @@ class TokenManager:
             )
 
         self.algorithm = "HS256"
-        self.access_token_expiry = timedelta(minutes=15)  # 15 minutes
-        self.refresh_token_expiry = timedelta(days=7)  # 7 days
+        self.access_token_expiry = timedelta(days=7)  # 7 days
+        self.refresh_token_expiry = timedelta(days=30)  # 30 days
 
     def generate_access_token(
         self, user_id: str, username: str, security_level: SecurityLevel
