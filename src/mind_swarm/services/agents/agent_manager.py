@@ -838,10 +838,7 @@ class AgentManager:
 
             template_engine = TemplateEngine(template_dirs)
 
-            # Add shared components to context
-            complete_vars["shared_components"] = getattr(
-                agent_info, "shared_components", []
-            )
+            # Add tool sets to context
             complete_vars["tool_sets"] = getattr(agent_info, "tool_sets", None)
             complete_vars["model_name"] = model_name
 
