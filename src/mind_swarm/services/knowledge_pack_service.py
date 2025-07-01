@@ -1,144 +1,177 @@
 """
 Knowledge Pack Service for MindSwarm.
 
-Manages structured knowledge content that can be injected into AI agent prompts.
+Loads and manages structured knowledge content from YAML files using the runtime schema.
+Supports both system knowledge (mind-swarm-runtime) and per-project knowledge.
 """
 
+import os
 from pathlib import Path
+from typing import Any
 
 import yaml
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.schemas.knowledge_pack import (
-    IndexPack,
-    KnowledgePack,
-    KnowledgePackSource,
-    KnowledgeSection,
-    QuickRule,
-)
 
 logger = get_logger(__name__)
 
 
+class RuntimeKnowledgePack:
+    """A knowledge pack loaded from runtime YAML schema."""
+
+    def __init__(self, data: dict[str, Any]) -> None:
+        """Initialize from YAML data."""
+        self.id = data.get("id", "unknown")
+        self.name = data.get("name", "Unnamed Pack")
+        self.description = data.get("description", "")
+        self.version = data.get("version", "1.0.0")
+        self.manifest = data.get("manifest", {})
+        self.tags = data.get("tags", [])
+        self.difficulty = data.get("difficulty", "beginner")
+        self.prerequisites = data.get("prerequisites", [])
+        self.metadata = data.get("metadata", {})
+        self.sections = data.get("sections", [])
+        self.references = data.get("references", {})
+        self.faq = data.get("faq", [])
+
+        # Extract manifest properties
+        self.provides = self.manifest.get("provides", [])
+        self.dependencies = self.manifest.get("dependencies", [])
+        self.trust_level = self.manifest.get("trust_level", "experimental")
+        self.size = self.manifest.get("size", "unknown")
+
+    def to_prompt_content(self) -> str:
+        """Convert the knowledge pack to prompt content."""
+        content_parts = []
+
+        # Title and description
+        content_parts.append(f"# {self.name}")
+        if self.description:
+            content_parts.append(f"{self.description}")
+
+        # Prerequisites
+        if self.prerequisites:
+            content_parts.append(f"\n**Prerequisites:** {', '.join(self.prerequisites)}")
+
+        # Provides
+        if self.provides:
+            content_parts.append(f"**Provides:** {', '.join(self.provides)}")
+
+        # Sections
+        for section in self.sections:
+            if isinstance(section, dict):
+                section_title = section.get("title", "Untitled Section")
+                section_content = section.get("content", "")
+                content_parts.append(f"\n## {section_title}")
+                content_parts.append(section_content)
+
+        # FAQ
+        if self.faq:
+            content_parts.append("\n## Frequently Asked Questions")
+            for faq_item in self.faq:
+                if isinstance(faq_item, dict):
+                    question = faq_item.get("question", "")
+                    answer = faq_item.get("answer", "")
+                    if question and answer:
+                        content_parts.append(f"\n**Q: {question}**")
+                        content_parts.append(f"A: {answer}")
+
+        # References
+        if self.references:
+            content_parts.append("\n## References")
+            for ref_name, ref_target in self.references.items():
+                content_parts.append(f"- {ref_name}: {ref_target}")
+
+        return "\n".join(content_parts)
+
+    def has_tag(self, tag: str) -> bool:
+        """Check if pack has a specific tag."""
+        return tag in self.tags
+
+    def has_capability(self, capability: str) -> bool:
+        """Check if pack provides a specific capability."""
+        return capability in self.provides
+
+
 class KnowledgePackService:
-    """Service for managing knowledge packs."""
+    """Service for managing runtime knowledge packs."""
 
     def __init__(self) -> None:
         """Initialize the knowledge pack service."""
-        self.packs: dict[str, KnowledgePack] = {}
-        self.index_packs: dict[str, IndexPack] = {}
+        self.packs: dict[str, RuntimeKnowledgePack] = {}
+        self.runtime_path: Path | None = None
         self.project_paths: set[Path] = set()
-        self._load_system_packs()
+        self._load_runtime_packs()
 
-    def _load_system_packs(self) -> None:
-        """Load system knowledge packs."""
-        # For now, create some basic system packs
-        basic_pack = KnowledgePack(
-            id="mindswarm_basics",
-            title="MindSwarm Basics",
-            summary="Basic knowledge about MindSwarm agent-first architecture",
-            source=KnowledgePackSource.SYSTEM,
-            tags=["system", "basics", "agent-first"],
-            categories=["system", "documentation"],
-            sections=[
-                KnowledgeSection(
-                    title="Agent-First Architecture",
-                    content="MindSwarm follows an agent-first architecture where everything is driven by intelligent AI agents with their own loops and context. Agents sleep when idle and wake only when mail arrives.",
-                ),
-                KnowledgeSection(
-                    title="Mail Communication",
-                    content="All agent communication happens via RFC2822-style mail protocol. Agents have mailboxes and send/receive mail explicitly.",
-                ),
-            ],
-            quick_rules=[
-                QuickRule(
-                    name="ONE Agent Pattern",
-                    content="Agents start IDLE, wake ONLY on mail, process, return to IDLE. No exceptions.",
-                ),
-                QuickRule(
-                    name="Mail-Only Communication",
-                    content="All communication uses mail protocol. No direct function calls between agents.",
-                ),
-            ],
-        )
+    def _find_runtime_directory(self) -> Path | None:
+        """Find the mind-swarm-runtime directory."""
+        # Start from current directory and work up
+        current = Path.cwd()
+        for parent in [current] + list(current.parents):
+            runtime_dir = parent / "mind-swarm-runtime"
+            if runtime_dir.exists() and (runtime_dir / "knowledge").exists():
+                return runtime_dir / "knowledge"
 
-        ui_pack = KnowledgePack(
-            id="ui_agent_knowledge",
-            title="UI Agent Knowledge",
-            summary="Knowledge specific to UI agents handling user interactions",
-            source=KnowledgePackSource.SYSTEM,
-            tags=["ui", "user-interaction", "websocket"],
-            categories=["ui", "agents"],
-            sections=[
-                KnowledgeSection(
-                    title="UI Agent Role",
-                    content="UI agents serve as bridges between WebSocket connections and the mail system. They handle user requests and coordinate with other agents.",
-                ),
-                KnowledgeSection(
-                    title="WebSocket Communication",
-                    content="UI agents receive mail from the WebSocket layer and can send responses back through the same channel.",
-                ),
-            ],
-            quick_rules=[
-                QuickRule(
-                    name="User Request Handling",
-                    content="Process user requests through mail and coordinate with appropriate agents",
-                ),
-                QuickRule(
-                    name="Response Formatting",
-                    content="Format responses appropriately for the UI layer",
-                ),
-            ],
-        )
+        # Try environment variable
+        runtime_env = os.environ.get("MINDSWARM_RUNTIME_PATH")
+        if runtime_env:
+            runtime_path = Path(runtime_env) / "knowledge"
+            if runtime_path.exists():
+                return runtime_path
 
-        self.packs[basic_pack.id] = basic_pack
-        self.packs[ui_pack.id] = ui_pack
+        return None
 
-        logger.info(f"Loaded {len(self.packs)} system knowledge packs")
+    def _load_runtime_packs(self) -> None:
+        """Load knowledge packs from the runtime directory."""
+        runtime_dir = self._find_runtime_directory()
+        if not runtime_dir:
+            logger.warning("Could not find mind-swarm-runtime/knowledge directory")
+            return
 
-    def load_pack(self, pack_id: str) -> KnowledgePack | None:
-        """Load a specific knowledge pack by ID."""
-        return self.packs.get(pack_id)
+        self.runtime_path = runtime_dir
 
-    def get_packs_by_tags(self, tags: list[str]) -> list[KnowledgePack]:
-        """Get knowledge packs that have any of the specified tags."""
-        matching_packs = []
-        for pack in self.packs.values():
-            if any(pack.has_tag(tag) for tag in tags):
-                matching_packs.append(pack)
-        return matching_packs
+        # Load core packs
+        core_dir = runtime_dir / "core"
+        if core_dir.exists():
+            self._load_packs_from_directory(core_dir, "runtime-core")
 
-    def get_packs_by_categories(self, categories: list[str]) -> list[KnowledgePack]:
-        """Get knowledge packs that belong to any of the specified categories."""
-        matching_packs = []
-        for pack in self.packs.values():
-            if any(pack.has_category(category) for category in categories):
-                matching_packs.append(pack)
-        return matching_packs
+        # Load specialized packs
+        specialized_dir = runtime_dir / "specialized"
+        if specialized_dir.exists():
+            self._load_packs_from_directory(specialized_dir, "runtime-specialized")
 
-    def get_index_pack_for_agent(self, agent_type: str) -> IndexPack | None:
-        """Get the index pack for a specific agent type."""
-        if agent_type in self.index_packs:
-            return self.index_packs[agent_type]
+        # Load starter packs
+        starter_packs_dir = runtime_dir / "starter-packs"
+        if starter_packs_dir.exists():
+            self._load_packs_from_directory(starter_packs_dir, "runtime-starter-packs")
 
-        # Create a default index pack for this agent type
-        available_knowledge = list(self.packs.keys())
-        index_pack = IndexPack(
-            id=f"{agent_type}_index",
-            agent_type=agent_type,
-            available_knowledge=available_knowledge,
-            tags=["index", agent_type],
-            sections=[
-                KnowledgeSection(
-                    title="Available Knowledge",
-                    content=f"Available knowledge packs: {', '.join(available_knowledge)}",
-                )
-            ],
-        )
+        # Load example packs
+        examples_dir = runtime_dir / "examples"
+        if examples_dir.exists():
+            self._load_packs_from_directory(examples_dir, "runtime-examples")
 
-        self.index_packs[agent_type] = index_pack
-        logger.info(f"Created index pack for agent type: {agent_type}")
-        return index_pack
+        logger.info(f"Loaded {len(self.packs)} runtime knowledge packs from {runtime_dir}")
+
+    def _load_packs_from_directory(self, directory: Path, source: str) -> None:
+        """Load all YAML knowledge packs from a directory."""
+        if not directory.exists():
+            return
+
+        for yaml_file in directory.glob("*.yaml"):
+            try:
+                with open(yaml_file, encoding='utf-8') as f:
+                    pack_data = yaml.safe_load(f)
+
+                if not pack_data or not isinstance(pack_data, dict):
+                    logger.warning(f"Invalid YAML structure in {yaml_file}")
+                    continue
+
+                pack = RuntimeKnowledgePack(pack_data)
+                self.packs[pack.id] = pack
+                logger.debug(f"Loaded knowledge pack '{pack.id}' from {yaml_file}")
+
+            except Exception as e:
+                logger.warning(f"Failed to load knowledge pack from {yaml_file}: {e}")
 
     def add_project_path(self, path: Path) -> None:
         """Add a project path for discovering project-specific knowledge packs."""
@@ -148,52 +181,90 @@ class KnowledgePackService:
     def _load_project_packs(self, project_path: Path) -> None:
         """Load knowledge packs from a project directory."""
         knowledge_dir = project_path / ".mindswarm" / "knowledge"
-        if not knowledge_dir.exists():
-            return
+        if knowledge_dir.exists():
+            self._load_packs_from_directory(knowledge_dir, f"project-{project_path.name}")
 
-        for pack_file in knowledge_dir.glob("*.yaml"):
-            try:
-                with open(pack_file) as f:
-                    pack_data = yaml.safe_load(f)
+    def load_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
+        """Load a specific knowledge pack by ID."""
+        return self.packs.get(pack_id)
 
-                pack = KnowledgePack.from_yaml_dict(pack_data)
-                pack.source = KnowledgePackSource.PROJECT
-                self.packs[pack.id] = pack
+    def get_packs_by_tags(self, tags: list[str]) -> list[RuntimeKnowledgePack]:
+        """Get knowledge packs that have any of the specified tags."""
+        matching_packs = []
+        for pack in self.packs.values():
+            if any(pack.has_tag(tag) for tag in tags):
+                matching_packs.append(pack)
+        return matching_packs
 
-                logger.info(f"Loaded project knowledge pack: {pack.id}")
-            except Exception as e:
-                logger.warning(f"Failed to load knowledge pack from {pack_file}: {e}")
+    def get_packs_by_capabilities(self, capabilities: list[str]) -> list[RuntimeKnowledgePack]:
+        """Get knowledge packs that provide any of the specified capabilities."""
+        matching_packs = []
+        for pack in self.packs.values():
+            if any(pack.has_capability(capability) for capability in capabilities):
+                matching_packs.append(pack)
+        return matching_packs
 
     def create_agent_knowledge_context(
         self,
         agent_type: str,
         knowledge_pack_ids: list[str] | None = None,
         knowledge_tags: list[str] | None = None,
-        skip_index_pack: bool = False,
+        include_universal_base: bool = True,
     ) -> str:
         """Create knowledge context for an agent."""
         context_parts = []
 
-        # Add index pack unless skipped
-        if not skip_index_pack:
-            index_pack = self.get_index_pack_for_agent(agent_type)
-            if index_pack:
-                context_parts.append("# Available Knowledge")
-                context_parts.append(index_pack.to_prompt_content())
+        # Add universal base knowledge that ALL agents should have
+        if include_universal_base:
+            universal_packs = [
+                "agent-operating-fundamentals",
+                "tool-usage-guide", 
+                "basic-communication"
+            ]
+            
+            for pack_id in universal_packs:
+                pack = self.load_pack(pack_id)
+                if pack:
+                    context_parts.append(f"# Universal: {pack.name}")
+                    context_parts.append(pack.to_prompt_content())
+                else:
+                    logger.warning(f"Universal knowledge pack '{pack_id}' not found")
+
+            # Also include the original mind_swarm-basics for backward compatibility during transition
+            basics_pack = self.load_pack("mind_swarm-basics")
+            if basics_pack:
+                context_parts.append("# Legacy MindSwarm Knowledge") 
+                context_parts.append(basics_pack.to_prompt_content())
 
         # Add specific packs by ID
         if knowledge_pack_ids:
             for pack_id in knowledge_pack_ids:
                 pack = self.load_pack(pack_id)
                 if pack:
-                    context_parts.append(f"\n# Knowledge Pack: {pack.title}")
+                    context_parts.append(f"\n# Knowledge Pack: {pack.name}")
                     context_parts.append(pack.to_prompt_content())
+                else:
+                    logger.warning(f"Knowledge pack '{pack_id}' not found")
 
         # Add packs by tags
         if knowledge_tags:
             tagged_packs = self.get_packs_by_tags(knowledge_tags)
             for pack in tagged_packs:
-                context_parts.append(f"\n# Knowledge Pack: {pack.title}")
+                # Avoid duplicates
+                if not knowledge_pack_ids or pack.id not in knowledge_pack_ids:
+                    context_parts.append(f"\n# Knowledge Pack: {pack.name}")
+                    context_parts.append(pack.to_prompt_content())
+
+        # Add agent-type specific knowledge
+        agent_specific_packs = self.get_packs_by_capabilities([agent_type, "agents"])
+        for pack in agent_specific_packs:
+            # Avoid duplicates
+            pack_already_included = (
+                (knowledge_pack_ids and pack.id in knowledge_pack_ids) or
+                (knowledge_tags and any(pack.has_tag(tag) for tag in knowledge_tags))
+            )
+            if not pack_already_included:
+                context_parts.append(f"\n# Agent Type Knowledge: {pack.name}")
                 context_parts.append(pack.to_prompt_content())
 
         return "\n".join(context_parts)
@@ -205,6 +276,20 @@ class KnowledgePackService:
     def list_pack_ids(self) -> list[str]:
         """Get a list of all pack IDs."""
         return list(self.packs.keys())
+
+    def list_packs_info(self) -> list[dict[str, Any]]:
+        """Get basic info about all packs."""
+        return [
+            {
+                "id": pack.id,
+                "name": pack.name,
+                "description": pack.description,
+                "tags": pack.tags,
+                "provides": pack.provides,
+                "trust_level": pack.trust_level,
+            }
+            for pack in self.packs.values()
+        ]
 
 
 # Global service instance
