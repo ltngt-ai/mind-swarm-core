@@ -138,7 +138,7 @@ class AgentResurrectionService:
         # PM gets it from ROOT, TM from PM, team members from their TM
         if agent_type == "project_manager":
             from_address = (
-                "ROOT@00000000-0000-0000-0000-000000000000.local.mind-swarm.ai"
+                "ROOT@00000000-0000-0000-0000-000000000000.local.mind_swarm.ai"
             )
             sender_role = "ROOT (System Agent)"
         elif agent_type == "task_manager":
@@ -289,7 +289,7 @@ This resurrection notice is from: {sender_role}
         task_list = "\n".join([f"- Task ID: {tid}" for tid in task_ids])
 
         restoration_mail = Mail(
-            from_address="system@system.local.mind-swarm.ai",
+            from_address="system@system.local.mind_swarm.ai",
             to_address=tm_email,
             subject="Restored Task Assignments",
             body=f"""Your task assignments have been restored after resurrection.

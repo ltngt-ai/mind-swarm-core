@@ -214,13 +214,13 @@ class UIAgent:
             if event_service:
                 # Subscribe to project events
                 event_service.subscribe(
-                    user_email, "project.created@events.local.mind-swarm.ai"
+                    user_email, "project.created@events.local.mind_swarm.ai"
                 )
                 event_service.subscribe(
-                    user_email, "project.updated@events.local.mind-swarm.ai"
+                    user_email, "project.updated@events.local.mind_swarm.ai"
                 )
                 event_service.subscribe(
-                    user_email, "project.deleted@events.local.mind-swarm.ai"
+                    user_email, "project.deleted@events.local.mind_swarm.ai"
                 )
 
                 logger.info(f"Subscribed {user_email} to project events")
@@ -267,7 +267,7 @@ class UIAgent:
             target_email = mail.to_address
 
             # If the to_address is the generic UI agent address, we need to route to the user's specific UI agent
-            if target_email == "ui-agent@ui_agents.local.mind-swarm.ai":
+            if target_email == "ui-agent@ui_agents.local.mind_swarm.ai":
                 # Get or create UI Agent AI for this user
                 ui_agent_email = await self._get_or_create_ui_agent(user_email)
                 if not ui_agent_email:

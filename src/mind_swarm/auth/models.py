@@ -30,7 +30,7 @@ class User:
     username: str = ""  # Username for login (often looks like email)
     password_hash: str = ""
     system_email: str = (
-        ""  # MindSwarm mailbox address (e.g. user-123@external.local.mind-swarm.ai)
+        ""  # MindSwarm mailbox address (e.g. user-123@external.local.mind_swarm.ai)
     )
     security_level: SecurityLevel = SecurityLevel.USER
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))

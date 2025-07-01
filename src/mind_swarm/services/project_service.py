@@ -46,7 +46,7 @@ class Project:
             "description": self.description,
             "is_system": self.is_system,
             "settings": self.settings,
-            # NOTE: agents data is NOT persisted in registry - it belongs in project's .mind-swarm folder
+            # NOTE: agents data is NOT persisted in registry - it belongs in project's .mind_swarm folder
         }
 
 
@@ -56,7 +56,7 @@ class ProjectService:
     # System project ID - well-known constant
     SYSTEM_PROJECT_ID = "00000000-0000-0000-0000-000000000000"
 
-    def __init__(self, data_dir: str = "~/.mind-swarm/data"):
+    def __init__(self, data_dir: str = "~/.mind_swarm/data"):
         """Initialize project service with data directory."""
         self.data_dir = Path(data_dir).expanduser()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -161,10 +161,10 @@ class ProjectService:
             Project if successful, None if failed
         """
         project_path = Path(path).expanduser().resolve()
-        project_json_path = project_path / ".mind-swarm" / "project.json"
+        project_json_path = project_path / ".mind_swarm" / "project.json"
 
         if not project_json_path.exists():
-            logger.error(f"No .mind-swarm/project.json found at {path}")
+            logger.error(f"No .mind_swarm/project.json found at {path}")
             return None
 
         try:
@@ -256,7 +256,7 @@ class ProjectService:
     def update_agent_registry(
         self, project_id: str, agent_type: str, agent_data: dict[str, Any]
     ) -> None:
-        """Update the agent registry for a project - stores in PROJECT'S .mind-swarm folder.
+        """Update the agent registry for a project - stores in PROJECT'S .mind_swarm folder.
 
         Args:
             project_id: Project ID
@@ -275,10 +275,10 @@ class ProjectService:
             )
             return
 
-        # Store agent data in the PROJECT'S .mind-swarm folder, not server registry
+        # Store agent data in the PROJECT'S .mind_swarm folder, not server registry
         try:
             project_path = Path(project.path)
-            mindswarm_dir = project_path / ".mind-swarm"
+            mindswarm_dir = project_path / ".mind_swarm"
             mindswarm_dir.mkdir(parents=True, exist_ok=True)
 
             agents_file = mindswarm_dir / "agents.json"
@@ -315,7 +315,7 @@ class ProjectService:
             )
 
     def get_project_agents(self, project_id: str) -> dict[str, Any]:
-        """Get all agents registered for a project - reads from PROJECT'S .mind-swarm folder.
+        """Get all agents registered for a project - reads from PROJECT'S .mind_swarm folder.
 
         Returns:
             Dictionary of agent registries by type
@@ -324,10 +324,10 @@ class ProjectService:
         if not project:
             return {}
 
-        # Read agents data from PROJECT'S .mind-swarm/agents.json
+        # Read agents data from PROJECT'S .mind_swarm/agents.json
         try:
             project_path = Path(project.path)
-            agents_file = project_path / ".mind-swarm" / "agents.json"
+            agents_file = project_path / ".mind_swarm" / "agents.json"
 
             if agents_file.exists():
                 with open(agents_file) as f:
@@ -340,32 +340,27 @@ class ProjectService:
             return {}
 
     def _initialize_project_directory(self, project: Project) -> None:
-        """Initialize .mind-swarm directory structure for a project."""
+        """Initialize .mind_swarm directory structure for a project."""
         project_path = Path(project.path)
         # Ensure the project directory itself exists
         project_path.mkdir(parents=True, exist_ok=True)
 
-        mindswarm_dir = project_path / ".mind-swarm"
+        mindswarm_dir = project_path / ".mind_swarm"
         mindswarm_dir.mkdir(parents=True, exist_ok=True)
-
-        # Create subdirectories
-        (mindswarm_dir / "tasks").mkdir(exist_ok=True)
-        (mindswarm_dir / "agents").mkdir(exist_ok=True)
-        (mindswarm_dir / "logs").mkdir(exist_ok=True)
 
         # Write project.json
         self._update_project_json(project)
 
     def _update_project_json(self, project: Project) -> None:
         """Update the project.json file in the project directory."""
-        project_json_path = Path(project.path) / ".mind-swarm" / "project.json"
+        project_json_path = Path(project.path) / ".mind_swarm" / "project.json"
 
         try:
             project_data = {
                 "id": project.id,
                 "name": project.name,
                 "path": project.path,
-                "mindswarm_path": str(Path(project.path) / ".mind-swarm"),
+                "mindswarm_path": str(Path(project.path) / ".mind_swarm"),
                 "created_at": project.created_at.isoformat(),
                 "last_accessed_at": project.last_accessed_at.isoformat(),
                 "description": project.description,

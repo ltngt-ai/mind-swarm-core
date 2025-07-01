@@ -262,7 +262,7 @@ class MindSwarmServer:
                                 response = {
                                     "type": "identity_confirmed",
                                     "email_address": email_address,
-                                    "auth_agent_email": "AUTH@00000000-0000-0000-0000-000000000000.local.mind-swarm.ai",
+                                    "auth_agent_email": "AUTH@00000000-0000-0000-0000-000000000000.local.mind_swarm.ai",
                                     "connection_id": connection_id,
                                     "authenticated": False,
                                 }
@@ -332,7 +332,7 @@ class MindSwarmServer:
                         mail_dict = message.get("mail", {})
                         headers = mail_dict.get("headers", {})
                         to_address = headers.get("To", "")
-                        auth_agent_address = "AUTH@00000000-0000-0000-0000-000000000000.local.mind-swarm.ai"
+                        auth_agent_address = "AUTH@00000000-0000-0000-0000-000000000000.local.mind_swarm.ai"
 
                         # Allow auth requests without identity
                         if not email_address and to_address != auth_agent_address:

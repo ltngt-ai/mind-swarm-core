@@ -7,13 +7,18 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 
 import asyncio
 import pathlib
+import uuid
+
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from enum import Enum
 from pathlib import Path
 from typing import Any
 
+from mind_swarm.services.ai_execution.ai_loop import AILoop
+from mind_swarm.services.ai_execution.ai_loop_manager import AILoopManager
 from mind_swarm.context.agent_context import AgentContext
+from mind_swarm.context.unified_context import UnifiedContext
 from mind_swarm.core.communication.mail_result import MailError, MailSuccess
 from mind_swarm.core.communication.mailbox import (
     Mail,
@@ -22,14 +27,12 @@ from mind_swarm.core.communication.mailbox import (
     make_email_address,
     parse_email_address,
 )
+
 from mind_swarm.core.logging import get_logger, get_narrative_logger
 from mind_swarm.core.model_capabilities import has_quirk
 from mind_swarm.services.agents.agent import Agent
-
-# Legacy prompt system removed - now using TemplateEngine directly
+from mind_swarm.services.agents.template_registry import AgentTemplateRegistry
 from mind_swarm.services.agents.registry import AgentRegistry
-from mind_swarm.services.ai_execution.ai_loop import AILoop
-from mind_swarm.services.ai_execution.ai_loop_manager import AILoopManager
 from mind_swarm.tools.tool_registry import get_tool_registry
 
 logger = get_logger(__name__)
@@ -112,12 +115,8 @@ class AgentManager:
             f"Loaded {len(self.agent_registry._agent_types)} agent types from runtime"
         )
 
-        # Template registry for MindSwarm pattern
-        from mind_swarm.services.agents.template_registry import AgentTemplateRegistry
-
         self.template_registry = AgentTemplateRegistry(self.agent_registry)
 
-        # Tool registry for agent tools
         self.tool_registry = get_tool_registry()
 
         # Runtime loader for hot reload support
@@ -145,7 +144,7 @@ class AgentManager:
         """Resolve an email address to its session.
 
         Args:
-            email_address: Email like 'agent-51@project.local.mind-swarm.ai'
+            email_address: Email like 'agent-51@project.local.mind_swarm.ai'
 
         Returns:
             AgentSession if found, None otherwise
@@ -186,17 +185,14 @@ class AgentManager:
         self,
         project_id: str,
         agent_type: str | None = None,
-        instance_id: str | None = None,
         agent_id: str | None = None,
         name: str | None = None,
-        aliases: set[str] | None = None,
         initial_mail: Mail | None = None,
         template_vars: dict[str, str] | None = None,
     ) -> AgentSession:
         """Create a new agent in IDLE state.
 
         AGENT PATTERN: Agents are ALWAYS created in IDLE state.
-        NO initial prompts, NO auto-start, NO state changes.
         If you want the agent to do something, send it mail via initial_mail.
 
         Args:
@@ -205,7 +201,6 @@ class AgentManager:
             instance_id: Optional instance ID
             agent_id: Optional agent ID (defaults to instance_id)
             name: Optional agent name
-            aliases: Optional set of aliases
             initial_mail: Optional mail to send after creation
 
         Returns:
@@ -213,11 +208,7 @@ class AgentManager:
         """
         # Generate agent_id if not provided
         if not agent_id:
-            if instance_id:
-                agent_id = instance_id
-            elif agent_type:
-                import uuid
-
+            if agent_type:
                 agent_id = f"{agent_type}_{uuid.uuid4().hex[:8]}"
             else:
                 raise ValueError(
@@ -330,7 +321,6 @@ class AgentManager:
                 "email": make_email_address(agent_id, project_id),
                 "agent_type": agent_type or agent_info.agent_type,
                 "template_id": agent_info.agent_type,
-                "instance_id": instance_id or agent_id,
             },
         )
 
@@ -348,7 +338,6 @@ class AgentManager:
             metadata={
                 "agent_type": agent_type or agent_info.agent_type,
                 "template_id": agent_info.agent_type,
-                "instance_id": instance_id or agent_id,
                 "created_at": session.metadata.get("created_at"),
             },
         )
@@ -377,8 +366,7 @@ class AgentManager:
                     "agent_type": agent_type or agent_info.agent_type,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "state": session.state.value,
-                    "template_id": agent_info.agent_type,
-                    "instance_id": instance_id or agent_id,
+                    "template_id": agent_info.agent_type
                 }
 
                 project_service.update_agent_registry(
@@ -389,8 +377,6 @@ class AgentManager:
                 )
         except Exception as e:
             logger.warning(f"Could not update project agent registry: {e}")
-
-        # Old alias-based registry removed - using email addresses only
 
         # Log the system prompt for complete transparency
         narrative_logger = get_narrative_logger()
@@ -460,7 +446,6 @@ class AgentManager:
                 from mind_swarm.context.context_size_manager import (
                     get_context_size_manager,
                 )
-                from mind_swarm.context.unified_context import UnifiedContext
 
                 # Check if we have a UnifiedContext (newer agents)
                 if hasattr(context, "_context") and isinstance(
@@ -699,7 +684,7 @@ class AgentManager:
             "agent_email": (
                 make_email_address(agent_id, project_id)
                 if agent_id and project_id
-                else "unknown@local.mind-swarm.ai"
+                else "unknown@local.mind_swarm.ai"
             ),
         }
 
@@ -1186,7 +1171,7 @@ class AgentManager:
 
         # Send resume notification mail to the agent
         resume_mail = Mail(
-            from_address="context_manager@system.local.mind-swarm.ai",
+            from_address="context_manager@system.local.mind_swarm.ai",
             to_address=make_email_address(agent_id, project_id),
             subject="Context Management Complete",
             body=f"Your context has been optimized during the pause. Reason for pause: {pause_reason}. You may now continue with your tasks.",
