@@ -99,7 +99,7 @@ class ComponentValidator:
                 "ai_config": {"type": "object"},
                 "static_template": {"type": "string"},
                 "dynamic_template": {"type": "string"},
-                "shared_components": {"type": "array", "items": {"type": "string"}},
+                "starter_pack": {"type": "string"},
                 "context_management": {"type": "object"},
                 "metadata": {"type": "object"},
             },

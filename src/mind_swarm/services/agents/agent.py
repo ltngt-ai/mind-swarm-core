@@ -859,30 +859,6 @@ class Agent:
                         f"🔥 Agent {self.agent_id} registered for prompt hot-reload: {category}/{name}"
                     )
 
-                    # Also register for shared component changes
-                    # Get list of shared components from prompt system if available
-                    try:
-                        from mind_swarm.services.agents.agent_manager import (
-                            get_agent_manager,
-                        )
-
-                        agent_manager = get_agent_manager()
-                        if agent_manager and hasattr(agent_manager, "prompt_system"):
-                            shared_components = (
-                                agent_manager.prompt_system.get_available_components()
-                            )
-                            for component in shared_components:
-                                watcher.register_prompt_listener(
-                                    category="shared",
-                                    name=component,
-                                    callback=self._on_prompt_changed,
-                                )
-                            logger.info(
-                                f"🔥 Agent {self.agent_id} registered for {len(shared_components)} shared component updates"
-                            )
-                    except Exception as e:
-                        logger.debug(f"Could not register for shared components: {e}")
-
         except Exception as e:
             logger.debug(f"Could not register for prompt hot-reload: {e}")
 

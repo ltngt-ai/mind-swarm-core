@@ -739,12 +739,32 @@ class AgentManager:
 
                 service.add_project_path(Path(template_vars["project_path"]))
 
-            # Load specific packs if IDs provided
+            # Build list of knowledge pack IDs to load
+            pack_ids = []
+
+            # First, check if agent_info has a default starter_pack
+            if hasattr(agent_info, "starter_pack") and agent_info.starter_pack:
+                pack_ids.append(agent_info.starter_pack)
+                logger.info(f"Using agent type starter pack: {agent_info.starter_pack}")
+
+            # Then add any additional packs specified in template_vars
             pack_ids_raw: Any = template_vars.get("knowledge_pack_ids", [])
             if isinstance(pack_ids_raw, str):
-                pack_ids = [pack_ids_raw]
+                additional_packs = [pack_ids_raw]
             else:
-                pack_ids = pack_ids_raw
+                additional_packs = pack_ids_raw
+
+            # Add additional packs to the list
+            pack_ids.extend(additional_packs)
+
+            # Remove duplicates while preserving order
+            seen: set[str] = set()
+            unique_pack_ids = []
+            for pack_id in pack_ids:
+                if pack_id not in seen:
+                    seen.add(pack_id)
+                    unique_pack_ids.append(pack_id)
+            pack_ids = unique_pack_ids
 
             for pack_id in pack_ids:
                 try:
@@ -776,19 +796,23 @@ class AgentManager:
                             f"Loaded tagged pack '{pack.id}' for agent {agent_id}"
                         )
 
-            # Check for agent-specific index pack (unless disabled)
+            # Load agent-type specific knowledge (unless disabled)
             if (
                 agent_info.agent_type
-                and not template_vars.get("skip_index_pack")
+                and not template_vars.get("skip_agent_knowledge")
                 and service is not None
             ):
-                index_pack = service.get_index_pack_for_agent(agent_info.agent_type)
-                if index_pack and index_pack.to_prompt_content() not in knowledge_packs:
-                    # Add index pack at the beginning for easier navigation
-                    knowledge_packs.insert(0, index_pack.to_prompt_content())
-                    logger.info(
-                        f"Loaded index pack for agent type '{agent_info.agent_type}'"
-                    )
+                # Get packs that provide capabilities for this agent type
+                agent_packs = service.get_packs_by_capabilities(
+                    [agent_info.agent_type, "agents"]
+                )
+                for pack in agent_packs:
+                    pack_content = pack.to_prompt_content()
+                    if pack_content not in knowledge_packs:
+                        knowledge_packs.insert(0, pack_content)
+                        logger.info(
+                            f"Loaded agent-specific pack '{pack.id}' for agent type '{agent_info.agent_type}'"
+                        )
 
             # Extract project/task rules if provided
             project_rules = template_vars.get("project_rules")
@@ -808,6 +832,12 @@ class AgentManager:
             runtime_paths = self.config.get("runtime_paths", [])
             template_dirs = []
             for runtime_path in runtime_paths:
+                # Convert string path to Path object
+                runtime_path = (
+                    Path(runtime_path)
+                    if isinstance(runtime_path, str)
+                    else runtime_path
+                )
                 template_dir = runtime_path / "templates"
                 if template_dir.exists():
                     template_dirs.append(template_dir)
@@ -819,10 +849,7 @@ class AgentManager:
 
             template_engine = TemplateEngine(template_dirs)
 
-            # Add shared components to context
-            complete_vars["shared_components"] = getattr(
-                agent_info, "shared_components", []
-            )
+            # Add tool sets to context
             complete_vars["tool_sets"] = getattr(agent_info, "tool_sets", None)
             complete_vars["model_name"] = model_name
 

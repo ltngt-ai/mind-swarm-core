@@ -1,6 +1,5 @@
 """
 Project service layer for managing projects directly.
-Replaces WorkspaceService - projects are now first-class entities.
 """
 
 import json
@@ -47,17 +46,17 @@ class Project:
             "description": self.description,
             "is_system": self.is_system,
             "settings": self.settings,
-            # NOTE: agents data is NOT persisted in registry - it belongs in project's .mindswarm folder
+            # NOTE: agents data is NOT persisted in registry - it belongs in project's .mind-swarm folder
         }
 
 
 class ProjectService:
-    """Service for managing projects directly without workspace layer."""
+    """Service for managing projects."""
 
     # System project ID - well-known constant
     SYSTEM_PROJECT_ID = "00000000-0000-0000-0000-000000000000"
 
-    def __init__(self, data_dir: str = "~/.mindswarm/data"):
+    def __init__(self, data_dir: str = "~/.mind-swarm/data"):
         """Initialize project service with data directory."""
         self.data_dir = Path(data_dir).expanduser()
         self.data_dir.mkdir(parents=True, exist_ok=True)
@@ -162,10 +161,10 @@ class ProjectService:
             Project if successful, None if failed
         """
         project_path = Path(path).expanduser().resolve()
-        project_json_path = project_path / ".mindswarm" / "project.json"
+        project_json_path = project_path / ".mind-swarm" / "project.json"
 
         if not project_json_path.exists():
-            logger.error(f"No .mindswarm/project.json found at {path}")
+            logger.error(f"No .mind-swarm/project.json found at {path}")
             return None
 
         try:
@@ -257,7 +256,7 @@ class ProjectService:
     def update_agent_registry(
         self, project_id: str, agent_type: str, agent_data: dict[str, Any]
     ) -> None:
-        """Update the agent registry for a project - stores in PROJECT'S .mindswarm folder.
+        """Update the agent registry for a project - stores in PROJECT'S .mind-swarm folder.
 
         Args:
             project_id: Project ID
@@ -276,10 +275,10 @@ class ProjectService:
             )
             return
 
-        # Store agent data in the PROJECT'S .mindswarm folder, not server registry
+        # Store agent data in the PROJECT'S .mind-swarm folder, not server registry
         try:
             project_path = Path(project.path)
-            mindswarm_dir = project_path / ".mindswarm"
+            mindswarm_dir = project_path / ".mind-swarm"
             mindswarm_dir.mkdir(parents=True, exist_ok=True)
 
             agents_file = mindswarm_dir / "agents.json"
@@ -316,7 +315,7 @@ class ProjectService:
             )
 
     def get_project_agents(self, project_id: str) -> dict[str, Any]:
-        """Get all agents registered for a project - reads from PROJECT'S .mindswarm folder.
+        """Get all agents registered for a project - reads from PROJECT'S .mind-swarm folder.
 
         Returns:
             Dictionary of agent registries by type
@@ -325,10 +324,10 @@ class ProjectService:
         if not project:
             return {}
 
-        # Read agents data from PROJECT'S .mindswarm/agents.json
+        # Read agents data from PROJECT'S .mind-swarm/agents.json
         try:
             project_path = Path(project.path)
-            agents_file = project_path / ".mindswarm" / "agents.json"
+            agents_file = project_path / ".mind-swarm" / "agents.json"
 
             if agents_file.exists():
                 with open(agents_file) as f:
@@ -341,12 +340,12 @@ class ProjectService:
             return {}
 
     def _initialize_project_directory(self, project: Project) -> None:
-        """Initialize .mindswarm directory structure for a project."""
+        """Initialize .mind-swarm directory structure for a project."""
         project_path = Path(project.path)
         # Ensure the project directory itself exists
         project_path.mkdir(parents=True, exist_ok=True)
 
-        mindswarm_dir = project_path / ".mindswarm"
+        mindswarm_dir = project_path / ".mind-swarm"
         mindswarm_dir.mkdir(parents=True, exist_ok=True)
 
         # Create subdirectories
@@ -359,14 +358,14 @@ class ProjectService:
 
     def _update_project_json(self, project: Project) -> None:
         """Update the project.json file in the project directory."""
-        project_json_path = Path(project.path) / ".mindswarm" / "project.json"
+        project_json_path = Path(project.path) / ".mind-swarm" / "project.json"
 
         try:
             project_data = {
                 "id": project.id,
                 "name": project.name,
                 "path": project.path,
-                "mindswarm_path": str(Path(project.path) / ".mindswarm"),
+                "mindswarm_path": str(Path(project.path) / ".mind-swarm"),
                 "created_at": project.created_at.isoformat(),
                 "last_accessed_at": project.last_accessed_at.isoformat(),
                 "description": project.description,
@@ -380,47 +379,3 @@ class ProjectService:
 
         except Exception as e:
             logger.error(f"Failed to update project.json for {project.id}: {e}")
-
-    def migrate_from_workspaces(self, workspaces_file: Path) -> None:
-        """Migrate projects from old workspace system.
-
-        Args:
-            workspaces_file: Path to workspaces.json file
-        """
-        if not workspaces_file.exists():
-            logger.info("No workspaces.json to migrate")
-            return
-
-        try:
-            with open(workspaces_file) as f:
-                workspaces_data = json.load(f)
-
-            migrated = 0
-            for workspace_id, workspace_data in workspaces_data.items():
-                workspace_name = workspace_data.get("name", "Unknown")
-                project_paths = workspace_data.get("project_paths", [])
-
-                for project_path in project_paths:
-                    project = self.import_project(project_path)
-                    if project:
-                        # Add workspace info to project metadata for UI migration
-                        if "migration_info" not in project.settings:
-                            project.settings["migration_info"] = {}
-                        project.settings["migration_info"][
-                            "workspace_id"
-                        ] = workspace_id
-                        project.settings["migration_info"][
-                            "workspace_name"
-                        ] = workspace_name
-                        migrated += 1
-
-            self._save_projects()
-            logger.info(f"Migrated {migrated} projects from workspaces")
-
-            # Rename old file to indicate migration complete
-            backup_path = workspaces_file.with_suffix(".json.migrated")
-            workspaces_file.rename(backup_path)
-            logger.info(f"Renamed {workspaces_file} to {backup_path}")
-
-        except Exception as e:
-            logger.error(f"Failed to migrate workspaces: {e}")
