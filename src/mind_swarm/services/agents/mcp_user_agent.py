@@ -214,7 +214,7 @@ class MCPUserAgent(Agent):
 
         Routes to project speaker by default (or project_manager as fallback).
         In the future, this could use more sophisticated routing logic.
-        
+
         Args:
             tool_name: Name of the tool being called (currently unused)
             arguments: Tool arguments (currently unused)

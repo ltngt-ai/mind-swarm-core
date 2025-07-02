@@ -468,7 +468,7 @@ class AgentManager:
         """Log model configuration for transparency."""
         # Note: agent_info and name are passed but currently not used
         # They're part of the standard interface for system registration
-        
+
         # Extract model configuration from ai_loop
         model_name = None
         generation_params = {}

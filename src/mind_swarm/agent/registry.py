@@ -68,7 +68,9 @@ class AgentTypeInfo:
 
     # Capabilities
     tool_sets: list[str] | None = None  # Tool sets from /tools directory
-    tags: list[str] | None = None  # Tags for categorizing agents (e.g., 'project_council')
+    tags: list[
+        str
+    ] | None = None  # Tags for categorizing agents (e.g., 'project_council')
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
