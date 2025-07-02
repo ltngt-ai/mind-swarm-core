@@ -81,7 +81,7 @@ class MindSwarmServer:
         # Initialize ProjectService
         from mind_swarm.services.project_service import ProjectService
 
-        self.project_service = ProjectService(data_dir)
+        self.project_service = ProjectService(str(data_dir))
 
         # Initialize StorageService
         from mind_swarm.storage import EnhancedJSONStorage, StorageService

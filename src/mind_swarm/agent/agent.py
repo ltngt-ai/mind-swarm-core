@@ -154,7 +154,7 @@ class Agent:
         self._mailbox_service: MailboxSystem | None = None
 
         # Hot reload callback registration
-        self._hot_reload_callback = None
+        self._hot_reload_callback: Any = None
 
         # Flag to track if we need to initialize our prompt
         self._prompt_initialized = False
@@ -1201,7 +1201,7 @@ class Agent:
         return prompt
 
     def _is_affected_by_dependency(
-        self, dependency_type: str, dependency_id: str
+        self, dependency_type: str, dependency_id: str | None
     ) -> bool:
         """Check if this agent is affected by a dependency change.
 
