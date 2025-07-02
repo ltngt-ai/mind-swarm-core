@@ -137,7 +137,7 @@ def handle_agent_type_change(
 
 def load_runtime_tools(
     config: dict[str, Any],
-    tool_registry,
+    tool_registry: Any,
 ) -> Any:
     """Load tools from the runtime system into the tool registry.
 
@@ -194,7 +194,7 @@ def load_runtime_tools(
         return None
 
 
-def register_tools(loaded_tools: dict[str, dict], tool_registry) -> None:
+def register_tools(loaded_tools: dict[str, dict], tool_registry: Any) -> None:
     """Register loaded tools in the tool registry.
 
     Args:
@@ -212,7 +212,7 @@ def register_tools(loaded_tools: dict[str, dict], tool_registry) -> None:
 
 def handle_template_change(
     change: "ComponentChange",
-    template_registry,
+    template_registry: Any,
 ) -> None:
     """Handle template component changes.
 
