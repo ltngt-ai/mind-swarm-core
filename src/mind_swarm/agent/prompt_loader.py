@@ -238,7 +238,7 @@ async def load_knowledge_packs(
 
 def build_tool_context(
     agent_info: Any,
-    tool_registry,
+    tool_registry: Any,
 ) -> tuple[list[dict[str, Any]], str, list[str]]:
     """Build tool context for agent prompt.
 
@@ -371,7 +371,7 @@ async def load_agent_prompt(
     agent_id: str | None = None,
     project_id: str | None = None,
     config: dict[str, Any] | None = None,
-    tool_registry=None,
+    tool_registry: Any = None,
 ) -> str:
     """Load agent prompt using the template system with core identity variables."""
     # Prepare template variables
