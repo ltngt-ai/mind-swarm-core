@@ -98,14 +98,8 @@ async def sync_agent_state(session: AgentSession) -> None:
             )
             return
 
-        # Determine agent category
+        # Get agent type
         agent_type = session.metadata.get("agent_type", session.agent_type)
-        if agent_type == "project_manager":
-            agent_category = "project_manager"
-        elif agent_type == "task_manager":
-            agent_category = "task_managers"
-        else:
-            agent_category = "team_members"
 
         # Build agent data
         agent_data = {
@@ -129,16 +123,9 @@ async def sync_agent_state(session: AgentSession) -> None:
             "error_count": session.error_count,
         }
 
-        # Add task-specific data for task managers
-        if agent_category == "task_managers":
-            # Look for assigned tasks in metadata
-            assigned_tasks = session.metadata.get("assigned_tasks", [])
-            agent_data["assigned_tasks"] = assigned_tasks
-
-        # Add team assignment data for team members
-        if agent_category == "team_members":
-            # Look for task assignments in metadata
-            assigned_tasks = session.metadata.get("assigned_tasks", [])
+        # Add any assigned tasks from metadata
+        assigned_tasks = session.metadata.get("assigned_tasks", [])
+        if assigned_tasks:
             agent_data["assigned_tasks"] = assigned_tasks
 
         # Add context metadata (e.g., task_id for task managers)
@@ -157,7 +144,7 @@ async def sync_agent_state(session: AgentSession) -> None:
 
         # Update the project registry
         project_service.update_agent_registry(
-            session.project_id, agent_category, agent_data
+            session.project_id, agent_type, agent_data
         )
 
         logger.debug(

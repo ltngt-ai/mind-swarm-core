@@ -427,14 +427,8 @@ class AgentManager:
                 )
                 return
 
-            # Determine agent category
+            # Get agent type
             agent_type = session.metadata.get("agent_type", agent_info.agent_type)
-            if agent_type == "project_manager":
-                agent_category = "project_manager"
-            elif agent_type == "task_manager":
-                agent_category = "task_managers"
-            else:
-                agent_category = "team_members"
 
             # Build agent data
             agent_data = {
@@ -455,11 +449,11 @@ class AgentManager:
 
             # Update the project registry
             project_service.update_agent_registry(
-                session.project_id, agent_category, agent_data
+                session.project_id, agent_type, agent_data
             )
 
             logger.debug(
-                f"Updated project registry for agent {session.agent_id} in category {agent_category}"
+                f"Updated project registry for agent {session.agent_id} type {agent_type}"
             )
 
         except Exception as e:
@@ -472,6 +466,9 @@ class AgentManager:
         self, session: AgentSession, agent_info: Any, name: str | None
     ) -> None:
         """Log model configuration for transparency."""
+        # Note: agent_info and name are passed but currently not used
+        # They're part of the standard interface for system registration
+        
         # Extract model configuration from ai_loop
         model_name = None
         generation_params = {}
@@ -483,7 +480,7 @@ class AgentManager:
             generation_params = session.agent.config.generation_params or {}
 
         # Get AI config from agent_info if available
-        getattr(agent_info, "ai_config", {}) or {}
+        # ai_config = getattr(agent_info, "ai_config", {}) or {}  # Currently unused
 
         # Agent logs its own model configuration
         if hasattr(session.agent, "_log_model_config"):
