@@ -124,19 +124,19 @@ async def load_knowledge_packs(
         else:
             # Fallback to known core packs if the service method doesn't exist
             logger.warning("No core packs found via service, using fallback list")
-            core_packs = [
+            fallback_core_pack_ids = [
                 "agent-operating-fundamentals",  # Core agent behavior and patterns
                 "mindswarm-basics",  # Basic MindSwarm concepts
             ]
-            pack_ids.extend(core_packs)
+            pack_ids.extend(fallback_core_pack_ids)
     except AttributeError:
         # If the service doesn't have get_core_knowledge_packs method yet
         logger.info("Using hardcoded core knowledge pack list")
-        core_packs = [
+        fallback_core_pack_ids = [
             "agent-operating-fundamentals",  # Core agent behavior and patterns
             "mindswarm-basics",  # Basic MindSwarm concepts
         ]
-        pack_ids.extend(core_packs)
+        pack_ids.extend(fallback_core_pack_ids)
 
     # ========================================================================
     # AGENT TYPE SPECIFIC PACKS
@@ -250,8 +250,8 @@ def build_tool_context(
         Tuple of (tools list, tool_instructions, tool_knowledge_pack_ids)
     """
     tools: list[dict[str, Any]] = []
-    tool_instructions_parts = []
-    tool_knowledge_pack_ids = []
+    tool_instructions_parts: list[str] = []
+    tool_knowledge_pack_ids: list[str] = []
 
     if (
         not tool_registry
