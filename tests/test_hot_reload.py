@@ -182,9 +182,13 @@ class TestComponentReloadManager:
         manager = ComponentReloadManager(mock_loader)
 
         assert manager.runtime_loader == mock_loader
-        assert len(manager.reload_strategies) == 4
+        assert len(manager.reload_strategies) == 6  # Including aliases
         assert "agent" in manager.reload_strategies
+        assert "agent_type" in manager.reload_strategies  # Alias for agent
         assert "tool" in manager.reload_strategies
+        assert "template" in manager.reload_strategies
+        assert "knowledge" in manager.reload_strategies
+        assert "knowledge_pack" in manager.reload_strategies  # Alias for knowledge
 
     def test_reload_agent(self, mock_loader):
         """Test agent reloading."""

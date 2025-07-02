@@ -2,7 +2,7 @@
 Tests for the core communication system.
 """
 
-from mind_swarm.core.communication import (
+from mind_swarm.communication import (
     Mail,
     MailError,
     MailErrorType,
@@ -109,13 +109,13 @@ class TestEmailValidation:
     def test_parse_email_address(self):
         """Test parsing email addresses."""
         agent_id, project_id = parse_email_address(
-            "agent-51@test_project.local.mind_swarm.ai"
+            "agent-51@test_project.local.mind-swarm.ai"
         )
         assert agent_id == "agent-51"
         assert project_id == "test_project"
 
         agent_id, project_id = parse_email_address(
-            "ui-agent@ui_agents.local.mind_swarm.ai"
+            "ui-agent@ui_agents.local.mind-swarm.ai"
         )
         assert agent_id == "ui-agent"
         assert project_id == "ui_agents"
@@ -123,7 +123,7 @@ class TestEmailValidation:
     def test_make_email_address(self):
         """Test creating email addresses."""
         email = make_email_address("agent-99", "my_project")
-        assert email == "agent-99@my_project.local.mind_swarm.ai"
+        assert email == "agent-99@my_project.local.mind-swarm.ai"
 
 
 class TestMailbox:

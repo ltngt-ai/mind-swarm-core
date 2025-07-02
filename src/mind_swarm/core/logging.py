@@ -790,9 +790,16 @@ class AgentNarrativeLogger:
             message += f" - {details}"
 
         # Write to all active agent logs
-        for agent_id in list(self.agent_files.keys()):
+        active_agents = list(self.agent_files.keys())
+        for agent_id in active_agents:
             self._write_line(agent_id, f"\n[{timestamp}]")
             self._write_line(agent_id, message)
+            # If no details provided but we have active agents, mention that
+            if not details and active_agents:
+                self._write_line(
+                    agent_id, 
+                    "   ℹ️ Checking for affected agents..."
+                )
             self._write_line(agent_id, "")
 
     def update_agent_status(
@@ -888,6 +895,61 @@ class AgentNarrativeLogger:
             usage_line = f"📊 Tokens{context_str}: {' | '.join(usage_parts)}"
             self._write_line(agent_id, f"   {usage_line}", agent_name)
 
+    def log_dependency_update(
+        self,
+        agent_id: str,
+        dependency_type: str,
+        dependency_id: str,
+        status: str,
+        agent_name: str | None = None,
+    ) -> None:
+        """Log a dependency update event for an agent.
+        
+        Args:
+            agent_id: ID of the agent
+            dependency_type: Type of dependency (template, knowledge_pack)
+            dependency_id: ID of the dependency
+            status: Status of update (received, applied, failed)
+            agent_name: Optional agent name
+        """
+        timestamp = datetime.now().strftime("%H:%M:%S")
+        
+        if status == "received":
+            self._write_line(
+                agent_id,
+                f"\n🔔 DEPENDENCY UPDATE at {timestamp}",
+                agent_name
+            )
+            self._write_line(
+                agent_id,
+                f"   📦 {dependency_type}: '{dependency_id}' has been updated",
+                agent_name
+            )
+            self._write_line(
+                agent_id,
+                "   🔄 Refreshing system prompt...",
+                agent_name
+            )
+        elif status == "applied":
+            self._write_line(
+                agent_id,
+                f"   ✅ Successfully applied {dependency_type} update",
+                agent_name
+            )
+            self._write_line(
+                agent_id,
+                f"   📋 System prompt refreshed with latest '{dependency_id}'",
+                agent_name
+            )
+        elif status == "failed":
+            self._write_line(
+                agent_id,
+                f"   ❌ Failed to apply {dependency_type} update",
+                agent_name
+            )
+        
+        self._write_line(agent_id, "", agent_name)
+
     def log_hot_reload(
         self, agent_id: str, system_prompt: str, agent_name: str | None = None
     ) -> None:
@@ -916,13 +978,3 @@ class AgentNarrativeLogger:
         self.close()
 
 
-# Global instance
-_narrative_logger: AgentNarrativeLogger | None = None
-
-
-def get_narrative_logger() -> AgentNarrativeLogger:
-    """Get the global narrative logger instance."""
-    global _narrative_logger
-    if _narrative_logger is None:
-        _narrative_logger = AgentNarrativeLogger()
-    return _narrative_logger

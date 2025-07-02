@@ -5,7 +5,7 @@ from unittest.mock import AsyncMock, MagicMock, call
 
 import pytest
 
-from mind_swarm.services.ai_execution.message_manager import MessageManager
+from mind_swarm.agent.ai_execution.message_manager import MessageManager
 
 
 class TestMessageManager:

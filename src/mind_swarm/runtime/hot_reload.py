@@ -62,7 +62,7 @@ class RuntimeWatcher(FileSystemEventHandler):
             "agent_types": self.runtime_path / "agent_types",
             "tools": self.runtime_path / "tools",
             "templates": self.runtime_path / "templates",
-            "knowledge_packs": self.runtime_path / "knowledge_packs",
+            "knowledge": self.runtime_path / "knowledge",
         }
 
         logger.info(f"Runtime watcher initialized for {runtime_path}")
@@ -193,6 +193,7 @@ class RuntimeWatcher(FileSystemEventHandler):
 
         for change in changes:
             try:
+                logger.info(f"Processing change: {change.component_type}/{change.component_id} - {change.change_type.value}")
                 self.callback(change)
             except Exception as e:
                 logger.error(f"Error processing change {change}: {e}")
@@ -312,8 +313,10 @@ class ComponentReloadManager:
         self.runtime_loader = runtime_loader
         self.reload_strategies = {
             "agent": self._reload_agent,
+            "agent_type": self._reload_agent,  # Handle both singular and with _type
             "tool": self._reload_tool,
             "template": self._reload_template,
+            "knowledge": self._reload_knowledge_pack,  # Match directory name
             "knowledge_pack": self._reload_knowledge_pack,
         }
 

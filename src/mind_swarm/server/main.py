@@ -24,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from mind_swarm.core import get_logger, setup_logging
-from mind_swarm.core.communication.mailbox import Mail, get_mailbox
+from mind_swarm.communication.mailbox import Mail, get_mailbox
 from mind_swarm.services.agents.agent_manager import AgentManager
 from mind_swarm.services.agents.ui_agent import UIAgent
 

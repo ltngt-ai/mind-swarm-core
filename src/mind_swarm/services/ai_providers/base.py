@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from mind_swarm.services.ai_execution.ai_config import AIExecutionConfig
+    from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
 
 
 class AIStreamChunk:

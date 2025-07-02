@@ -14,7 +14,7 @@ AIProviderFactory.register_provider("openrouter", OpenRouterAIService)
 def register_with_model_registry() -> None:
     """Register providers with the model registry for dynamic capability discovery"""
     try:
-        from mind_swarm.core.model_registry import get_model_registry
+        from mind_swarm.ai_models.model_registry import get_model_registry
 
         get_model_registry()
 

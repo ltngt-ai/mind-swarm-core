@@ -29,7 +29,6 @@ from .logging import (  # Basic logging; Structured logging; Narrative logging
     configure_logging,
     get_component_logger,
     get_logger,
-    get_narrative_logger,
     log_event,
     log_operation,
     setup_logging,
@@ -61,5 +60,4 @@ __all__ = [
     "log_event",
     # Narrative logging
     "AgentNarrativeLogger",
-    "get_narrative_logger",
 ]

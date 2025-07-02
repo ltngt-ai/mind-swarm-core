@@ -4,8 +4,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from mind_swarm.services.ai_execution.ai_config import AIExecutionConfig, AgentContext
-from mind_swarm.services.ai_execution.continuation_handler import (
+from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig, AgentContext
+from mind_swarm.agent.ai_execution.continuation_handler import (
     ContinuationHandler,
     MAX_CONTINUATIONS,
 )
@@ -230,7 +230,7 @@ class TestContinuationHandler:
 
         # Patch MAX_CONTINUATIONS to a small value for testing
         with patch(
-            "mind_swarm.services.ai_execution.continuation_handler.MAX_CONTINUATIONS", 3
+            "mind_swarm.agent.ai_execution.continuation_handler.MAX_CONTINUATIONS", 3
         ):
             with patch.object(
                 handler,

@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
-from mind_swarm.services.ai_execution.ai_config import AgentContext
-from mind_swarm.services.ai_execution.tool_executor import ToolExecutor
+from mind_swarm.agent.ai_execution.ai_config import AgentContext
+from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
 
 
 class TestToolExecutor:
@@ -30,7 +30,7 @@ class TestToolExecutor:
     def executor(self, agent_context, mock_registry):
         """Create a ToolExecutor instance."""
         with patch(
-            "mind_swarm.services.ai_execution.tool_executor.get_tool_registry",
+            "mind_swarm.agent.ai_execution.tool_executor.get_tool_registry",
             return_value=mock_registry,
         ):
             return ToolExecutor(agent_context)

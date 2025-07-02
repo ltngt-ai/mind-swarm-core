@@ -20,10 +20,10 @@ from typing import Any, TypedDict
 
 from fastapi import WebSocket
 
-from mind_swarm.context.unified_provider import UnifiedContextProvider
-from mind_swarm.core.communication.mail_result import MailError
-from mind_swarm.core.communication.mail_utils import extract_message_id
-from mind_swarm.core.communication.mailbox import (
+from mind_swarm.agent.memory.unified_provider import UnifiedContextProvider
+from mind_swarm.communication.mail_result import MailError
+from mind_swarm.communication.mail_utils import extract_message_id
+from mind_swarm.communication.mailbox import (
     Mail,
     MessagePriority,
     get_mailbox,
