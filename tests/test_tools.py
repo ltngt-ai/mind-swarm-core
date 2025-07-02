@@ -3,6 +3,7 @@
 from typing import Any
 
 import pytest
+
 from mind_swarm.tools import get_tool_registry
 
 

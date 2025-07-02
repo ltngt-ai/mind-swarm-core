@@ -1126,7 +1126,7 @@ class Agent:
                 # If we're already in an event loop, schedule it
                 loop = asyncio.get_running_loop()
                 # Create a task to reload the prompt
-                task = loop.create_task(self._reload_prompt_async())
+                loop.create_task(self._reload_prompt_async())
                 # Don't wait for it - let it run in background
                 logger.info(f"Agent {self.agent_id} scheduled prompt reload")
             except RuntimeError:

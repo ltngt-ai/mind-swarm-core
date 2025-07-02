@@ -8,15 +8,12 @@ backends and tool contexts.
 import tempfile
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, Any
 
 import pytest
 from pydantic import BaseModel
 
 from mind_swarm.storage import (
     EnhancedJSONStorage,
-    StorageKey,
-    StorageScope,
     StorageService,
 )
 from mind_swarm.tools.tool_context import ToolContext
@@ -352,6 +349,7 @@ async def test_tool_storage_user_methods(temp_storage):
 async def test_encrypted_secret_storage(temp_storage):
     """Test encrypted secret storage functionality."""
     import os
+
     from mind_swarm.tools.tool_storage import ToolStorage
 
     # Set encryption key for test
@@ -382,8 +380,8 @@ async def test_encrypted_secret_storage(temp_storage):
         assert missing_secret is None
 
         # Verify that the stored data is actually encrypted by checking raw storage
-        from mind_swarm.storage.encryption import EncryptedData
         from mind_swarm.storage.core import StorageKey, StorageScope
+        from mind_swarm.storage.encryption import EncryptedData
 
         storage_key = StorageKey(StorageScope.USER, "test-user/secrets", "github_token")
         raw_encrypted = await temp_storage.get(storage_key, EncryptedData, "test-agent")

@@ -1,14 +1,14 @@
 """Filesystem utilities for tools."""
 
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 
 
-def get_project_path(context: Any) -> Optional[str]:
+def get_project_path(context: Any) -> str | None:
     """Extract project path from tool context.
 
     Args:
@@ -47,7 +47,7 @@ def get_project_path(context: Any) -> Optional[str]:
     return None
 
 
-def resolve_path(path: str, base_path: Optional[str] = None) -> Path:
+def resolve_path(path: str, base_path: str | None = None) -> Path:
     """Resolve a path, optionally relative to a base path.
 
     Args:

@@ -1,7 +1,7 @@
 """Unit tests for MessageManager."""
 
 import json
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import MagicMock
 
 import pytest
 

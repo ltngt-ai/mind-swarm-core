@@ -3,15 +3,11 @@
 import asyncio
 import os
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
-from .exceptions import (
-    GitBranchError,
-    GitCommandError,
-    GitError,
-)
+from .exceptions import GitBranchError, GitCommandError, GitError
 
 logger = get_logger(__name__)
 
@@ -87,7 +83,6 @@ class GitRepository:
         stdout, _ = await self._run_command(*args)
 
         branches = []
-        current_branch = None
 
         for line in stdout.split("\n"):
             if not line.strip():
@@ -106,14 +101,14 @@ class GitRepository:
                 }
 
                 if is_current:
-                    current_branch = name.strip()
+                    name.strip()
 
                 branches.append(branch_info)
 
         return branches
 
     async def create_branch(
-        self, branch_name: str, from_branch: Optional[str] = None
+        self, branch_name: str, from_branch: str | None = None
     ) -> dict[str, Any]:
         """Create a new branch."""
         # Check if branch already exists
@@ -258,7 +253,7 @@ class GitRepository:
             "is_clean": not (staged or unstaged or untracked),
         }
 
-    async def get_diff(self, staged: bool = False, path: Optional[str] = None) -> str:
+    async def get_diff(self, staged: bool = False, path: str | None = None) -> str:
         """Get diff of changes."""
         args = ["diff"]
         if staged:
@@ -310,7 +305,7 @@ class GitRepository:
                         )
             return commits
 
-    async def stash_changes(self, message: Optional[str] = None) -> dict[str, Any]:
+    async def stash_changes(self, message: str | None = None) -> dict[str, Any]:
         """Stash current changes."""
         args = ["stash", "push"]
         if message:

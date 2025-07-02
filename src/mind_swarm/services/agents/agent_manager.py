@@ -479,7 +479,7 @@ class AgentManager:
             generation_params = session.agent.config.generation_params or {}
 
         # Get AI config from agent_info if available
-        ai_config = getattr(agent_info, "ai_config", {}) or {}
+        getattr(agent_info, "ai_config", {}) or {}
 
         # Agent logs its own model configuration
         if hasattr(session.agent, "_log_model_config"):

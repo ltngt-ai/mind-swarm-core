@@ -320,7 +320,7 @@ def should_wake_agent(session: AgentSession) -> tuple[bool, str]:
     Returns:
         Tuple of (should_wake, reason)
     """
-    email_address = session.metadata.get("email", "")
+    session.metadata.get("email", "")
 
     # Don't wake agents that have completed their purpose
     if session.is_complete:

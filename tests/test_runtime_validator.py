@@ -1,6 +1,7 @@
 """Tests for runtime component validator."""
 
 import pytest
+
 from mind_swarm.runtime import ComponentValidator
 
 
