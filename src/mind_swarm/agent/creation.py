@@ -58,7 +58,7 @@ async def create_agent_context(
     project_id: str,
     agent_info: Any,
     template_vars: dict[str, str] | None,
-    load_agent_prompt_func,
+    load_agent_prompt_func: Any,
 ) -> AgentContext:
     """Create and configure agent context.
 

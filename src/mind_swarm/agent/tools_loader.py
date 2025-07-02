@@ -239,7 +239,7 @@ def handle_template_change(
 
 def handle_knowledge_pack_change(
     change: "ComponentChange",
-    runtime_loader,
+    runtime_loader: Any,
 ) -> None:
     """Handle knowledge pack component changes.
 
@@ -268,10 +268,10 @@ def handle_knowledge_pack_change(
 
 
 def enable_hot_reload(
-    runtime_loader,
-    tool_registry,
+    runtime_loader: Any,
+    tool_registry: Any,
     agent_registry: AgentRegistry,
-    template_registry,
+    template_registry: Any,
     runtime_paths: list[pathlib.Path],
 ) -> None:
     """Enable hot reload for runtime components.

@@ -1042,14 +1042,14 @@ class Agent:
                 f"Failed to update system prompt for agent {self.agent_id}: {e}"
             )
 
-    def register_hot_reload(self, hot_reloader) -> None:
+    def register_hot_reload(self, hot_reloader: Any) -> None:
         """Register this agent with the hot reload system.
 
         Args:
             hot_reloader: The hot reload system to register with
         """
 
-        def on_component_change(change):
+        def on_component_change(change: Any) -> None:
             """Handle component changes that might affect this agent."""
             # Check if this change affects us
             if change.component_type == "template":
@@ -1078,7 +1078,7 @@ class Agent:
         hot_reloader.add_reload_callback(on_component_change)
         logger.debug(f"Agent {self.agent_id} registered for hot reload")
 
-    def _handle_hot_reload(self, change) -> None:
+    def _handle_hot_reload(self, change: Any) -> None:
         """Handle a hot reload event that affects this agent.
 
         Args:
