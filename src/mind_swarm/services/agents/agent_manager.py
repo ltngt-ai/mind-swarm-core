@@ -479,9 +479,6 @@ class AgentManager:
         if session.agent.config and hasattr(session.agent.config, "generation_params"):
             generation_params = session.agent.config.generation_params or {}
 
-        # Get AI config from agent_info if available
-        # ai_config = getattr(agent_info, "ai_config", {}) or {}  # Currently unused
-
         # Agent logs its own model configuration
         if hasattr(session.agent, "_log_model_config"):
             session.agent._log_model_config(
