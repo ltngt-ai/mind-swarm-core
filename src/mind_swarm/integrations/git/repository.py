@@ -51,9 +51,9 @@ class GitRepository:
             return stdout_str, stderr_str
 
         except FileNotFoundError:
-            raise GitError("Git is not installed or not in PATH")
+            raise GitError("Git is not installed or not in PATH") from None
         except Exception as e:
-            raise GitError(f"Failed to run git command: {e}")
+            raise GitError(f"Failed to run git command: {e}") from e
 
     async def init(self, initial_branch: str = "main") -> dict[str, Any]:
         """Initialize a new git repository."""

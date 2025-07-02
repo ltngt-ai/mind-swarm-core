@@ -94,4 +94,4 @@ def ensure_safe_path(path: Path, base_path: Path) -> Path:
         return resolved_path
 
     except ValueError:
-        raise ValueError(f"Path '{path}' is outside allowed base path '{base_path}'")
+        raise ValueError(f"Path '{path}' is outside allowed base path '{base_path}'") from None
