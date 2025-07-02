@@ -15,7 +15,6 @@ from mind_swarm.core.logging import (
     OperationLogger,
     get_component_logger,
     get_logger,
-    get_narrative_logger,
     log_event,
     setup_logging,
 )
@@ -153,7 +152,7 @@ class TestNarrativeLogging:
 
             narrator.log_mail_received(
                 "agent-1",
-                "user@external.local.mind-swarm.ai",
+                "user@external.local.mind_swarm.ai",
                 "Test Subject",
                 "Test content",
             )
@@ -177,11 +176,12 @@ class TestNarrativeLogging:
             # Close the logger
             narrator.close()
 
-    def test_narrative_logger_singleton(self):
-        """Test that get_narrative_logger returns a singleton."""
-        logger1 = get_narrative_logger()
-        logger2 = get_narrative_logger()
-        assert logger1 is logger2
+    def test_narrative_logger_instances(self):
+        """Test that AgentNarrativeLogger instances work independently."""
+        logger1 = AgentNarrativeLogger()
+        logger2 = AgentNarrativeLogger()
+        # They should be separate instances
+        assert logger1 is not logger2
 
     def test_narrative_log_content(self):
         """Test the content of narrative logs."""

@@ -6,13 +6,13 @@ to participate in the MindSwarm as if they were native agents.
 
 from typing import Any
 
-from mind_swarm.context.agent_context import AgentContext
-from mind_swarm.core.communication.mail_result import MailError, MailSuccess
-from mind_swarm.core.communication.mailbox import Mail, get_mailbox
+from mind_swarm.agent import Agent
+from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.agent.config import AgentConfig
+from mind_swarm.agent.memory.agent_context import AgentContext
+from mind_swarm.communication.mail_result import MailError, MailSuccess
+from mind_swarm.communication.mailbox import Mail, get_mailbox
 from mind_swarm.core.logging import get_logger
-from mind_swarm.services.agents.agent import Agent
-from mind_swarm.services.agents.config import AgentConfig
-from mind_swarm.services.ai_execution.ai_loop import AILoop
 
 logger = get_logger(__name__)
 

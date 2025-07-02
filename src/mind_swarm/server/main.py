@@ -23,8 +23,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from mind_swarm.communication.mailbox import Mail, get_mailbox
 from mind_swarm.core import get_logger, setup_logging
-from mind_swarm.core.communication.mailbox import Mail, get_mailbox
 from mind_swarm.services.agents.agent_manager import AgentManager
 from mind_swarm.services.agents.ui_agent import UIAgent
 
@@ -81,7 +81,7 @@ class MindSwarmServer:
         # Initialize ProjectService
         from mind_swarm.services.project_service import ProjectService
 
-        self.project_service = ProjectService(data_dir)
+        self.project_service = ProjectService(str(data_dir))
 
         # Initialize StorageService
         from mind_swarm.storage import EnhancedJSONStorage, StorageService
@@ -263,7 +263,7 @@ class MindSwarmServer:
                                 response = {
                                     "type": "identity_confirmed",
                                     "email_address": email_address,
-                                    "auth_agent_email": "AUTH@00000000-0000-0000-0000-000000000000.local.mind-swarm.ai",
+                                    "auth_agent_email": "AUTH@00000000-0000-0000-0000-000000000000.local.mind_swarm.ai",
                                     "connection_id": connection_id,
                                     "authenticated": False,
                                 }
@@ -333,7 +333,7 @@ class MindSwarmServer:
                         mail_dict = message.get("mail", {})
                         headers = mail_dict.get("headers", {})
                         to_address = headers.get("To", "")
-                        auth_agent_address = "AUTH@00000000-0000-0000-0000-000000000000.local.mind-swarm.ai"
+                        auth_agent_address = "AUTH@00000000-0000-0000-0000-000000000000.local.mind_swarm.ai"
 
                         # Allow auth requests without identity
                         if not email_address and to_address != auth_agent_address:

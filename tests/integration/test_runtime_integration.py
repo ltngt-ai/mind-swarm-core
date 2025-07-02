@@ -9,6 +9,7 @@ import asyncio
 from pathlib import Path
 
 import pytest
+
 from mind_swarm.runtime.loader import RuntimeLoader
 from mind_swarm.runtime.registry import RuntimeRegistry
 from mind_swarm.runtime.validator import ComponentValidator

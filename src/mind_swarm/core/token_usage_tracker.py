@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
+from mind_swarm.ai_models.model_capabilities import get_model_pricing
 from mind_swarm.core.logging import get_logger
-from mind_swarm.core.model_capabilities import get_model_pricing
 
 logger = get_logger(__name__)
 
@@ -225,7 +225,7 @@ class TokenUsageTracker:
             Dictionary with per-token pricing or None if not available
         """
         try:
-            from mind_swarm.core.model_registry import get_model_registry
+            from mind_swarm.ai_models.model_registry import get_model_registry
 
             registry = get_model_registry()
             # Construct model_id from provider and model

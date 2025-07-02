@@ -1,6 +1,7 @@
 """Tests for runtime registry."""
 
 import pytest
+
 from mind_swarm.core.exceptions import ComponentError
 from mind_swarm.runtime import RuntimeRegistry
 

@@ -333,10 +333,13 @@ class RuntimeLoader:
                     "name": tool_name,
                     "description": clean_tool_data["description"],
                     "parameters_schema": clean_tool_data["parameters_schema"],
-                    "ai_prompt": clean_tool_data["ai_prompt"],
+                    "ai_prompt": clean_tool_data.get("ai_prompt", ""),  # Now optional
                     "examples": clean_tool_data.get("examples", []),
                     "tags": clean_tool_data.get("tags", []),
                     "tips": clean_tool_data.get("tips", []),
+                    "knowledge_pack": clean_tool_data.get(
+                        "knowledge_pack", None
+                    ),  # New optional field
                     "execute_async": module.execute_async,  # The only Python part
                     "_source_path": tool_data["_source_path"],
                     "_python_path": tool_data["_python_path"],
@@ -465,12 +468,25 @@ class RuntimeLoader:
                     )
                 else:
                     source_path = template_data.get("_source_path", "unknown")
-                    logger.warning(
-                        "Template validation failed",
-                        template_id=template_id,
-                        file=source_path,
-                        errors=validation.errors,
-                    )
+                    # Only log detailed errors if we have them
+                    if validation.errors:
+                        logger.warning(
+                            "Template validation failed",
+                            template_id=template_id,
+                            file=source_path,
+                            errors=validation.errors,
+                        )
+                    else:
+                        # For templates, validation might be overly strict
+                        # since they're just .j2 files. Log at debug level.
+                        logger.debug(
+                            "Template validation warnings",
+                            template_id=template_id,
+                            file=source_path,
+                            warnings=validation.warnings
+                            if hasattr(validation, "warnings")
+                            else [],
+                        )
 
             except Exception as e:
                 logger.error(

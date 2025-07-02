@@ -1,11 +1,9 @@
 """Unit tests for StreamProcessor."""
 
-import asyncio
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from mind_swarm.services.ai_execution.stream_processor import StreamProcessor
+from mind_swarm.agent.ai_execution.stream_processor import StreamProcessor
 from mind_swarm.services.ai_providers.base import AIStreamChunk
 
 

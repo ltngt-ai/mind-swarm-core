@@ -3,6 +3,7 @@ Tests for storage encryption functionality.
 """
 
 import os
+
 import pytest
 
 from mind_swarm.storage.encryption import (

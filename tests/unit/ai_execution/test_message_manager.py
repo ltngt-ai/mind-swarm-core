@@ -1,11 +1,11 @@
 """Unit tests for MessageManager."""
 
 import json
-from unittest.mock import AsyncMock, MagicMock, call
+from unittest.mock import MagicMock
 
 import pytest
 
-from mind_swarm.services.ai_execution.message_manager import MessageManager
+from mind_swarm.agent.ai_execution.message_manager import MessageManager
 
 
 class TestMessageManager:

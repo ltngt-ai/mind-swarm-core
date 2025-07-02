@@ -10,8 +10,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, Optional, Union
 
 if TYPE_CHECKING:
+    from mind_swarm.agent.ai_execution.ai_config import AgentContext
     from mind_swarm.services.agents.agent_manager import AgentManager
-    from mind_swarm.services.ai_execution.ai_config import AgentContext
     from mind_swarm.services.event_service import EventService
     from mind_swarm.services.project_service import ProjectService
     from mind_swarm.tools.tool_storage import ToolStorage
