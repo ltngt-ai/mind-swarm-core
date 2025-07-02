@@ -1220,9 +1220,11 @@ class Agent:
                 ):
                     template_path = self.agent_registry_info.static_template
                     # Check if dependency_id matches our template
-                    return (dependency_id is not None and 
-                            template_path is not None and 
-                            dependency_id in template_path)
+                    return (
+                        dependency_id is not None
+                        and template_path is not None
+                        and dependency_id in template_path
+                    )
 
             elif dependency_type == "knowledge_pack":
                 # Check if we use this knowledge pack
