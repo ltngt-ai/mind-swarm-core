@@ -243,9 +243,9 @@ async def register_agent_in_systems(
     session: AgentSession,
     agent_info: Any,
     name: str | None,
-    mailbox,
-    update_project_registry_func,
-    log_model_config_func,
+    mailbox: Any,
+    update_project_registry_func: Any,
+    log_model_config_func: Any,
 ) -> None:
     """Register agent in various systems (mailbox, project registry, etc).
 

@@ -171,7 +171,7 @@ async def sync_agent_state(session: AgentSession) -> None:
 async def pause_agent(
     session: AgentSession,
     reason: str = "Maintenance",
-    send_notification_func=None,
+    send_notification_func: Any = None,
 ) -> bool:
     """
     Pause an agent for maintenance operations like context management.
@@ -227,7 +227,7 @@ async def pause_agent(
 
 async def resume_agent(
     session: AgentSession,
-    send_notification_func=None,
+    send_notification_func: Any = None,
 ) -> bool:
     """
     Resume a paused agent after maintenance operations.
