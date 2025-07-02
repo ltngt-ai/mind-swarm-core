@@ -377,7 +377,7 @@ class KnowledgePackService:
 
         # Sort by sort_order metadata if available, fallback to ID
         # This handles numeric prefixes like "01-basics", "02-communication", etc.
-        def sort_key(pack):
+        def sort_key(pack: Any) -> str:
             sort_order = pack.metadata.get("sort_order", pack.id)
             # If sort_order starts with digits, extract them for numeric sorting
             import re

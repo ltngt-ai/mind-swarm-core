@@ -276,10 +276,12 @@ async def register_agent_in_systems(
 
     # Agent will log its own system prompt
     if hasattr(session.agent, "_narrative_logger") and session.agent._narrative_logger:
-        session.agent._narrative_logger.log_system_prompt(
-            agent_id=session.agent_id,
-            system_prompt=session.context.get_system_prompt(),
-        )
+        system_prompt = session.context.get_system_prompt()
+        if system_prompt:
+            session.agent._narrative_logger.log_system_prompt(
+                agent_id=session.agent_id,
+                system_prompt=system_prompt,
+            )
 
     # Log model configuration
     await log_model_config_func(session, agent_info, name)

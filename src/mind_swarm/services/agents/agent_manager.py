@@ -179,6 +179,10 @@ class AgentManager:
             project_id, agent_type, agent_id, instance_id
         )
 
+        # At this point, we need agent_type to be set
+        if agent_type is None:
+            raise ValueError("agent_type is required")
+
         # Check if agent already exists
         if project_id in self.sessions and agent_id in self.sessions[project_id]:
             raise ValueError(f"Agent {agent_id} already exists in project {project_id}")
