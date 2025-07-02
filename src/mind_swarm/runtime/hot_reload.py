@@ -193,7 +193,9 @@ class RuntimeWatcher(FileSystemEventHandler):
 
         for change in changes:
             try:
-                logger.info(f"Processing change: {change.component_type}/{change.component_id} - {change.change_type.value}")
+                logger.info(
+                    f"Processing change: {change.component_type}/{change.component_id} - {change.change_type.value}"
+                )
                 self.callback(change)
             except Exception as e:
                 logger.error(f"Error processing change {change}: {e}")

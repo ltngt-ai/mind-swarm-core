@@ -8,8 +8,8 @@ import asyncio
 import json
 from typing import Any
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.ai_config import AgentContext
+from mind_swarm.core.logging import get_logger
 from mind_swarm.tools.tool_context import ToolContext
 from mind_swarm.tools.tool_registry import get_tool_registry
 
@@ -188,7 +188,7 @@ class ToolExecutor:
                 }
 
             # Log tool use to narrative
-            narrative_logger = self.agent_context.get('narrative_logger')
+            narrative_logger = self.agent_context.get("narrative_logger")
             # Agent context MUST have agent_id
             assert (
                 "agent_id" in self.agent_context
@@ -232,7 +232,7 @@ class ToolExecutor:
             logger.error(f"[Tool {tool_id}] Timeout after {timeout}s")
             error_msg = f"Tool execution timed out after {timeout} seconds"
             # Log failure to narrative
-            narrative_logger = self.agent_context.get('narrative_logger')
+            narrative_logger = self.agent_context.get("narrative_logger")
             if narrative_logger:
                 narrative_logger.log_tool_result(
                     agent_id=self.agent_context["agent_id"],
@@ -248,7 +248,7 @@ class ToolExecutor:
         except Exception as e:
             logger.error(f"[Tool {tool_id}] Execution error: {e}", exc_info=True)
             # Log failure to narrative
-            narrative_logger = self.agent_context.get('narrative_logger')
+            narrative_logger = self.agent_context.get("narrative_logger")
             if narrative_logger:
                 narrative_logger.log_tool_result(
                     agent_id=self.agent_context["agent_id"],

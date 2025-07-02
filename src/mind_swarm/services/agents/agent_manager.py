@@ -7,38 +7,37 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 
 import asyncio
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
+from mind_swarm.agent import Agent, AgentSession, AgentState
 from mind_swarm.agent.ai_execution.ai_loop_manager import AILoopManager
+from mind_swarm.agent.creation import (
+    create_agent_config,
+    create_agent_session,
+    create_minimal_agent_context,
+    register_agent_in_systems,
+    validate_agent_creation_params,
+)
+from mind_swarm.agent.lifecycle import (
+    agent_processor,
+    check_and_wake_agent_if_mail_exists,
+    check_context_policy,
+    get_wake_prompts,
+    pause_agent,
+    process_wake_iteration,
+    resume_agent,
+    should_wake_agent,
+    sync_agent_state,
+)
+from mind_swarm.agent.registry import AgentRegistry
+from mind_swarm.agent.template_registry import AgentTemplateRegistry
+from mind_swarm.agent.tools_loader import load_runtime_tools
 from mind_swarm.communication.mailbox import (
     get_mailbox,
     make_email_address,
     parse_email_address,
 )
 from mind_swarm.core.logging import get_logger
-from mind_swarm.agent import Agent, AgentSession, AgentState
-from mind_swarm.agent.creation import (
-    validate_agent_creation_params,
-    create_minimal_agent_context,
-    create_agent_config,
-    create_agent_session,
-    register_agent_in_systems,
-)
-from mind_swarm.agent.lifecycle import (
-    agent_processor,
-    pause_agent,
-    resume_agent,
-    should_wake_agent,
-    get_wake_prompts,
-    process_wake_iteration,
-    check_context_policy,
-    check_and_wake_agent_if_mail_exists,
-    sync_agent_state,
-)
-from mind_swarm.agent.tools_loader import load_runtime_tools, enable_hot_reload
-from mind_swarm.agent.template_registry import AgentTemplateRegistry
-from mind_swarm.agent.registry import AgentRegistry
 from mind_swarm.tools.tool_registry import get_tool_registry
 
 logger = get_logger(__name__)
@@ -110,11 +109,12 @@ class AgentManager:
 
         # Mailbox
         self.mailbox = get_mailbox()
-        
+
         # Enable hot reload for runtime components
         if self.runtime_loader and runtime_paths:
             # Create hot reloader for agents to register with
             from mind_swarm.runtime.hot_reload import create_hot_reload_system
+
             self.hot_reloader = create_hot_reload_system(self.runtime_loader)
             self.hot_reloader.start_watching()
             logger.info("Hot reload system initialized and watching for changes")
@@ -173,17 +173,14 @@ class AgentManager:
         template_vars: dict[str, str] | None = None,
     ) -> AgentSession:
         """Create a new agent with specified configuration."""
-        
+
         # Validate and get agent_id
         agent_id = validate_agent_creation_params(
             project_id, agent_type, agent_id, instance_id
         )
 
         # Check if agent already exists
-        if (
-            project_id in self.sessions
-            and agent_id in self.sessions[project_id]
-        ):
+        if project_id in self.sessions and agent_id in self.sessions[project_id]:
             raise ValueError(f"Agent {agent_id} already exists in project {project_id}")
 
         # Get agent template
@@ -210,9 +207,7 @@ class AgentManager:
 
         # Create agent config
         system_prompt = context.get_system_prompt() or ""
-        agent_config = create_agent_config(
-            agent_info, system_prompt, ai_loop
-        )
+        agent_config = create_agent_config(agent_info, system_prompt, ai_loop)
 
         # Create the agent
         runtime_paths = self.config.get("runtime_paths", [])
@@ -223,7 +218,7 @@ class AgentManager:
             agent_registry_info=agent_info,
             runtime_paths=runtime_paths,
         )
-        
+
         # Set mailbox service for dynamic prompt updates
         agent.set_mailbox_service(self.mailbox)
 
@@ -246,11 +241,11 @@ class AgentManager:
         if project_id not in self.sessions:
             self.sessions[project_id] = {}
         self.sessions[project_id][agent_id] = session
-        
+
         # Initialize agent's prompt
         await agent.initialize_prompt()
         logger.debug(f"Initialized prompt for agent {agent_id}")
-        
+
         # Agent will self-register for hot reload if available
 
         # Start the agent processor
@@ -301,9 +296,7 @@ class AgentManager:
         reason: str = "Maintenance",
     ) -> bool:
         """Pause an agent for maintenance operations."""
-        session = self._resolve_agent_session(
-            make_email_address(agent_id, project_id)
-        )
+        session = self._resolve_agent_session(make_email_address(agent_id, project_id))
         if not session:
             logger.warning(f"Agent {agent_id}@{project_id} not found")
             return False
@@ -312,9 +305,7 @@ class AgentManager:
 
     async def resume_agent(self, agent_id: str, project_id: str) -> bool:
         """Resume a paused agent."""
-        session = self._resolve_agent_session(
-            make_email_address(agent_id, project_id)
-        )
+        session = self._resolve_agent_session(make_email_address(agent_id, project_id))
         if not session:
             logger.warning(f"Agent {agent_id}@{project_id} not found")
             return False
@@ -333,16 +324,14 @@ class AgentManager:
         await sync_agent_state(session)
 
         # Agent should log its own completion
-        if hasattr(session.agent, 'log_completion'):
+        if hasattr(session.agent, "log_completion"):
             session.agent.log_completion(reason)
 
         logger.info(f"Marked agent {email_address} as complete: {reason}")
 
     async def check_context_policy(self, agent_id: str, project_id: str) -> None:
         """Check if an agent's context should be reset based on its policy."""
-        session = self._resolve_agent_session(
-            make_email_address(agent_id, project_id)
-        )
+        session = self._resolve_agent_session(make_email_address(agent_id, project_id))
         if session:
             await check_context_policy(session)
 
@@ -366,7 +355,7 @@ class AgentManager:
         await sync_agent_state(session)
 
         # Agent will log its own awakening
-        if hasattr(session.agent, 'log_awakening'):
+        if hasattr(session.agent, "log_awakening"):
             session.agent.log_awakening("Woken by mail")
 
         # Get wake prompts
@@ -493,14 +482,13 @@ class AgentManager:
         ai_config = getattr(agent_info, "ai_config", {}) or {}
 
         # Agent logs its own model configuration
-        if hasattr(session.agent, '_log_model_config'):
+        if hasattr(session.agent, "_log_model_config"):
             session.agent._log_model_config(
                 model_name=model_name or "unknown",
                 provider="openrouter",
                 temperature=generation_params.get("temperature", 0.7),
                 max_tokens=generation_params.get("max_tokens"),
             )
-
 
     async def _send_notification(self, method: str, params: dict[str, Any]) -> None:
         """Send notification via WebSocket if callback is available."""

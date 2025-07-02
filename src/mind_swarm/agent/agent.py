@@ -27,13 +27,13 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, TypedDict
 
+from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.agent.config import AgentConfig
 from mind_swarm.agent.memory.agent_context import AgentContext
+from mind_swarm.agent.registry import AgentTypeInfo
+from mind_swarm.agent.template_engine import PromptContext, TemplateEngine
 from mind_swarm.communication.mailbox import MailboxSystem, get_mailbox
 from mind_swarm.core.logging import get_logger
-from mind_swarm.agent.config import AgentConfig
-from mind_swarm.agent.template_engine import PromptContext, TemplateEngine
-from mind_swarm.agent.registry import AgentTypeInfo
-from mind_swarm.agent.ai_execution.ai_loop import AILoop
 
 
 class ProcessMessageResult(TypedDict, total=False):
@@ -140,21 +140,22 @@ class Agent:
         self.ai_loop = ai_loop
         self.agent_registry_info = agent_registry_info
         self.runtime_paths = runtime_paths or []
-        
+
         # Initialize agent's own narrative logger FIRST
         from mind_swarm.core.logging import AgentNarrativeLogger
+
         self._narrative_logger = AgentNarrativeLogger()
-        
+
         # Update AI loop's agent context to include our narrative logger
-        if hasattr(self.ai_loop, 'agent_context'):
-            self.ai_loop.agent_context['narrative_logger'] = self._narrative_logger
+        if hasattr(self.ai_loop, "agent_context"):
+            self.ai_loop.agent_context["narrative_logger"] = self._narrative_logger
 
         # Initialize mailbox service reference
         self._mailbox_service: MailboxSystem | None = None
-        
+
         # Hot reload callback registration
         self._hot_reload_callback = None
-        
+
         # Flag to track if we need to initialize our prompt
         self._prompt_initialized = False
 
@@ -209,41 +210,41 @@ class Agent:
         if hasattr(self.context, "agent_id") and self.context.agent_id:
             return self.context.agent_id
         return "unknown"
-    
+
     async def initialize_prompt(self) -> None:
         """Initialize or reinitialize the agent's system prompt.
-        
+
         This allows the agent to fully control its own prompt loading,
         making it self-contained for hot reload and other operations.
         """
         try:
             # Get template vars from context metadata
             template_vars = {}
-            if hasattr(self.context, '_metadata'):
+            if hasattr(self.context, "_metadata"):
                 template_vars = dict(self.context._metadata)
-            
+
             # Load our prompt
             system_prompt = await self._load_agent_prompt(template_vars)
-            
+
             if system_prompt:
                 # Update our context
                 self.context.set_system_prompt(system_prompt)
-                
+
                 # Update our config
                 self.config.system_prompt = system_prompt
-                
+
                 # Log the initialization
                 if self._narrative_logger:
                     self._narrative_logger.log_system_prompt(
                         agent_id=self.agent_id,
                         system_prompt=system_prompt,
                     )
-                
+
                 self._prompt_initialized = True
                 logger.info(f"Agent {self.agent_id} initialized system prompt")
             else:
                 logger.warning(f"Agent {self.agent_id} failed to load system prompt")
-                
+
         except Exception as e:
             logger.error(f"Failed to initialize prompt for agent {self.agent_id}: {e}")
             raise
@@ -268,12 +269,14 @@ class Agent:
         logger.debug(
             f"Agent {self.agent_id} process_message called with: {message[:100]}..."
         )
-        
+
         # Ensure prompt is initialized before processing
         if not self._prompt_initialized:
-            logger.warning(f"Agent {self.agent_id} prompt not initialized, initializing now")
+            logger.warning(
+                f"Agent {self.agent_id} prompt not initialized, initializing now"
+            )
             await self.initialize_prompt()
-        
+
         try:
             # Extract generation parameters from kwargs
             generation_params = {}
@@ -423,7 +426,7 @@ class Agent:
             mailbox_service: The mailbox service instance
         """
         self._mailbox_service = mailbox_service
-    
+
     def _log_model_config(
         self,
         model_name: str,
@@ -441,15 +444,15 @@ class Agent:
                     get_model_capabilities,
                     get_model_context_length,
                 )
-                
+
                 # Get full capabilities dict
                 capabilities = str(get_model_capabilities(model_name))
-                
+
                 # Get context limit
                 context_limit = get_model_context_length(model_name)
             except Exception as e:
                 logger.debug(f"Could not get model capabilities for logging: {e}")
-            
+
             self._narrative_logger.log_model_config(
                 agent_id=self.agent_id,
                 model_name=model_name,
@@ -459,7 +462,7 @@ class Agent:
                 capabilities=capabilities,
                 context_limit=context_limit,
             )
-    
+
     def log_awakening(self, reason: str) -> None:
         """Log agent awakening."""
         if self._narrative_logger:
@@ -472,7 +475,7 @@ class Agent:
             self._narrative_logger.log_agent_awakening(
                 self.agent_id, agent_type, reason
             )
-    
+
     def log_completion(self, reason: str) -> None:
         """Log agent completion."""
         if self._narrative_logger:
@@ -773,7 +776,7 @@ class Agent:
             List of tool definitions for this agent, or None to use all tools
         """
         logger.info(f"Agent {self.agent_id}: _get_agent_tools() called")
-        
+
         if not self.agent_registry_info:
             # No registry info, use all tools (fallback behavior)
             logger.warning(f"Agent {self.agent_id}: No registry info, using all tools")
@@ -783,7 +786,9 @@ class Agent:
             from mind_swarm.tools.tool_registry import get_tool_registry
 
             tool_registry = get_tool_registry()
-            logger.info(f"Agent {self.agent_id}: Got tool registry with {tool_registry.get_available_tool_count()} tools")
+            logger.info(
+                f"Agent {self.agent_id}: Got tool registry with {tool_registry.get_available_tool_count()} tools"
+            )
 
             # Get filtered tools based on agent's tool_sets (directory-based filtering)
             if (
@@ -794,7 +799,9 @@ class Agent:
 
                 filtered_tools = []
                 all_tools = tool_registry.get_all_tools()
-                logger.info(f"Agent {self.agent_id}: Found {len(all_tools)} total tools, filtering by tool_sets: {self.agent_registry_info.tool_sets}")
+                logger.info(
+                    f"Agent {self.agent_id}: Found {len(all_tools)} total tools, filtering by tool_sets: {self.agent_registry_info.tool_sets}"
+                )
 
                 # Filter tools based on agent's tool_sets (which map to directory names)
                 for _, tool in all_tools.items():
@@ -943,9 +950,14 @@ class Agent:
         try:
             # Try to get the hot reloader from the agent manager
             from mind_swarm.services.agents import get_agent_manager
+
             agent_manager = get_agent_manager()
-            
-            if agent_manager and hasattr(agent_manager, 'hot_reloader') and agent_manager.hot_reloader:
+
+            if (
+                agent_manager
+                and hasattr(agent_manager, "hot_reloader")
+                and agent_manager.hot_reloader
+            ):
                 # Register ourselves with the hot reloader
                 self.register_hot_reload(agent_manager.hot_reloader)
                 logger.info(f"Agent {self.agent_id} self-registered for hot reload")
@@ -1032,10 +1044,11 @@ class Agent:
 
     def register_hot_reload(self, hot_reloader) -> None:
         """Register this agent with the hot reload system.
-        
+
         Args:
             hot_reloader: The hot reload system to register with
         """
+
         def on_component_change(change):
             """Handle component changes that might affect this agent."""
             # Check if this change affects us
@@ -1043,24 +1056,31 @@ class Agent:
                 if self._is_affected_by_dependency("template", change.component_id):
                     self._handle_hot_reload(change)
             elif change.component_type == "knowledge":
-                if self._is_affected_by_dependency("knowledge_pack", change.component_id):
+                if self._is_affected_by_dependency(
+                    "knowledge_pack", change.component_id
+                ):
                     self._handle_hot_reload(change)
             elif change.component_type in ["agent", "agent_type"]:
                 # Check if this is our agent type
-                if self.agent_registry_info and change.component_id == self.agent_registry_info.agent_type:
-                    logger.info(f"Agent {self.agent_id} detected its agent type changed: {change.component_id}")
+                if (
+                    self.agent_registry_info
+                    and change.component_id == self.agent_registry_info.agent_type
+                ):
+                    logger.info(
+                        f"Agent {self.agent_id} detected its agent type changed: {change.component_id}"
+                    )
                     self._handle_hot_reload(change)
-        
+
         # Store the callback so we can unregister later if needed
         self._hot_reload_callback = on_component_change
-        
+
         # Register with the hot reloader
         hot_reloader.add_reload_callback(on_component_change)
         logger.debug(f"Agent {self.agent_id} registered for hot reload")
-    
+
     def _handle_hot_reload(self, change) -> None:
         """Handle a hot reload event that affects this agent.
-        
+
         Args:
             change: The component change that triggered the reload
         """
@@ -1071,42 +1091,37 @@ class Agent:
                     self.agent_id,
                     change.component_type,
                     change.component_id,
-                    "detected"
+                    "detected",
                 )
-            
+
             # Update our system prompt directly - no async needed
             logger.info(
                 f"Agent {self.agent_id} hot reloading due to {change.component_type} "
                 f"'{change.component_id}' change"
             )
-            
+
             # Regenerate system prompt
             self._reload_system_prompt()
-            
+
             # Log success
             if self._narrative_logger:
                 self._narrative_logger.log_dependency_update(
-                    self.agent_id,
-                    change.component_type,
-                    change.component_id,
-                    "applied"
+                    self.agent_id, change.component_type, change.component_id, "applied"
                 )
-            
+
         except Exception as e:
             logger.error(f"Failed to handle hot reload for agent {self.agent_id}: {e}")
             if self._narrative_logger:
                 self._narrative_logger.log_dependency_update(
-                    self.agent_id,
-                    change.component_type,
-                    change.component_id,
-                    "failed"
+                    self.agent_id, change.component_type, change.component_id, "failed"
                 )
-    
+
     def _reload_system_prompt(self) -> None:
         """Synchronously reload the system prompt from current dependencies."""
         try:
             # Use asyncio.run to call the async method
             import asyncio
+
             try:
                 # If we're already in an event loop, schedule it
                 loop = asyncio.get_running_loop()
@@ -1117,61 +1132,62 @@ class Agent:
             except RuntimeError:
                 # No event loop running, create one
                 asyncio.run(self._reload_prompt_async())
-            
+
         except Exception as e:
             logger.error(f"Failed to reload system prompt for {self.agent_id}: {e}")
-    
+
     async def _reload_prompt_async(self) -> None:
         """Asynchronously reload the system prompt."""
         try:
             # Get template vars from context metadata
             template_vars = {}
-            if hasattr(self.context, '_metadata'):
+            if hasattr(self.context, "_metadata"):
                 template_vars = dict(self.context._metadata)
-            
+
             # Reload the prompt using our own loading mechanism
             new_prompt = await self._load_agent_prompt(template_vars)
-            
+
             if new_prompt:
                 # Update our context
                 self.context.set_system_prompt(new_prompt)
-                
+
                 # Log to narrative
                 if self._narrative_logger:
-                    self._narrative_logger.log_hot_reload(
-                        self.agent_id, new_prompt
-                    )
-                
-                logger.info(f"Agent {self.agent_id} successfully reloaded system prompt")
-            
+                    self._narrative_logger.log_hot_reload(self.agent_id, new_prompt)
+
+                logger.info(
+                    f"Agent {self.agent_id} successfully reloaded system prompt"
+                )
+
         except Exception as e:
             logger.error(f"Failed to reload prompt for agent {self.agent_id}: {e}")
-    
-    async def _load_agent_prompt(self, template_vars: dict[str, str] | None = None) -> str:
+
+    async def _load_agent_prompt(
+        self, template_vars: dict[str, str] | None = None
+    ) -> str:
         """Load agent prompt using template system - agent owns this process.
-        
+
         Args:
             template_vars: Optional template variables to use
-            
+
         Returns:
             Formatted system prompt
         """
         # Import here to avoid circular imports
-        from mind_swarm.agent.prompt_loader import (
-            load_agent_prompt as load_prompt_func,
-        )
-        
+        from mind_swarm.agent.prompt_loader import load_agent_prompt as load_prompt_func
+
         # Get our project ID from context
-        project_id = getattr(self.context, 'project_id', None)
-        
+        project_id = getattr(self.context, "project_id", None)
+
         # Get tool registry for our tools
         from mind_swarm.tools.tool_registry import get_tool_registry
+
         tool_registry = get_tool_registry()
-        
+
         # Prepare config with runtime paths
-        config = self.config.__dict__ if hasattr(self.config, '__dict__') else {}
-        config['runtime_paths'] = self.runtime_paths
-        
+        config = self.config.__dict__ if hasattr(self.config, "__dict__") else {}
+        config["runtime_paths"] = self.runtime_paths
+
         # Load the prompt with our configuration
         prompt = await load_prompt_func(
             agent_info=self.agent_registry_info,
@@ -1181,52 +1197,61 @@ class Agent:
             config=config,
             tool_registry=tool_registry,
         )
-        
+
         return prompt
 
-    def _is_affected_by_dependency(self, dependency_type: str, dependency_id: str) -> bool:
+    def _is_affected_by_dependency(
+        self, dependency_type: str, dependency_id: str
+    ) -> bool:
         """Check if this agent is affected by a dependency change.
-        
+
         Args:
             dependency_type: Type of dependency (template, knowledge_pack)
             dependency_id: ID of the dependency
-            
+
         Returns:
             True if agent uses this dependency
         """
         try:
             if dependency_type == "template":
                 # Check if we use this template
-                if self.agent_registry_info and hasattr(self.agent_registry_info, 'static_template'):
+                if self.agent_registry_info and hasattr(
+                    self.agent_registry_info, "static_template"
+                ):
                     template_path = self.agent_registry_info.static_template
                     # Check if dependency_id matches our template
                     return dependency_id in template_path
-                    
+
             elif dependency_type == "knowledge_pack":
                 # Check if we use this knowledge pack
-                if self.agent_registry_info and hasattr(self.agent_registry_info, 'knowledge_packs'):
+                if self.agent_registry_info and hasattr(
+                    self.agent_registry_info, "knowledge_packs"
+                ):
                     if dependency_id in self.agent_registry_info.knowledge_packs:
                         return True
-                
+
                 # Check system prompt for knowledge pack references
                 # This catches dynamically loaded packs and core packs
-                system_prompt = self.context.get_system_prompt() if self.context else None
+                system_prompt = (
+                    self.context.get_system_prompt() if self.context else None
+                )
                 if system_prompt and f"[[{dependency_id}]]" in system_prompt:
                     return True
-                    
+
                 # Also check for core knowledge packs that all agents typically use
                 # These might be loaded dynamically in templates
-                core_packs = ['agent-operating-fundamentals', 'mindswarm-basics', 'mind_swarm-basics']
+                core_packs = [
+                    "agent-operating-fundamentals",
+                    "mindswarm-basics",
+                    "mind_swarm-basics",
+                ]
                 if dependency_id in core_packs:
                     # Only return True if we have a system prompt (agent is initialized)
                     return bool(system_prompt)
-                    
+
             return False
-            
+
         except Exception as e:
-            logger.warning(
-                f"Error checking dependency for agent {self.agent_id}: {e}"
-            )
+            logger.warning(f"Error checking dependency for agent {self.agent_id}: {e}")
             # If we can't determine, assume we're affected to be safe
             return True
-

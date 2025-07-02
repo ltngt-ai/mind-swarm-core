@@ -7,9 +7,10 @@ start, stop, pause, resume, wake operations, and state transitions.
 
 import asyncio
 from datetime import datetime, timedelta, timezone
-from typing import Any
 
-from mind_swarm.communication.mail_result import MailError, MailSuccess
+from mind_swarm.agent import AgentSession, AgentState
+from mind_swarm.ai_models.model_capabilities import has_quirk
+from mind_swarm.communication.mail_result import MailSuccess
 from mind_swarm.communication.mailbox import (
     Mail,
     MessagePriority,
@@ -17,8 +18,6 @@ from mind_swarm.communication.mailbox import (
     make_email_address,
 )
 from mind_swarm.core.logging import get_logger
-from mind_swarm.ai_models.model_capabilities import has_quirk
-from mind_swarm.agent import AgentSession, AgentState
 
 logger = get_logger(__name__)
 
@@ -38,7 +37,7 @@ async def agent_processor(session: AgentSession) -> None:
 
     # AGENT PATTERN: Agent starts IDLE - NO initial prompts or state changes
     # The agent will be woken by the mailbox when mail arrives
-    if hasattr(session.agent, 'log_awakening'):
+    if hasattr(session.agent, "log_awakening"):
         session.agent.log_awakening("Created and waiting for mail")
 
     try:
@@ -203,7 +202,7 @@ async def pause_agent(
     await sync_agent_state(session)
 
     # Log state change
-    if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+    if hasattr(session.agent, "_narrative_logger") and session.agent._narrative_logger:
         session.agent._narrative_logger.log_agent_state_change(
             session.agent_id, previous_state, "PAUSED", f"Paused for: {reason}"
         )
@@ -271,7 +270,7 @@ async def resume_agent(
             pass
 
     # Log state change
-    if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+    if hasattr(session.agent, "_narrative_logger") and session.agent._narrative_logger:
         session.agent._narrative_logger.log_agent_state_change(
             session.agent_id, "PAUSED", "RESUMING", f"Resumed after {pause_duration}"
         )
@@ -314,15 +313,15 @@ async def resume_agent(
 
 def should_wake_agent(session: AgentSession) -> tuple[bool, str]:
     """Check if agent should be woken up.
-    
+
     Args:
         session: Agent session to check
-        
+
     Returns:
         Tuple of (should_wake, reason)
     """
     email_address = session.metadata.get("email", "")
-    
+
     # Don't wake agents that have completed their purpose
     if session.is_complete:
         return False, f"Agent is complete ({session.completion_reason})"
@@ -334,16 +333,16 @@ def should_wake_agent(session: AgentSession) -> tuple[bool, str]:
     # Only wake IDLE agents
     if session.state != AgentState.IDLE:
         return False, f"Agent is not IDLE (state={session.state.value})"
-        
+
     return True, "Agent is IDLE and can be woken"
 
 
 def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     """Get wake and continuation prompts based on model.
-    
+
     Args:
         session: Agent session
-        
+
     Returns:
         Tuple of (wake_prompt, continuation_prompt)
     """
@@ -358,10 +357,8 @@ def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     # AGENT PATTERN: ALWAYS use this exact prompt when waking agents
     wake_prompt = "You have mail"
     # Default to explicit marker, use empty only for models with the quirk
-    continuation_prompt = (
-        "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
-    )
-    
+    continuation_prompt = "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
+
     return wake_prompt, continuation_prompt
 
 
@@ -371,18 +368,18 @@ async def process_wake_iteration(
     iteration: int,
 ) -> tuple[bool, str]:
     """Process a single wake iteration.
-    
+
     Args:
         session: Agent session
         wake_prompt: Prompt to send to agent
         iteration: Current iteration number
-        
+
     Returns:
         Tuple of (should_continue, next_prompt)
     """
     email_address = session.metadata.get("email", "")
-    
-    if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+
+    if hasattr(session.agent, "_narrative_logger") and session.agent._narrative_logger:
         session.agent._narrative_logger.log_agent_thinking(
             session.agent_id, f"Processing wake prompt: {wake_prompt}"
         )
@@ -394,7 +391,10 @@ async def process_wake_iteration(
         # Log agent's internal monologue
         if result:
             monologue = result.get("response", str(result))
-            if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+            if (
+                hasattr(session.agent, "_narrative_logger")
+                and session.agent._narrative_logger
+            ):
                 session.agent._narrative_logger.log_agent_monologue(
                     session.agent_id,
                     monologue,
@@ -410,7 +410,10 @@ async def process_wake_iteration(
                 # Agent has finished processing
                 session.state = AgentState.IDLE
                 await sync_agent_state(session)
-                if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+                if (
+                    hasattr(session.agent, "_narrative_logger")
+                    and session.agent._narrative_logger
+                ):
                     session.agent._narrative_logger.log_agent_state_change(
                         session.agent_id,
                         "ACTIVE",
@@ -423,13 +426,16 @@ async def process_wake_iteration(
                     )
                 logger.info(f"Agent '{email_address}' returned to IDLE state")
                 return False, ""  # Stop processing
-                
+
             elif agent_state == "CONTINUE":
                 # Agent wants to continue
                 logger.info(
                     f"Agent '{email_address}' wants to CONTINUE (iteration {iteration})"
                 )
-                if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+                if (
+                    hasattr(session.agent, "_narrative_logger")
+                    and session.agent._narrative_logger
+                ):
                     session.agent._narrative_logger.log_agent_state_change(
                         session.agent_id,
                         "ACTIVE",
@@ -437,7 +443,7 @@ async def process_wake_iteration(
                         f"Continuing to process (iteration {iteration + 1})",
                     )
                 return True, "continuation"  # Continue with continuation prompt
-                
+
             else:
                 # No explicit CONTINUE but finish_reason isn't 'stop'
                 logger.info(
@@ -446,7 +452,10 @@ async def process_wake_iteration(
                 # Default to IDLE to avoid infinite loops
                 session.state = AgentState.IDLE
                 await sync_agent_state(session)
-                if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+                if (
+                    hasattr(session.agent, "_narrative_logger")
+                    and session.agent._narrative_logger
+                ):
                     session.agent._narrative_logger.log_agent_state_change(
                         session.agent_id,
                         "ACTIVE",
@@ -462,7 +471,10 @@ async def process_wake_iteration(
             # No result or not a dict - go idle
             session.state = AgentState.IDLE
             await sync_agent_state(session)
-            if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+            if (
+                hasattr(session.agent, "_narrative_logger")
+                and session.agent._narrative_logger
+            ):
                 session.agent._narrative_logger.log_agent_state_change(
                     session.agent_id,
                     "ACTIVE",
@@ -472,10 +484,11 @@ async def process_wake_iteration(
             return False, ""
 
     except Exception as e:
-        logger.error(
-            f"Error in wake iteration {iteration} for '{email_address}': {e}"
-        )
-        if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+        logger.error(f"Error in wake iteration {iteration} for '{email_address}': {e}")
+        if (
+            hasattr(session.agent, "_narrative_logger")
+            and session.agent._narrative_logger
+        ):
             session.agent._narrative_logger.log_error(
                 session.agent_id,
                 f"Failed to process wake prompt (iteration {iteration}): {e}",
@@ -483,7 +496,10 @@ async def process_wake_iteration(
         # On error, return to IDLE
         session.state = AgentState.IDLE
         await sync_agent_state(session)
-        if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+        if (
+            hasattr(session.agent, "_narrative_logger")
+            and session.agent._narrative_logger
+        ):
             session.agent._narrative_logger.log_agent_state_change(
                 session.agent_id,
                 "ACTIVE",
@@ -557,11 +573,18 @@ async def check_context_policy(session: AgentSession) -> None:
     if should_reset:
         logger.info(
             f"Resetting context for {session.agent_id} based on {strategy} strategy",
-            extra={"agent_id": session.agent_id, "strategy": strategy, "reason": reason},
+            extra={
+                "agent_id": session.agent_id,
+                "strategy": strategy,
+                "reason": reason,
+            },
         )
 
         # Log to narrative
-        if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+        if (
+            hasattr(session.agent, "_narrative_logger")
+            and session.agent._narrative_logger
+        ):
             session.agent._narrative_logger.log_agent_thinking(
                 session.agent_id,
                 f"Context reset triggered: {strategy} strategy - {reason}.",
@@ -571,9 +594,7 @@ async def check_context_policy(session: AgentSession) -> None:
 
         # Clear messages and update metadata
         context.clear_messages()
-        context.set_metadata(
-            "reset_count", context.get_metadata("reset_count", 0) + 1
-        )
+        context.set_metadata("reset_count", context.get_metadata("reset_count", 0) + 1)
         context.set_metadata("last_reset", datetime.now(timezone.utc).isoformat())
         context.set_metadata("created_at", datetime.now(timezone.utc))
 
@@ -607,6 +628,4 @@ def check_and_wake_agent_if_mail_exists(email_address: str) -> None:
 
         asyncio.create_task(wake_task())
     else:
-        logger.info(
-            f"[RACE_CHECK] No unread mail for '{email_address}' - not waking"
-        )
+        logger.info(f"[RACE_CHECK] No unread mail for '{email_address}' - not waking")

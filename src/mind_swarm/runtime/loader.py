@@ -337,7 +337,9 @@ class RuntimeLoader:
                     "examples": clean_tool_data.get("examples", []),
                     "tags": clean_tool_data.get("tags", []),
                     "tips": clean_tool_data.get("tips", []),
-                    "knowledge_pack": clean_tool_data.get("knowledge_pack", None),  # New optional field
+                    "knowledge_pack": clean_tool_data.get(
+                        "knowledge_pack", None
+                    ),  # New optional field
                     "execute_async": module.execute_async,  # The only Python part
                     "_source_path": tool_data["_source_path"],
                     "_python_path": tool_data["_python_path"],
@@ -481,7 +483,9 @@ class RuntimeLoader:
                             "Template validation warnings",
                             template_id=template_id,
                             file=source_path,
-                            warnings=validation.warnings if hasattr(validation, 'warnings') else [],
+                            warnings=validation.warnings
+                            if hasattr(validation, "warnings")
+                            else [],
                         )
 
             except Exception as e:

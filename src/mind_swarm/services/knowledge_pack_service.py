@@ -21,7 +21,7 @@ class RuntimeKnowledgePack:
 
     def __init__(self, data: dict[str, Any], source: str = "unknown") -> None:
         """Initialize from YAML data.
-        
+
         Args:
             data: YAML data dictionary
             source: Source identifier (e.g., "runtime-core", "runtime-specialized")
@@ -52,10 +52,10 @@ class RuntimeKnowledgePack:
         content_parts = []
 
         # Add section divider and title
-        content_parts.append("\n" + "="*80)
+        content_parts.append("\n" + "=" * 80)
         content_parts.append(f"# {self.name} (pack_id: {self.id})")
-        content_parts.append("="*80)
-        
+        content_parts.append("=" * 80)
+
         # Check if we have pre_explored sections
         if self.pre_explored:
             # Show only pre_explored sections initially
@@ -63,14 +63,16 @@ class RuntimeKnowledgePack:
                 section = self._find_section_by_id(section_id)
                 if section:
                     content_parts.append(f"\n{'-'*60}")
-                    content_parts.append(f"## {section.get('title', 'Untitled Section')}")
+                    content_parts.append(
+                        f"## {section.get('title', 'Untitled Section')}"
+                    )
                     content_parts.append(f"{'-'*60}")
-                    content_parts.append(section.get('content', ''))
+                    content_parts.append(section.get("content", ""))
         else:
             # Default behavior: show description and section index
             if self.description:
                 content_parts.append(f"{self.description}")
-            
+
             # Add section index
             if self.sections:
                 content_parts.append("\n**Sections in this pack:**")
@@ -79,13 +81,17 @@ class RuntimeKnowledgePack:
                         section_id = section.get("id", "")
                         section_title = section.get("title", "Untitled Section")
                         if section_id:
-                            content_parts.append(f"- [[#{section_id}]] - {section_title}")
+                            content_parts.append(
+                                f"- [[#{section_id}]] - {section_title}"
+                            )
                         else:
                             content_parts.append(f"- {section_title}")
 
         # Prerequisites
         if self.prerequisites and not self.pre_explored:
-            content_parts.append(f"\n**Prerequisites:** {', '.join(self.prerequisites)}")
+            content_parts.append(
+                f"\n**Prerequisites:** {', '.join(self.prerequisites)}"
+            )
 
         # Provides
         if self.provides and not self.pre_explored:
@@ -128,7 +134,7 @@ class RuntimeKnowledgePack:
     def has_capability(self, capability: str) -> bool:
         """Check if pack provides a specific capability."""
         return capability in self.provides
-    
+
     def _find_section_by_id(self, section_id: str) -> dict | None:
         """Find a section by its ID."""
         for section in self.sections:
@@ -199,7 +205,9 @@ class KnowledgePackService:
         if tools_dir.exists():
             self._load_packs_from_directory(tools_dir, "runtime-tools")
 
-        logger.info(f"Loaded {len(self.packs)} runtime knowledge packs from {runtime_dir}")
+        logger.info(
+            f"Loaded {len(self.packs)} runtime knowledge packs from {runtime_dir}"
+        )
 
     def _load_packs_from_directory(self, directory: Path, source: str) -> None:
         """Load all YAML knowledge packs from a directory."""
@@ -208,7 +216,7 @@ class KnowledgePackService:
 
         for yaml_file in directory.glob("*.yaml"):
             try:
-                with open(yaml_file, encoding='utf-8') as f:
+                with open(yaml_file, encoding="utf-8") as f:
                     pack_data = yaml.safe_load(f)
 
                 if not pack_data or not isinstance(pack_data, dict):
@@ -216,14 +224,16 @@ class KnowledgePackService:
                     continue
 
                 pack = RuntimeKnowledgePack(pack_data, source)
-                
+
                 # Add sort_order metadata based on filename
                 # This helps maintain order for numbered files like "01-basics.yaml"
                 filename = yaml_file.stem  # Get filename without extension
-                pack.metadata['sort_order'] = filename
-                
+                pack.metadata["sort_order"] = filename
+
                 self.packs[pack.id] = pack
-                logger.debug(f"Loaded knowledge pack '{pack.id}' from {yaml_file} (source: {source}, sort_order: {filename})")
+                logger.debug(
+                    f"Loaded knowledge pack '{pack.id}' from {yaml_file} (source: {source}, sort_order: {filename})"
+                )
 
             except Exception as e:
                 logger.warning(f"Failed to load knowledge pack from {yaml_file}: {e}")
@@ -237,7 +247,9 @@ class KnowledgePackService:
         """Load knowledge packs from a project directory."""
         knowledge_dir = project_path / ".mindswarm" / "knowledge"
         if knowledge_dir.exists():
-            self._load_packs_from_directory(knowledge_dir, f"project-{project_path.name}")
+            self._load_packs_from_directory(
+                knowledge_dir, f"project-{project_path.name}"
+            )
 
     def load_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
         """Load a specific knowledge pack by ID."""
@@ -251,7 +263,9 @@ class KnowledgePackService:
                 matching_packs.append(pack)
         return matching_packs
 
-    def get_packs_by_capabilities(self, capabilities: list[str]) -> list[RuntimeKnowledgePack]:
+    def get_packs_by_capabilities(
+        self, capabilities: list[str]
+    ) -> list[RuntimeKnowledgePack]:
         """Get knowledge packs that provide any of the specified capabilities."""
         matching_packs = []
         for pack in self.packs.values():
@@ -273,10 +287,10 @@ class KnowledgePackService:
         if include_universal_base:
             universal_packs = [
                 "agent-operating-fundamentals",
-                "tool-usage-guide", 
-                "basic-communication"
+                "tool-usage-guide",
+                "basic-communication",
             ]
-            
+
             for pack_id in universal_packs:
                 pack = self.load_pack(pack_id)
                 if pack:
@@ -288,7 +302,7 @@ class KnowledgePackService:
             # Also include the original mind_swarm-basics for backward compatibility during transition
             basics_pack = self.load_pack("mind_swarm-basics")
             if basics_pack:
-                context_parts.append("# Legacy MindSwarm Knowledge") 
+                context_parts.append("# Legacy MindSwarm Knowledge")
                 context_parts.append(basics_pack.to_prompt_content())
 
         # Add specific packs by ID
@@ -315,9 +329,8 @@ class KnowledgePackService:
         for pack in agent_specific_packs:
             # Avoid duplicates
             pack_already_included = (
-                (knowledge_pack_ids and pack.id in knowledge_pack_ids) or
-                (knowledge_tags and any(pack.has_tag(tag) for tag in knowledge_tags))
-            )
+                knowledge_pack_ids and pack.id in knowledge_pack_ids
+            ) or (knowledge_tags and any(pack.has_tag(tag) for tag in knowledge_tags))
             if not pack_already_included:
                 context_parts.append(f"\n# Agent Type Knowledge: {pack.name}")
                 context_parts.append(pack.to_prompt_content())
@@ -345,36 +358,37 @@ class KnowledgePackService:
             }
             for pack in self.packs.values()
         ]
-    
+
     def get_core_knowledge_packs(self) -> list[RuntimeKnowledgePack]:
         """Get all knowledge packs from the knowledge/core directory.
-        
+
         These are essential packs that should be loaded for all agents.
         Similar to how tool_sets work with directories.
-        
+
         Returns:
             List of core knowledge packs sorted by sort_order metadata (respects numeric prefixes)
         """
         core_packs = []
-        
+
         # Simply return all packs that were loaded from the runtime-core source
         for pack in self.packs.values():
             if pack.source == "runtime-core":
                 core_packs.append(pack)
-        
+
         # Sort by sort_order metadata if available, fallback to ID
         # This handles numeric prefixes like "01-basics", "02-communication", etc.
         def sort_key(pack):
-            sort_order = pack.metadata.get('sort_order', pack.id)
+            sort_order = pack.metadata.get("sort_order", pack.id)
             # If sort_order starts with digits, extract them for numeric sorting
             import re
-            match = re.match(r'^(\d+)', sort_order)
+
+            match = re.match(r"^(\d+)", sort_order)
             if match:
                 return (int(match.group(1)), sort_order)
             return (999, sort_order)  # Non-numeric files go last
-            
+
         core_packs.sort(key=sort_key)
-        
+
         return core_packs
 
 

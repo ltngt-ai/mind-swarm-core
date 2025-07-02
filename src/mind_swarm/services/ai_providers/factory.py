@@ -2,9 +2,9 @@
 
 import threading
 
+from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
 from mind_swarm.core.exceptions import ConfigError
 from mind_swarm.core.logging import get_logger
-from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
 from mind_swarm.services.ai_providers.base import AIService
 
 logger = get_logger(__name__)

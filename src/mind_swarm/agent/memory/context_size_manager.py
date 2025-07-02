@@ -9,8 +9,8 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any
 
-from ...core.logging import get_logger
 from ...ai_models.model_registry import get_model_registry
+from ...core.logging import get_logger
 
 if TYPE_CHECKING:
     from ...ai_models.model_registry import ModelRegistry

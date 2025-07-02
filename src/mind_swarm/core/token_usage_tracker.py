@@ -10,8 +10,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Any
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.ai_models.model_capabilities import get_model_pricing
+from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 

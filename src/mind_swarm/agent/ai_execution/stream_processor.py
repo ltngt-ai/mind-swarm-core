@@ -8,8 +8,8 @@ import re
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.tool_call_accumulator import ToolCallAccumulator
+from mind_swarm.core.logging import get_logger
 from mind_swarm.services.ai_providers.base import AIStreamChunk
 
 logger = get_logger(__name__)

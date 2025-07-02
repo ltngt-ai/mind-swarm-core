@@ -8,8 +8,8 @@ to avoid redundancy.
 
 from pathlib import Path
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.registry import AgentRegistry, AgentTypeInfo
+from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 

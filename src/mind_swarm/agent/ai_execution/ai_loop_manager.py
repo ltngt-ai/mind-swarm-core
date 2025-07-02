@@ -8,10 +8,10 @@ enabling different AI models and configurations per agent.
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Optional
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.agent.ai_execution.ai_loop_factory import AILoopFactory
+from mind_swarm.core.logging import get_logger
 
 if TYPE_CHECKING:
     from mind_swarm.agent.config import AgentConfig

@@ -7,9 +7,9 @@ supporting the per-agent AI loop architecture.
 
 from typing import TYPE_CHECKING, Any
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.core.logging import get_logger
 
 if TYPE_CHECKING:
     from mind_swarm.agent.config import AgentConfig

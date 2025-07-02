@@ -7,8 +7,8 @@ logging of state transitions.
 import re
 from typing import Any
 
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.ai_config import AgentContext
+from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -59,7 +59,7 @@ class AgentStateManager:
 
             # Only log to narrative logger for substantial responses
             agent_id = self.agent_context.get("agent_id", "unknown")
-            narrative_logger = self.agent_context.get('narrative_logger')
+            narrative_logger = self.agent_context.get("narrative_logger")
             if narrative_logger:
                 narrative_logger._write_line(
                     agent_id,
@@ -114,7 +114,7 @@ class AgentStateManager:
         """
         agent_id = self.agent_context.get("agent_id", "unknown")
 
-        narrative_logger = self.agent_context.get('narrative_logger')
+        narrative_logger = self.agent_context.get("narrative_logger")
 
         # Log the state decision
         if narrative_logger:
@@ -123,4 +123,6 @@ class AgentStateManager:
                     agent_id, "\n🔄 Agent wants to CONTINUE processing", None
                 )
             else:
-                narrative_logger._write_line(agent_id, "\n💤 Agent chose to go IDLE", None)
+                narrative_logger._write_line(
+                    agent_id, "\n💤 Agent chose to go IDLE", None
+                )

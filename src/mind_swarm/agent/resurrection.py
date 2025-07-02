@@ -9,12 +9,8 @@ import logging
 from datetime import datetime, timezone
 from typing import Any
 
-from mind_swarm.communication.mail_result import MailSuccess
-from mind_swarm.communication.mailbox import (
-    Mail,
-    MessagePriority,
-    make_email_address,
-)
+from mind_swarm.communication.mail_result import MailError, MailSuccess
+from mind_swarm.communication.mailbox import Mail, MessagePriority, make_email_address
 from mind_swarm.services.agents.agent_manager import get_agent_manager
 from mind_swarm.services.project_service import ProjectService
 
@@ -163,14 +159,9 @@ Your previous state:
 - Last Active: {agent_data.get('last_active', 'Unknown')}
 - Previous State: {agent_data.get('state', 'Unknown')}
 
-Please resume your operations.""",
-            priority=MessagePriority.NORMAL,
-        )
-
 Please check your mail for any pending tasks and continue where you left off.
 
-This resurrection notice is from: {sender_role}
-""",
+This resurrection notice is from: {sender_role}""",
             priority=MessagePriority.HIGH,
             metadata={
                 "resurrection": True,
@@ -227,10 +218,13 @@ This resurrection notice is from: {sender_role}
 
         # Send resurrection mail after agent creation
         from mind_swarm.communication.mailbox import get_mailbox
+
         mailbox = get_mailbox()
         result = mailbox.send_mail(resurrection_mail)
         if isinstance(result, MailError):
-            logger.warning(f"Failed to send resurrection mail to {agent_id}: {result.message}")
+            logger.warning(
+                f"Failed to send resurrection mail to {agent_id}: {result.message}"
+            )
         else:
             logger.info(f"Sent resurrection mail to {agent_id}")
 

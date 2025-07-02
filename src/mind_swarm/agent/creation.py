@@ -7,14 +7,14 @@ including validation, context setup, and registration.
 
 import uuid
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
+from mind_swarm.agent import Agent, AgentSession, AgentState
+from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.agent.config import AgentConfig
 from mind_swarm.agent.memory.agent_context import AgentContext
 from mind_swarm.communication.mailbox import make_email_address
 from mind_swarm.core.logging import get_logger
-from mind_swarm.agent.ai_execution.ai_loop import AILoop
-from mind_swarm.agent import Agent, AgentSession, AgentState
 
 logger = get_logger(__name__)
 
@@ -26,16 +26,16 @@ def validate_agent_creation_params(
     instance_id: str | None,
 ) -> str:
     """Validate agent creation parameters and return agent_id.
-    
+
     Args:
         project_id: Project to create agent in
         agent_type: Type of agent to create
         agent_id: Optional agent ID
         instance_id: Optional instance ID (for backward compatibility)
-        
+
     Returns:
         agent_id: Generated or validated agent ID
-        
+
     Raises:
         ValueError: If parameters are invalid or agent already exists
     """
@@ -49,7 +49,7 @@ def validate_agent_creation_params(
             raise ValueError(
                 "Either agent_id, instance_id, or agent_type must be provided"
             )
-    
+
     return agent_id
 
 
@@ -61,14 +61,14 @@ async def create_agent_context(
     load_agent_prompt_func,
 ) -> AgentContext:
     """Create and configure agent context.
-    
+
     Args:
         agent_id: Agent identifier
         project_id: Project identifier
         agent_info: Agent configuration info
         template_vars: Template variables
         load_agent_prompt_func: Function to load agent prompt
-        
+
     Returns:
         Configured AgentContext
     """
@@ -100,7 +100,7 @@ async def create_agent_context(
 
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))
-    
+
     return context
 
 
@@ -111,22 +111,20 @@ def create_minimal_agent_context(
     template_vars: dict[str, str] | None,
 ) -> AgentContext:
     """Create minimal agent context without loading prompt.
-    
+
     The agent will load its own prompt when needed.
-    
+
     Args:
         agent_id: Agent identifier
         project_id: Project identifier
         agent_info: Agent configuration info
         template_vars: Template variables
-        
+
     Returns:
         Minimal AgentContext
     """
     # Create agent context with empty prompt - agent will load it
-    context = AgentContext(
-        agent_id=agent_id, system_prompt="", project_id=project_id
-    )
+    context = AgentContext(agent_id=agent_id, system_prompt="", project_id=project_id)
 
     # Store all template vars in context metadata
     if template_vars:
@@ -139,7 +137,7 @@ def create_minimal_agent_context(
 
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))
-    
+
     return context
 
 
@@ -147,14 +145,14 @@ def create_agent_config(
     agent_info: Any,
     system_prompt: str,
     ai_loop: AILoop,
-) -> 'AgentConfig':
+) -> "AgentConfig":
     """Create agent configuration.
-    
+
     Args:
         agent_info: Agent template information
         system_prompt: System prompt for the agent
         ai_loop: AI loop instance
-        
+
     Returns:
         AgentConfig instance
     """
@@ -192,7 +190,7 @@ def create_agent_session(
     instance_id: str | None,
 ) -> AgentSession:
     """Create an agent session.
-    
+
     Args:
         agent_id: Agent identifier
         agent_info: Agent configuration info
@@ -201,15 +199,19 @@ def create_agent_session(
         ai_loop: AI loop instance
         context: Agent context
         instance_id: Optional instance ID
-        
+
     Returns:
         AgentSession instance
     """
     # Extract dependency information from agent_info
-    template_path = agent_info.static_template if hasattr(agent_info, 'static_template') else None
-    knowledge_packs = agent_info.knowledge_packs if hasattr(agent_info, 'knowledge_packs') else []
-    tool_sets = agent_info.tool_sets if hasattr(agent_info, 'tool_sets') else []
-    
+    template_path = (
+        agent_info.static_template if hasattr(agent_info, "static_template") else None
+    )
+    knowledge_packs = (
+        agent_info.knowledge_packs if hasattr(agent_info, "knowledge_packs") else []
+    )
+    tool_sets = agent_info.tool_sets if hasattr(agent_info, "tool_sets") else []
+
     metadata = {
         "email": make_email_address(agent_id, project_id),
         "agent_type": agent_info.agent_type,
@@ -224,7 +226,7 @@ def create_agent_session(
         # Track tool set dependencies
         "tool_sets": tool_sets,
     }
-    
+
     return AgentSession(
         agent_id=agent_id,
         agent_type=agent_info.agent_type,
@@ -246,7 +248,7 @@ async def register_agent_in_systems(
     log_model_config_func,
 ) -> None:
     """Register agent in various systems (mailbox, project registry, etc).
-    
+
     Args:
         session: Agent session to register
         agent_info: Agent configuration info
@@ -273,7 +275,7 @@ async def register_agent_in_systems(
     await update_project_registry_func(session, agent_info)
 
     # Agent will log its own system prompt
-    if hasattr(session.agent, '_narrative_logger') and session.agent._narrative_logger:
+    if hasattr(session.agent, "_narrative_logger") and session.agent._narrative_logger:
         session.agent._narrative_logger.log_system_prompt(
             agent_id=session.agent_id,
             system_prompt=session.context.get_system_prompt(),

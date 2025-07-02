@@ -23,8 +23,8 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from mind_swarm.core import get_logger, setup_logging
 from mind_swarm.communication.mailbox import Mail, get_mailbox
+from mind_swarm.core import get_logger, setup_logging
 from mind_swarm.services.agents.agent_manager import AgentManager
 from mind_swarm.services.agents.ui_agent import UIAgent
 
@@ -66,10 +66,11 @@ class MindSwarmServer:
         agent_config["runtime_paths"] = [runtime_path]
         self.agent_manager = AgentManager(config=agent_config)
         self.ui_agent_service = UIAgent(self.agent_manager)
-        
+
         # Set the global agent manager instance for backward compatibility
         # This allows tools using get_agent_manager() to work
         from mind_swarm.services.agents.agent_manager import set_agent_manager
+
         set_agent_manager(self.agent_manager)
 
         # Initialize core services like in LEGACY

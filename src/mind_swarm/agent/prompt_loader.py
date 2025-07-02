@@ -9,9 +9,9 @@ import pathlib
 from pathlib import Path
 from typing import Any
 
+from mind_swarm.agent import TemplateEngine
 from mind_swarm.communication.mailbox import make_email_address
 from mind_swarm.core.logging import get_logger
-from mind_swarm.agent import TemplateEngine
 
 logger = get_logger(__name__)
 
@@ -23,22 +23,22 @@ def prepare_template_vars(
     project_id: str | None,
 ) -> dict[str, Any]:
     """Prepare complete template variables for agent prompt.
-    
+
     Args:
         agent_info: Agent configuration info
         template_vars: User-provided template variables
         agent_id: Agent identifier
         project_id: Project identifier
-        
+
     Returns:
         Complete template variables dictionary
     """
     # Get model name from AI config
     model_name = None
     if agent_info.ai_config:
-        model_name = agent_info.ai_config.get(
-            "model_name"
-        ) or agent_info.ai_config.get("model")
+        model_name = agent_info.ai_config.get("model_name") or agent_info.ai_config.get(
+            "model"
+        )
 
     complete_vars = {
         "agent_id": agent_id or "unknown",
@@ -64,7 +64,7 @@ def prepare_template_vars(
     # Ensure context_vars has a default
     if "context_vars" not in complete_vars:
         complete_vars["context_vars"] = ""
-        
+
     return complete_vars
 
 
@@ -74,12 +74,12 @@ async def load_knowledge_packs(
     agent_id: str | None,
 ) -> tuple[list[str], str | None, str | None]:
     """Load knowledge packs for the agent.
-    
+
     Args:
         agent_info: Agent configuration info
         template_vars: Template variables that may contain pack IDs
         agent_id: Agent identifier for logging
-        
+
     Returns:
         Tuple of (knowledge_packs, project_rules, task_rules)
     """
@@ -94,6 +94,7 @@ async def load_knowledge_packs(
         from mind_swarm.services.knowledge_pack_service import (
             get_knowledge_pack_service,
         )
+
         service = get_knowledge_pack_service()
     except Exception as e:
         logger.warning(f"Could not initialize knowledge pack service: {e}")
@@ -102,11 +103,12 @@ async def load_knowledge_packs(
     # Add project path if available
     if "project_path" in template_vars:
         from pathlib import Path
+
         service.add_project_path(Path(template_vars["project_path"]))
 
     # Build list of knowledge pack IDs to load
     pack_ids = []
-    
+
     # ========================================================================
     # CORE KNOWLEDGE PACKS - Always included for all agents
     # ========================================================================
@@ -115,14 +117,16 @@ async def load_knowledge_packs(
         core_packs = service.get_core_knowledge_packs()
         core_pack_ids = [pack.id for pack in core_packs]
         if core_pack_ids:
-            logger.info(f"Loading {len(core_pack_ids)} core knowledge packs: {core_pack_ids}")
+            logger.info(
+                f"Loading {len(core_pack_ids)} core knowledge packs: {core_pack_ids}"
+            )
             pack_ids.extend(core_pack_ids)
         else:
             # Fallback to known core packs if the service method doesn't exist
             logger.warning("No core packs found via service, using fallback list")
             core_packs = [
                 "agent-operating-fundamentals",  # Core agent behavior and patterns
-                "mindswarm-basics",              # Basic MindSwarm concepts
+                "mindswarm-basics",  # Basic MindSwarm concepts
             ]
             pack_ids.extend(core_packs)
     except AttributeError:
@@ -130,18 +134,18 @@ async def load_knowledge_packs(
         logger.info("Using hardcoded core knowledge pack list")
         core_packs = [
             "agent-operating-fundamentals",  # Core agent behavior and patterns
-            "mindswarm-basics",              # Basic MindSwarm concepts
+            "mindswarm-basics",  # Basic MindSwarm concepts
         ]
         pack_ids.extend(core_packs)
-    
+
     # ========================================================================
     # AGENT TYPE SPECIFIC PACKS
     # ========================================================================
     # Check if agent_info has a default starter_pack
-    if hasattr(agent_info, 'starter_pack') and agent_info.starter_pack:
+    if hasattr(agent_info, "starter_pack") and agent_info.starter_pack:
         pack_ids.append(agent_info.starter_pack)
         logger.info(f"Using agent type starter pack: {agent_info.starter_pack}")
-    
+
     # ========================================================================
     # USER-SPECIFIED ADDITIONAL PACKS
     # ========================================================================
@@ -151,10 +155,10 @@ async def load_knowledge_packs(
         additional_packs = [pack_ids_raw]
     else:
         additional_packs = pack_ids_raw
-    
+
     # Add additional packs to the list
     pack_ids.extend(additional_packs)
-    
+
     # ========================================================================
     # DEDUPLICATION AND LOADING
     # ========================================================================
@@ -169,13 +173,11 @@ async def load_knowledge_packs(
             if pack:
                 # Add category header for first core pack
                 if i == 0:
-                    header = "\n" + "#"*80 + "\n# CORE KNOWLEDGE\n" + "#"*80
+                    header = "\n" + "#" * 80 + "\n# CORE KNOWLEDGE\n" + "#" * 80
                     knowledge_packs.append(header)
-                
+
                 knowledge_packs.append(pack.to_prompt_content())
-                logger.info(
-                    f"Loaded knowledge pack '{pack_id}' for agent {agent_id}"
-                )
+                logger.info(f"Loaded knowledge pack '{pack_id}' for agent {agent_id}")
         except Exception as e:
             logger.warning(f"Failed to load knowledge pack '{pack_id}': {e}")
 
@@ -189,31 +191,28 @@ async def load_knowledge_packs(
     )
     if pack_tags:
         # Add section header for tagged packs
-        header = "\n" + "#"*80 + "\n# TAGGED KNOWLEDGE\n" + "#"*80
+        header = "\n" + "#" * 80 + "\n# TAGGED KNOWLEDGE\n" + "#" * 80
         knowledge_packs.append(header)
-        
+
         tagged_packs = service.get_packs_by_tags(pack_tags)
         for pack in tagged_packs:
             if pack.to_prompt_content() not in knowledge_packs:
                 knowledge_packs.append(pack.to_prompt_content())
-                logger.info(
-                    f"Loaded tagged pack '{pack.id}' for agent {agent_id}"
-                )
+                logger.info(f"Loaded tagged pack '{pack.id}' for agent {agent_id}")
 
     # ========================================================================
     # CAPABILITY-BASED KNOWLEDGE PACKS
     # ========================================================================
     # Load agent-type specific knowledge (unless disabled)
-    if (
-        agent_info.agent_type
-        and not template_vars.get("skip_agent_knowledge")
-    ):
+    if agent_info.agent_type and not template_vars.get("skip_agent_knowledge"):
         # Add section header for capability-based packs
-        header = "\n" + "#"*80 + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n" + "#"*80
+        header = "\n" + "#" * 80 + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n" + "#" * 80
         knowledge_packs.append(header)
-        
+
         # Get packs that provide capabilities for this agent type
-        agent_packs = service.get_packs_by_capabilities([agent_info.agent_type, "agents"])
+        agent_packs = service.get_packs_by_capabilities(
+            [agent_info.agent_type, "agents"]
+        )
         for pack in agent_packs:
             pack_content = pack.to_prompt_content()
             if pack_content not in knowledge_packs:
@@ -237,18 +236,18 @@ def build_tool_context(
     tool_registry,
 ) -> tuple[list[dict[str, Any]], str, list[str]]:
     """Build tool context for agent prompt.
-    
+
     Args:
         agent_info: Agent configuration info
         tool_registry: Tool registry instance
-        
+
     Returns:
         Tuple of (tools list, tool_instructions, tool_knowledge_pack_ids)
     """
     tools = []
     tool_instructions_parts = []
     tool_knowledge_pack_ids = []
-    
+
     if (
         not tool_registry
         or not hasattr(agent_info, "tool_sets")
@@ -259,12 +258,14 @@ def build_tool_context(
     all_tools = tool_registry.get_all_tools()
     logger.info(f"build_tool_context: Found {len(all_tools)} total tools in registry")
     logger.info(f"build_tool_context: Agent tool_sets: {agent_info.tool_sets}")
-    
+
     # Debug: Show all tool names to see if communication tools exist
-    logger.info(f"build_tool_context: All tool names in registry: {sorted(all_tools.keys())}")
-    
+    logger.info(
+        f"build_tool_context: All tool names in registry: {sorted(all_tools.keys())}"
+    )
+
     # Debug: Check specifically for communication tools
-    comm_tools = [name for name in all_tools.keys() if 'mail' in name.lower()]
+    comm_tools = [name for name in all_tools.keys() if "mail" in name.lower()]
     logger.info(f"build_tool_context: Mail-related tools found: {comm_tools}")
 
     # Filter tools based on agent's tool_sets
@@ -272,16 +273,22 @@ def build_tool_context(
     for tool_name, tool in all_tools.items():
         # Extract the tool's directory from its source path
         source_path = tool.get("_source_path", "")
-        logger.info(f"build_tool_context: Tool {tool_name} has source_path: '{source_path}'")
+        logger.info(
+            f"build_tool_context: Tool {tool_name} has source_path: '{source_path}'"
+        )
         if source_path:
             # Get the parent directory name
             tool_dir = pathlib.Path(source_path).parent.name
-            logger.info(f"build_tool_context: Tool {tool_name} in directory: '{tool_dir}' (looking for: {agent_info.tool_sets})")
+            logger.info(
+                f"build_tool_context: Tool {tool_name} in directory: '{tool_dir}' (looking for: {agent_info.tool_sets})"
+            )
 
             # Check if the tool's directory matches any of the agent's tool_sets
             if tool_dir in agent_info.tool_sets:
                 matched_tools += 1
-                logger.info(f"build_tool_context: ✅ MATCH! Including tool {tool_name} from directory {tool_dir}")
+                logger.info(
+                    f"build_tool_context: ✅ MATCH! Including tool {tool_name} from directory {tool_dir}"
+                )
                 # Extract tool parameters
                 parameters = {}
                 schema = tool.get("parameters_schema", {})
@@ -304,36 +311,52 @@ def build_tool_context(
                         "tags": tool.get("tags", []),
                     }
                 )
-                logger.debug(f"build_tool_context: Added tool {tool_name} to tools list")
-                
+                logger.debug(
+                    f"build_tool_context: Added tool {tool_name} to tools list"
+                )
+
                 # NEW: Collect knowledge pack IDs for tools
                 knowledge_pack_id = tool.get("knowledge_pack")
                 if knowledge_pack_id:
                     tool_knowledge_pack_ids.append(knowledge_pack_id)
-                    logger.debug(f"Added knowledge pack '{knowledge_pack_id}' for tool {tool_name}")
+                    logger.debug(
+                        f"Added knowledge pack '{knowledge_pack_id}' for tool {tool_name}"
+                    )
                 elif "ai_prompt" in tool:
                     # Backward compatibility: still support ai_prompt
                     tool_instructions_parts.append(
                         f"### {tool_name}\n{tool['ai_prompt']}"
                     )
-                    logger.debug(f"Tool {tool_name} using legacy ai_prompt (consider migrating to knowledge pack)")
+                    logger.debug(
+                        f"Tool {tool_name} using legacy ai_prompt (consider migrating to knowledge pack)"
+                    )
             else:
-                logger.info(f"build_tool_context: ❌ NO MATCH - Skipping tool {tool_name} - directory '{tool_dir}' not in tool_sets {agent_info.tool_sets}")
+                logger.info(
+                    f"build_tool_context: ❌ NO MATCH - Skipping tool {tool_name} - directory '{tool_dir}' not in tool_sets {agent_info.tool_sets}"
+                )
         else:
-            logger.info(f"build_tool_context: ❌ NO PATH - Skipping tool {tool_name} - no source_path")
-    
-    logger.info(f"build_tool_context: Final result - matched {matched_tools} tools out of {len(all_tools)} total tools")
+            logger.info(
+                f"build_tool_context: ❌ NO PATH - Skipping tool {tool_name} - no source_path"
+            )
+
+    logger.info(
+        f"build_tool_context: Final result - matched {matched_tools} tools out of {len(all_tools)} total tools"
+    )
 
     # Generate tool_instructions
-    tool_instructions = "\n\n".join(tool_instructions_parts) if tool_instructions_parts else ""
-    
+    tool_instructions = (
+        "\n\n".join(tool_instructions_parts) if tool_instructions_parts else ""
+    )
+
     logger.info(
         f"Loaded {len(tools)} tools for agent with tool_sets: {agent_info.tool_sets}"
     )
-    
+
     if tool_knowledge_pack_ids:
-        logger.info(f"Found {len(tool_knowledge_pack_ids)} tool knowledge packs to load")
-    
+        logger.info(
+            f"Found {len(tool_knowledge_pack_ids)} tool knowledge packs to load"
+        )
+
     return tools, tool_instructions, tool_knowledge_pack_ids
 
 
@@ -343,7 +366,7 @@ async def load_agent_prompt(
     agent_id: str | None = None,
     project_id: str | None = None,
     config: dict[str, Any] = None,
-    tool_registry = None,
+    tool_registry=None,
 ) -> str:
     """Load agent prompt using the template system with core identity variables."""
     # Prepare template variables
@@ -373,7 +396,9 @@ async def load_agent_prompt(
     template_dirs = []
     for runtime_path in runtime_paths:
         # Convert string path to Path object
-        runtime_path = Path(runtime_path) if isinstance(runtime_path, str) else runtime_path
+        runtime_path = (
+            Path(runtime_path) if isinstance(runtime_path, str) else runtime_path
+        )
         template_dir = runtime_path / "templates"
         if template_dir.exists():
             template_dirs.append(template_dir)
@@ -389,33 +414,42 @@ async def load_agent_prompt(
     complete_vars["tool_sets"] = getattr(agent_info, "tool_sets", None)
 
     # Build tools array from tool_sets
-    tools, tool_instructions, tool_knowledge_pack_ids = build_tool_context(agent_info, tool_registry)
+    tools, tool_instructions, tool_knowledge_pack_ids = build_tool_context(
+        agent_info, tool_registry
+    )
     complete_vars["tools"] = tools
     complete_vars["tool_instructions"] = tool_instructions
-    
+
     # Load tool knowledge packs
     if tool_knowledge_pack_ids:
         try:
-            from mind_swarm.services.knowledge_pack_service import get_knowledge_pack_service
+            from mind_swarm.services.knowledge_pack_service import (
+                get_knowledge_pack_service,
+            )
+
             service = get_knowledge_pack_service()
-            
+
             # Add section header for tool knowledge
-            header = "\n" + "#"*80 + "\n# TOOL KNOWLEDGE\n" + "#"*80
+            header = "\n" + "#" * 80 + "\n# TOOL KNOWLEDGE\n" + "#" * 80
             knowledge_packs.append(header)
-            
+
             for pack_id in tool_knowledge_pack_ids:
                 try:
                     pack = service.load_pack(pack_id)
                     if pack:
                         knowledge_packs.append(pack.to_prompt_content())
-                        logger.info(f"Loaded tool knowledge pack '{pack_id}' for agent {agent_id}")
+                        logger.info(
+                            f"Loaded tool knowledge pack '{pack_id}' for agent {agent_id}"
+                        )
                     else:
                         logger.warning(f"Tool knowledge pack '{pack_id}' not found")
                 except Exception as e:
-                    logger.warning(f"Failed to load tool knowledge pack '{pack_id}': {e}")
+                    logger.warning(
+                        f"Failed to load tool knowledge pack '{pack_id}': {e}"
+                    )
         except Exception as e:
             logger.warning(f"Could not load tool knowledge packs: {e}")
-    
+
     # Update template vars with all knowledge
     complete_vars["knowledge_packs"] = knowledge_packs
 
@@ -432,9 +466,7 @@ async def load_agent_prompt(
         )
         return prompt
     except Exception as e:
-        logger.error(
-            f"Failed to render template {agent_info.static_template}: {e}"
-        )
+        logger.error(f"Failed to render template {agent_info.static_template}: {e}")
         raise RuntimeError(
             f"Failed to load agent template for {agent_info.agent_type}: {e}"
         ) from e

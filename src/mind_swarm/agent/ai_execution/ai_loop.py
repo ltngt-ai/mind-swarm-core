@@ -12,14 +12,14 @@ import asyncio
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from mind_swarm.agent.memory.provider import ContextProvider
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.agent_state_manager import AgentStateManager
 from mind_swarm.agent.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mind_swarm.agent.ai_execution.continuation_handler import ContinuationHandler
 from mind_swarm.agent.ai_execution.message_manager import MessageManager
 from mind_swarm.agent.ai_execution.stream_processor import StreamProcessor
 from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
+from mind_swarm.agent.memory.provider import ContextProvider
+from mind_swarm.core.logging import get_logger
 from mind_swarm.services.ai_providers.base import AIService, AIStreamChunk
 from mind_swarm.tools.tool_registry import get_tool_registry
 

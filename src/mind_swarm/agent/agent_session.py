@@ -9,12 +9,12 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
-from typing import Any
+
+# Avoid circular import - Agent type is used only for type hints
+from typing import TYPE_CHECKING, Any
 
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.agent.memory.agent_context import AgentContext
-# Avoid circular import - Agent type is used only for type hints
-from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
     from mind_swarm.agent.agent import Agent

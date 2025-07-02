@@ -9,13 +9,13 @@ import asyncio
 from collections.abc import AsyncGenerator, Callable
 from typing import Any
 
-from mind_swarm.agent.memory.provider import ContextProvider
-from mind_swarm.core.logging import get_logger
 from mind_swarm.agent.ai_execution.agent_state_manager import AgentStateManager
 from mind_swarm.agent.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mind_swarm.agent.ai_execution.message_manager import MessageManager
 from mind_swarm.agent.ai_execution.stream_processor import StreamProcessor
 from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
+from mind_swarm.agent.memory.provider import ContextProvider
+from mind_swarm.core.logging import get_logger
 from mind_swarm.services.ai_providers.base import AIService, AIStreamChunk
 
 logger = get_logger(__name__)
@@ -154,7 +154,7 @@ class ContinuationHandler:
 
                 # Log to narrative logger
                 agent_id = self.agent_context.get("agent_id", "unknown")
-                narrative_logger = self.agent_context.get('narrative_logger')
+                narrative_logger = self.agent_context.get("narrative_logger")
                 if narrative_logger:
                     narrative_logger.log_error(
                         agent_id,
