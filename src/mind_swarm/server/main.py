@@ -72,12 +72,6 @@ class MindSwarmServer:
         from mind_swarm.services.agents.agent_manager import set_agent_manager
         set_agent_manager(self.agent_manager)
 
-        # Set the global agent manager instance for backward compatibility
-        # This allows tools using get_agent_manager() to work
-        from mind_swarm.services.agents.agent_manager import set_agent_manager
-
-        set_agent_manager(self.agent_manager)
-
         # Initialize core services like in LEGACY
         data_dir = self.config.get("data_dir", "~/.mindswarm/data")
         # Expand tilde to home directory
