@@ -18,10 +18,10 @@ logger = get_logger(__name__)
 
 
 def create_component_change_handler(
-    tool_registry,
+    tool_registry: Any,
     agent_registry: AgentRegistry,
-    template_registry,
-    runtime_loader,
+    template_registry: Any,
+    runtime_loader: Any,
     runtime_paths: list[pathlib.Path],
 ) -> Any:
     """Create handler for hot reload component changes.
@@ -56,8 +56,8 @@ def create_component_change_handler(
 
 def handle_tool_change(
     change: "ComponentChange",
-    tool_registry,
-    runtime_loader,
+    tool_registry: Any,
+    runtime_loader: Any,
 ) -> None:
     """Handle tool component changes.
 
@@ -94,7 +94,7 @@ def handle_tool_change(
 def handle_agent_type_change(
     change: "ComponentChange",
     agent_registry: AgentRegistry,
-    template_registry,
+    template_registry: Any,
     runtime_paths: list[pathlib.Path],
 ) -> None:
     """Handle agent type component changes.
