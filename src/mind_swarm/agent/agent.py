@@ -949,7 +949,7 @@ class Agent:
         """
         try:
             # Try to get the hot reloader from the agent manager
-            from mind_swarm.services.agents import get_agent_manager
+            from mind_swarm.services.agents.agent_manager import get_agent_manager
 
             agent_manager = get_agent_manager()
 

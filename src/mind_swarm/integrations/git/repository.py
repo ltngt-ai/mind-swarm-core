@@ -90,8 +90,8 @@ class GitRepository:
 
             parts = line.split("|", 3)
             if len(parts) >= 4:
-                name, is_current, date, subject = parts
-                is_current = is_current.strip() == "*"
+                name, is_current_str, date, subject = parts
+                is_current = is_current_str.strip() == "*"
 
                 branch_info = {
                     "name": name.strip(),

@@ -128,8 +128,8 @@ def handle_agent_type_change(
 
             # Also reload template registry
             new_template_registry = AgentTemplateRegistry(agent_registry)
-            # Update the reference
-            template_registry._template_cache = new_template_registry._template_cache
+            # Update the agent registry reference
+            template_registry.agent_registry = new_template_registry.agent_registry
             logger.info(f"Template registry reloaded for agent type: {agent_type}")
         except Exception as e:
             logger.error(f"Failed to reload agent type {agent_type}: {e}")

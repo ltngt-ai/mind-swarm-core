@@ -83,7 +83,7 @@ async def load_knowledge_packs(
     Returns:
         Tuple of (knowledge_packs, project_rules, task_rules)
     """
-    knowledge_packs = []
+    knowledge_packs: list[str] = []
     project_rules = None
     task_rules = None
 
@@ -164,7 +164,12 @@ async def load_knowledge_packs(
     # ========================================================================
     # Remove duplicates while preserving order
     seen = set()
-    pack_ids = [x for x in pack_ids if not (x in seen or seen.add(x))]
+    unique_pack_ids = []
+    for x in pack_ids:
+        if x not in seen:
+            seen.add(x)
+            unique_pack_ids.append(x)
+    pack_ids = unique_pack_ids
 
     # Load each pack
     for i, pack_id in enumerate(pack_ids):
@@ -244,7 +249,7 @@ def build_tool_context(
     Returns:
         Tuple of (tools list, tool_instructions, tool_knowledge_pack_ids)
     """
-    tools = []
+    tools: list[dict[str, Any]] = []
     tool_instructions_parts = []
     tool_knowledge_pack_ids = []
 
@@ -253,7 +258,7 @@ def build_tool_context(
         or not hasattr(agent_info, "tool_sets")
         or not agent_info.tool_sets
     ):
-        return tools, ""
+        return tools, "", tool_knowledge_pack_ids
 
     all_tools = tool_registry.get_all_tools()
     logger.info(f"build_tool_context: Found {len(all_tools)} total tools in registry")
@@ -365,7 +370,7 @@ async def load_agent_prompt(
     template_vars: dict[str, str] | None = None,
     agent_id: str | None = None,
     project_id: str | None = None,
-    config: dict[str, Any] = None,
+    config: dict[str, Any] | None = None,
     tool_registry=None,
 ) -> str:
     """Load agent prompt using the template system with core identity variables."""
