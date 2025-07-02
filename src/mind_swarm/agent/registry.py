@@ -68,6 +68,9 @@ class AgentTypeInfo:
 
     # Capabilities
     tool_sets: list[str] | None = None  # Tool sets from /tools directory
+    tags: list[
+        str
+    ] | None = None  # Tags for categorizing agents (e.g., 'project_council')
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
@@ -125,6 +128,7 @@ class AgentRegistry:
                         color=agent_data.get("color", "#888888"),
                         icon=agent_data.get("icon", "🤖"),
                         tool_sets=agent_data.get("tool_sets"),
+                        tags=agent_data.get("tags"),
                         ai_config=agent_data.get("ai_config"),
                         static_template=agent_data.get("static_template"),
                         dynamic_template=agent_data.get("dynamic_template"),

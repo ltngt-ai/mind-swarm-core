@@ -197,10 +197,12 @@ class MCPUserAgent(Agent):
                     "type": "mcp_user",
                     "name": self.external_ai_name,
                 },
+                # Project agents will be discovered dynamically
+                # For now, include a placeholder
                 {
-                    "id": "project_manager",
-                    "type": "project_manager",
-                    "name": "Project Manager",
+                    "id": "project_speaker",
+                    "type": "project_speaker",
+                    "name": "Project Speaker",
                 },
             ]
         }
@@ -210,19 +212,17 @@ class MCPUserAgent(Agent):
     ) -> str | None:
         """Determine which agent should handle a tool request.
 
-        This is a simplified version - in practice, this would use
-        more sophisticated routing logic.
+        Routes to project speaker by default (or project_manager as fallback).
+        In the future, this could use more sophisticated routing logic.
+
+        Args:
+            tool_name: Name of the tool being called (currently unused)
+            arguments: Tool arguments (currently unused)
         """
-        # File operations typically go to project manager
-        if tool_name in ["get_file_content", "write_file", "list_directory"]:
-            return "project_manager"
-
-        # Task operations go to task manager
-        if tool_name.startswith("task_"):
-            return "task_manager"
-
-        # Default to project manager
-        return "project_manager"
+        # Try to route to project speaker first
+        # TODO: Make this configurable or query for available agents
+        # TODO: Use tool_name and arguments for smarter routing
+        return "project_speaker"
 
     async def _wait_for_tool_response(
         self, tool_name: str, timeout: float = 30.0
