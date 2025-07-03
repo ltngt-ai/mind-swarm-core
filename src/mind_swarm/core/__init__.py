@@ -1,7 +1,7 @@
 """
-MindSwarm Core Infrastructure
+Mind-Swarm Core Infrastructure
 
-This module provides the foundational infrastructure for the MindSwarm execution engine,
+This module provides the foundational infrastructure for the Mind-Swarm execution engine,
 including communication protocols, logging systems, and core utilities.
 """
 
@@ -12,7 +12,7 @@ from .exceptions import (
     CommunicationError,
     ComponentError,
     ConfigurationError,
-    MindSwarmError,
+    Mind_SwarmError,
     StorageError,
     ValidationError,
 )
@@ -36,7 +36,7 @@ from .logging import (  # Basic logging; Structured logging; Narrative logging
 
 __all__ = [
     # Exceptions
-    "MindSwarmError",
+    "Mind_SwarmError",
     "ConfigurationError",
     "ValidationError",
     "ComponentError",

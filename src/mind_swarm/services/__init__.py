@@ -1,1 +1,1 @@
-"""MindSwarm Services - Core service layer implementations."""
+"""Mind-Swarm Services - Core service layer implementations."""

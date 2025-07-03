@@ -1,5 +1,5 @@
 """
-AI model capability system for MindSwarm.
+AI model capability system for Mind-Swarm.
 
 This module provides interfaces for AI model capabilities that will be
 populated by runtime AI providers. The actual capabilities are defined

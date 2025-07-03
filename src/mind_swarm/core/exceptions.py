@@ -1,12 +1,12 @@
 """
-Core exception classes for MindSwarm engine.
+Core exception classes for Mind-Swarm engine.
 """
 
 from typing import Any
 
 
-class MindSwarmError(Exception):
-    """Base exception for all MindSwarm errors."""
+class Mind_SwarmError(Exception):
+    """Base exception for all Mind-Swarm errors."""
 
     def __init__(
         self,
@@ -25,7 +25,7 @@ class MindSwarmError(Exception):
         return self.message
 
 
-class ComponentError(MindSwarmError):
+class ComponentError(Mind_SwarmError):
     """Exception raised when component operations fail."""
 
     def __init__(
@@ -47,7 +47,7 @@ class ComponentError(MindSwarmError):
         return f"{prefix}: {self.message}"
 
 
-class ValidationError(MindSwarmError):
+class ValidationError(Mind_SwarmError):
     """Exception raised when validation fails."""
 
     def __init__(
@@ -69,13 +69,13 @@ class ValidationError(MindSwarmError):
         return f"{prefix}: {self.message}"
 
 
-class RuntimeError(MindSwarmError):
+class RuntimeError(Mind_SwarmError):
     """Exception raised when runtime operations fail."""
 
     pass
 
 
-class ConfigError(MindSwarmError):
+class ConfigError(Mind_SwarmError):
     """Exception raised for errors in the configuration file (loading, parsing, validation)."""
 
     pass
@@ -87,31 +87,31 @@ class ConfigurationError(ConfigError):
     pass
 
 
-class AuthenticationError(MindSwarmError):
+class AuthenticationError(Mind_SwarmError):
     """Exception raised when authentication fails."""
 
     pass
 
 
-class AuthorizationError(MindSwarmError):
+class AuthorizationError(Mind_SwarmError):
     """Exception raised when authorization fails."""
 
     pass
 
 
-class CommunicationError(MindSwarmError):
+class CommunicationError(Mind_SwarmError):
     """Exception raised when communication (mail/messaging) fails."""
 
     pass
 
 
-class StorageError(MindSwarmError):
+class StorageError(Mind_SwarmError):
     """Exception raised when storage operations fail."""
 
     pass
 
 
-class OpenRouterAIServiceError(MindSwarmError):
+class OpenRouterAIServiceError(Mind_SwarmError):
     """Base class for errors during interaction with the OpenRouter API.
 
     Attributes:
@@ -142,7 +142,7 @@ class OpenRouterRateLimitError(OpenRouterAIServiceError):
     pass
 
 
-class OpenRouterConnectionError(MindSwarmError):
+class OpenRouterConnectionError(Mind_SwarmError):
     """Raised for network connection errors when trying to reach the OpenRouter API.
 
     Attributes:
@@ -156,7 +156,7 @@ class OpenRouterConnectionError(MindSwarmError):
         self.original_exception = original_exception
 
 
-class ClaudeMaxAIServiceError(MindSwarmError):
+class ClaudeMaxAIServiceError(Mind_SwarmError):
     """Base class for errors during interaction with the Claude Max service.
 
     Attributes:
@@ -181,7 +181,7 @@ class ClaudeMaxAuthError(ClaudeMaxAIServiceError):
     pass
 
 
-class ClaudeMaxConnectionError(MindSwarmError):
+class ClaudeMaxConnectionError(Mind_SwarmError):
     """Raised for network connection errors when trying to reach the Claude Max service.
 
     Attributes:

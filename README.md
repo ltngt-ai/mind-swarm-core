@@ -1,10 +1,10 @@
-# MindSwarm Core - AI Agent Execution Engine
+# Mind-Swarm Core - AI Agent Execution Engine
 
-MindSwarm Core is the stable execution engine for the MindSwarm AI agent orchestration platform. It provides the foundational infrastructure for agent lifecycle management, communication protocols, and runtime data loading.
+Mind-Swarm Core is the stable execution engine for the Mind-Swarm AI agent orchestration platform. It provides the foundational infrastructure for agent lifecycle management, communication protocols, and runtime data loading.
 
 ## Overview
 
-MindSwarm Core implements the **agent-first architecture** where everything is driven by intelligent AI agents with their own loops and context. This engine provides:
+Mind-Swarm Core implements the **agent-first architecture** where everything is driven by intelligent AI agents with their own loops and context. This engine provides:
 
 - **Stable Execution Environment**: Core protocols and infrastructure
 - **Agent Lifecycle Management**: Agent creation, scheduling, and termination
@@ -14,11 +14,11 @@ MindSwarm Core implements the **agent-first architecture** where everything is d
 
 ## Architecture
 
-MindSwarm Core follows a clean separation between **engine** (stable infrastructure) and **runtime data** (dynamic content):
+Mind-Swarm Core follows a clean separation between **engine** (stable infrastructure) and **runtime data** (dynamic content):
 
 ```
 ┌─────────────────────┐    ┌──────────────────────┐
-│   MindSwarm Core    │    │  MindSwarm Runtime   │
+│   Mind-Swarm Core    │    │  Mind-Swarm Runtime   │
 │   (Engine)          │◄──►│  (Dynamic Data)      │
 ├─────────────────────┤    ├──────────────────────┤
 │ • Agent Manager     │    │ • Agent Definitions  │
@@ -133,7 +133,7 @@ Core utilities and helper functions.
 
 ## Runtime Data Integration
 
-MindSwarm Core is designed to work with external runtime repositories containing:
+Mind-Swarm Core is designed to work with external runtime repositories containing:
 
 - **Agent Definitions**: YAML files defining agent capabilities and behavior
 - **Tool Implementations**: Python modules implementing specific tools
@@ -141,11 +141,11 @@ MindSwarm Core is designed to work with external runtime repositories containing
 - **Templates**: Jinja2 templates for dynamic content generation
 - **Configurations**: Environment and deployment configurations
 
-See the [MindSwarm Runtime](https://github.com/ltngt-ai/mindswarm-runtime) repository for runtime data structure.
+See the [Mind-Swarm Runtime](https://github.com/ltngt-ai/mindswarm-runtime) repository for runtime data structure.
 
 ## Configuration
 
-MindSwarm Core uses a hierarchical configuration system:
+Mind-Swarm Core uses a hierarchical configuration system:
 
 ```yaml
 # Basic configuration
@@ -264,7 +264,7 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 ## Links
 
 - [Documentation](https://docs.mindswarm.ai/core)
-- [MindSwarm Runtime](https://github.com/ltngt-ai/mindswarm-runtime)
+- [Mind-Swarm Runtime](https://github.com/ltngt-ai/mindswarm-runtime)
 - [Issue Tracker](https://github.com/ltngt-ai/mindswarm-core/issues)
 - [Changelog](CHANGELOG.md)
 

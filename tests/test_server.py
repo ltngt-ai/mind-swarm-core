@@ -1,4 +1,4 @@
-"""Tests for the MindSwarm server infrastructure."""
+"""Tests for the Mind-Swarm server infrastructure."""
 
 from fastapi.testclient import TestClient
 
@@ -12,7 +12,7 @@ class TestServer:
         """Test creating the FastAPI app."""
         app = create_app()
         assert app is not None
-        assert app.title == "MindSwarm Core Server"
+        assert app.title == "Mind-Swarm Core Server"
 
     def test_health_endpoint(self):
         """Test the health check endpoint."""
@@ -37,7 +37,7 @@ class TestServer:
         assert response.status_code == 200
 
         data = response.json()
-        assert data["service"] == "MindSwarm Core Server"
+        assert data["service"] == "Mind-Swarm Core Server"
         assert data["version"] == "0.1.0"
         assert "endpoints" in data
         assert data["endpoints"]["websocket"] == "/ws"

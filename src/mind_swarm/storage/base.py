@@ -1,5 +1,5 @@
 """
-Base storage class for MindSwarm.
+Base storage class for Mind-Swarm.
 
 Provides abstract interface for storage implementations.
 """

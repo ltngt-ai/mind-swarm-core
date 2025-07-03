@@ -1,1 +1,1 @@
-# Test package for MindSwarm Core
+# Test package for Mind-Swarm Core

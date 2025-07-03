@@ -1,8 +1,8 @@
-# MindSwarm Storage System Design
+# Mind-Swarm Storage System Design
 
 ## Overview
 
-This document outlines a comprehensive redesign of the MindSwarm storage system to address current issues and provide a clean, secure, and extensible storage API for all components, especially tools in the runtime.
+This document outlines a comprehensive redesign of the Mind-Swarm storage system to address current issues and provide a clean, secure, and extensible storage API for all components, especially tools in the runtime.
 
 ## Current Issues
 
@@ -349,6 +349,6 @@ New tools to be added for storage management:
 
 ## Conclusion
 
-This storage redesign provides a clean, secure, and performant foundation for MindSwarm's data persistence needs. The layered architecture allows for future extensibility while the simple tool API ensures ease of use for agent developers.
+This storage redesign provides a clean, secure, and performant foundation for Mind-Swarm's data persistence needs. The layered architecture allows for future extensibility while the simple tool API ensures ease of use for agent developers.
 
-The focus on security, type safety, and agent-first design aligns with MindSwarm's core principles while addressing all identified issues in the current implementation.
+The focus on security, type safety, and agent-first design aligns with Mind-Swarm's core principles while addressing all identified issues in the current implementation.

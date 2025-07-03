@@ -1,4 +1,4 @@
-"""Core configuration management for MindSwarm.
+"""Core configuration management for Mind-Swarm.
 
 This module provides system-wide configuration capabilities including
 override management and base configuration types.

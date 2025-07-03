@@ -7,7 +7,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 # Activate virtual environment
 source .venv/bin/activate
 
-echo "🚀 MindSwarm Core development environment activated"
+echo "🚀 Mind-Swarm Core development environment activated"
 echo "📍 $(pwd)"
 echo "🐍 $(python --version)"
 echo "📦 mindswarm-core $(python -c 'import mindswarm; print(mindswarm.__version__)')"

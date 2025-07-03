@@ -7,7 +7,7 @@ from mind_swarm.core.exceptions import (
     AuthorizationError,
     ComponentError,
     ConfigurationError,
-    MindSwarmError,
+    Mind_SwarmError,
     RuntimeError,
     ValidationError,
 )
@@ -17,23 +17,23 @@ class TestCoreExceptions:
     """Test core exception classes."""
 
     def test_mindswarm_error_basic(self) -> None:
-        """Test basic MindSwarmError."""
-        error = MindSwarmError("Test error message")
+        """Test basic Mind_SwarmError."""
+        error = Mind_SwarmError("Test error message")
         assert str(error) == "Test error message"
         assert error.message == "Test error message"
         assert error.error_code is None
         assert error.details == {}
 
     def test_mindswarm_error_with_code(self) -> None:
-        """Test MindSwarmError with error code."""
-        error = MindSwarmError("Test error", error_code="TEST001")
+        """Test Mind_SwarmError with error code."""
+        error = Mind_SwarmError("Test error", error_code="TEST001")
         assert str(error) == "[TEST001] Test error"
         assert error.error_code == "TEST001"
 
     def test_mindswarm_error_with_details(self) -> None:
-        """Test MindSwarmError with details."""
+        """Test Mind_SwarmError with details."""
         details = {"key": "value", "number": 42}
-        error = MindSwarmError("Test error", details=details)
+        error = Mind_SwarmError("Test error", details=details)
         assert error.details == details
 
     def test_component_error(self) -> None:
@@ -81,23 +81,23 @@ class TestCoreExceptions:
     def test_runtime_error(self) -> None:
         """Test RuntimeError."""
         error = RuntimeError("Runtime operation failed")
-        assert isinstance(error, MindSwarmError)
+        assert isinstance(error, Mind_SwarmError)
         assert str(error) == "Runtime operation failed"
 
     def test_configuration_error(self) -> None:
         """Test ConfigurationError."""
         error = ConfigurationError("Invalid configuration")
-        assert isinstance(error, MindSwarmError)
+        assert isinstance(error, Mind_SwarmError)
         assert str(error) == "Invalid configuration"
 
     def test_authentication_error(self) -> None:
         """Test AuthenticationError."""
         error = AuthenticationError("Authentication failed")
-        assert isinstance(error, MindSwarmError)
+        assert isinstance(error, Mind_SwarmError)
         assert str(error) == "Authentication failed"
 
     def test_authorization_error(self) -> None:
         """Test AuthorizationError."""
         error = AuthorizationError("Access denied")
-        assert isinstance(error, MindSwarmError)
+        assert isinstance(error, Mind_SwarmError)
         assert str(error) == "Access denied"

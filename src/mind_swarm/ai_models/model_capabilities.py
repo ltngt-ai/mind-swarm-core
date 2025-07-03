@@ -1,5 +1,5 @@
 """
-Model capabilities configuration for MindSwarm.
+Model capabilities configuration for Mind-Swarm.
 Defines which models support multi-tool calling and other advanced features.
 
 Capabilities:

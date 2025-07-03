@@ -1,5 +1,5 @@
 """
-Standard HTTP authentication routes for MindSwarm.
+Standard HTTP authentication routes for Mind-Swarm.
 
 This replaces the complex mail-based auth with simple, standard HTTP endpoints.
 """

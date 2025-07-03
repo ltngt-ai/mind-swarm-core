@@ -1,5 +1,5 @@
 """
-Authentication and authorization infrastructure for MindSwarm.
+Authentication and authorization infrastructure for Mind-Swarm.
 
 This module provides:
 - User and session models

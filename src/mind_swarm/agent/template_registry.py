@@ -1,5 +1,5 @@
 """
-Agent Template Registry for MindSwarm.
+Agent Template Registry for Mind-Swarm.
 
 This module provides the template/instance pattern for agents by using
 the agent role as the template type. It works directly with AgentRegistry
@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 class AgentTemplateRegistry:
     """
-    Registry for agent templates/types used in MindSwarm.
+    Registry for agent templates/types used in Mind-Swarm.
 
     This registry uses the agent's agent_type as the template type, allowing
     creation of multiple instances from the same agent definition.
@@ -52,8 +52,8 @@ class AgentTemplateRegistry:
         Resolve agent information from either type or ID.
 
         This method supports both patterns:
-        1. MindSwarm: agent_type='research' → look up by agent_type
-        2. MindSwarm: agent_id='r' → get agent directly
+        1. Mind-Swarm: agent_type='research' → look up by agent_type
+        2. Mind-Swarm: agent_id='r' → get agent directly
 
         Args:
             agent_type: The agent type (role)
@@ -62,13 +62,13 @@ class AgentTemplateRegistry:
         Returns:
             The AgentTypeInfo definition, or None if not found
         """
-        # Try MindSwarm pattern first (by type/agent_type)
+        # Try Mind-Swarm pattern first (by type/agent_type)
         if agent_type:
             agent = self.get_agent_for_type(agent_type)
             if agent:
                 return agent
 
-        # Fall back to MindSwarm pattern (by ID)
+        # Fall back to Mind-Swarm pattern (by ID)
         if agent_id:
             agent = self.agent_registry.get_agent_type(agent_id)
             if agent:

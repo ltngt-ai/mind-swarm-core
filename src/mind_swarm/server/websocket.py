@@ -1,5 +1,5 @@
 """
-WebSocket server infrastructure for MindSwarm.
+WebSocket server infrastructure for Mind-Swarm.
 
 This module provides the core WebSocket handling infrastructure
 that enables real-time agent communication via RFC2822 mail protocol.

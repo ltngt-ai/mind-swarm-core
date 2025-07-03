@@ -26,7 +26,7 @@ class AgentContext(TypedDict, total=False):
 Module: mindswarm/services/ai_execution/ai_config.py
 Purpose: Configuration management and settings for AI execution
 
-This module provides shared AI configuration classes for the MindSwarm system.
+This module provides shared AI configuration classes for the Mind-Swarm system.
 
 Key Components:
 - BaseAIParams: Shared parameters used across all AI configurations

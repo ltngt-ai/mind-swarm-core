@@ -1,5 +1,5 @@
 """
-Simple Event Service for MindSwarm.
+Simple Event Service for Mind-Swarm.
 
 Provides basic event handling without complex subscriptions.
 """

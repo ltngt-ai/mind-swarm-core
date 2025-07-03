@@ -1,7 +1,7 @@
 """
-MindSwarm storage system.
+Mind-Swarm storage system.
 
-This package provides a unified storage interface for the MindSwarm platform,
+This package provides a unified storage interface for the Mind-Swarm platform,
 supporting multiple backends and providing features like encryption, versioning,
 and access control.
 """

@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mind_swarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
+from mind_swarm.core.exceptions import RuntimeError as Mind_SwarmRuntimeError
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -148,7 +148,7 @@ class RepositoryManager:
             Repository information
 
         Raises:
-            MindSwarmRuntimeError: If cloning fails
+            Mind_SwarmRuntimeError: If cloning fails
         """
         # Extract name from URL if not provided
         if not name:
@@ -160,7 +160,7 @@ class RepositoryManager:
 
         # Check if already exists
         if repo_path.exists():
-            raise MindSwarmRuntimeError(
+            raise Mind_SwarmRuntimeError(
                 f"Repository already exists: {name}", error_code="REPO_EXISTS"
             )
 
@@ -186,7 +186,7 @@ class RepositoryManager:
 
                 return repo_info
             else:
-                raise MindSwarmRuntimeError(
+                raise Mind_SwarmRuntimeError(
                     "Failed to analyze cloned repository", error_code="ANALYSIS_FAILED"
                 )
 
@@ -198,7 +198,7 @@ class RepositoryManager:
 
                 shutil.rmtree(repo_path)
 
-            raise MindSwarmRuntimeError(
+            raise Mind_SwarmRuntimeError(
                 f"Git clone failed: {e.stderr}", error_code="GIT_CLONE_FAILED"
             ) from e
 
@@ -332,7 +332,7 @@ class RepositoryManager:
         repo_path = self.base_path / name
 
         if repo_path.exists():
-            raise MindSwarmRuntimeError(
+            raise Mind_SwarmRuntimeError(
                 f"Repository already exists: {name}", error_code="REPO_EXISTS"
             )
 
@@ -394,7 +394,7 @@ class RepositoryManager:
 
             return repo_info
         else:
-            raise MindSwarmRuntimeError(
+            raise Mind_SwarmRuntimeError(
                 "Failed to analyze created repository", error_code="ANALYSIS_FAILED"
             )
 

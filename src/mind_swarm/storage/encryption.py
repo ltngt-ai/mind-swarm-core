@@ -2,7 +2,7 @@
 Encryption utilities for secure storage of sensitive data.
 
 Provides encryption/decryption for secrets, API keys, and other sensitive information
-stored in the MindSwarm storage system.
+stored in the Mind-Swarm storage system.
 """
 
 import base64

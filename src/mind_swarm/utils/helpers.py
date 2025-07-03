@@ -1,5 +1,5 @@
 """
-General helper utilities for MindSwarm.
+General helper utilities for Mind-Swarm.
 
 This module provides various utility functions for file operations,
 directory tree generation, and hash calculations.

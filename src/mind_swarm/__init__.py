@@ -1,7 +1,7 @@
 """
-MindSwarm Core - AI Agent Execution Engine
+Mind-Swarm Core - AI Agent Execution Engine
 
-MindSwarm Core provides the foundational infrastructure for agent-first AI systems,
+Mind-Swarm Core provides the foundational infrastructure for agent-first AI systems,
 enabling dynamic loading of runtime data and hot reload capabilities.
 """
 

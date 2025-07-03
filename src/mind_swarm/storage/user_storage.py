@@ -1,4 +1,4 @@
-"""User storage implementation for MindSwarm authentication."""
+"""User storage implementation for Mind-Swarm authentication."""
 
 import json
 import sqlite3

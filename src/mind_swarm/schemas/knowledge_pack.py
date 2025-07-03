@@ -1,5 +1,5 @@
 """
-Knowledge Pack schema models for MindSwarm.
+Knowledge Pack schema models for Mind-Swarm.
 
 Provides structured knowledge content that can be injected into AI agent prompts.
 """

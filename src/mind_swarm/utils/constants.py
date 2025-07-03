@@ -1,5 +1,5 @@
 """
-MindSwarm global constants.
+Mind-Swarm global constants.
 
 Provides easy access to common paths and values throughout the codebase.
 """
@@ -15,6 +15,6 @@ MIND_SWARM_ROOT = Path(__file__).parent.parent.parent.parent.resolve()
 CONFIG_DIR = MIND_SWARM_ROOT / "config"
 TESTS_DIR = MIND_SWARM_ROOT / "tests"
 
-# MindSwarm domain
+# Mind-Swarm domain
 MINDSWARM_DOMAIN = "mind-swarm.ai"
 MINDSWARM_LOCAL_DOMAIN = f"local.{MINDSWARM_DOMAIN}"

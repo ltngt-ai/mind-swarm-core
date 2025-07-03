@@ -3,7 +3,7 @@
 This module provides runtime override capabilities for AI configurations,
 allowing dynamic provider and model switching without restarting agents.
 
-This is a system-wide capability that can be used by any part of MindSwarm
+This is a system-wide capability that can be used by any part of Mind-Swarm
 that needs to apply configuration overrides.
 """
 

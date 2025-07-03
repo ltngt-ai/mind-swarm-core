@@ -1,9 +1,10 @@
-"""MCP integration for MindSwarm agents.
+"""MCP integration for Mind-Swarm agents.
 
-This module provides integration between MindSwarm agents and MCP,
+This module provides integration between Mind-Swarm agents and MCP,
 allowing agents to expose their tools and enabling external AI systems
 to participate in the swarm.
 """
+
 # mypy: ignore-errors
 
 from dataclasses import dataclass, field
@@ -19,7 +20,7 @@ logger = get_logger(__name__)
 
 @dataclass
 class MCPToolAdapter(BaseTool):
-    """Adapter to expose MCP tools as MindSwarm tools.
+    """Adapter to expose MCP tools as Mind-Swarm tools.
 
     This allows agents to use tools from external MCP servers.
     """

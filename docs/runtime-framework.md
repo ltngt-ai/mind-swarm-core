@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Runtime Data Loading Framework (Phase 1.4) provides the infrastructure for dynamically discovering, loading, validating, and managing runtime components from external repositories. This enables MindSwarm's core engine to remain stable while allowing agents to modify their own templates, tools, and knowledge without system restarts.
+The Runtime Data Loading Framework (Phase 1.4) provides the infrastructure for dynamically discovering, loading, validating, and managing runtime components from external repositories. This enables Mind-Swarm's core engine to remain stable while allowing agents to modify their own templates, tools, and knowledge without system restarts.
 
 ## Architecture
 
@@ -154,7 +154,7 @@ runtime-repository/
   "system_prompt": "You are a helpful assistant...",
   "tools": ["file_reader", "web_search"],
   "metadata": {
-    "author": "MindSwarm Team",
+    "author": "Mind-Swarm Team",
     "version": "1.0.0"
   }
 }
@@ -193,7 +193,7 @@ class FileReaderTool(BaseTool):
 
 ## Integration with Core
 
-The runtime framework integrates with MindSwarm core through:
+The runtime framework integrates with Mind-Swarm core through:
 
 1. **Startup Loading**: Components loaded during engine initialization
 2. **Hot Reload**: File watchers trigger reload (Phase 4)

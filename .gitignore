@@ -171,7 +171,7 @@ cython_debug/
 ehthumbs.db
 Thumbs.db
 
-# MindSwarm specific
+# Mind-Swarm specific
 *.log
 logs/
 data/

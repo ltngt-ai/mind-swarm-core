@@ -1,4 +1,4 @@
-"""Password hashing and validation for MindSwarm authentication."""
+"""Password hashing and validation for Mind-Swarm authentication."""
 
 import secrets
 

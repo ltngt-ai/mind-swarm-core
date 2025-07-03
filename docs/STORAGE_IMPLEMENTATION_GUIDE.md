@@ -1,4 +1,4 @@
-# MindSwarm Storage Implementation Guide
+# Mind-Swarm Storage Implementation Guide
 
 ## Quick Start Implementation
 

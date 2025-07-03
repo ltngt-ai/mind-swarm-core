@@ -1,5 +1,5 @@
 """
-Core agent implementation for MindSwarm.
+Core agent implementation for Mind-Swarm.
 
 This module contains the fundamental agent components that define
 what an agent is and how it operates, independent of service-layer
