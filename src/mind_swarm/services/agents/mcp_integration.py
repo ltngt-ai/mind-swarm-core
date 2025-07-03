@@ -4,6 +4,7 @@ This module provides integration between Mind-Swarm agents and MCP,
 allowing agents to expose their tools and enabling external AI systems
 to participate in the swarm.
 """
+
 # mypy: ignore-errors
 
 from dataclasses import dataclass, field
@@ -24,7 +25,7 @@ class MCPToolAdapter(BaseTool):
     This allows agents to use tools from external MCP servers.
     """
 
-    mcp_client: Mind-SwarmMCPTransportClient
+    mcp_client: MindSwarmMCPTransportClient
     mcp_tool_name: str
     mcp_server_name: str
     mcp_description: str = ""
@@ -77,11 +78,11 @@ class AgentMCPIntegration:
 
     def __init__(self) -> None:
         """Initialize MCP integration."""
-        self._mcp_clients: dict[str, Mind-SwarmMCPTransportClient] = {}
+        self._mcp_clients: dict[str, MindSwarmMCPTransportClient] = {}
         self._mcp_tool_adapters: dict[str, MCPToolAdapter] = {}
-        self._agent_mcp_permissions: dict[
-            str, set[str]
-        ] = {}  # agent_id -> set of allowed MCP servers
+        self._agent_mcp_permissions: dict[str, set[str]] = (
+            {}
+        )  # agent_id -> set of allowed MCP servers
 
     async def connect_agent_to_mcp_server(
         self, agent_id: str, server_name: str, config: dict[str, Any]
@@ -122,7 +123,7 @@ class AgentMCPIntegration:
             return False
 
     async def _discover_and_register_tools(
-        self, client: Mind-SwarmMCPTransportClient, server_name: str, agent_id: str
+        self, client: MindSwarmMCPTransportClient, server_name: str, agent_id: str
     ) -> None:
         """Discover tools from MCP server and register them."""
         try:

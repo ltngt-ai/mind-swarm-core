@@ -3,6 +3,7 @@
 This mixin allows agents to expose their tools via MCP, enabling external
 AI systems to discover and use agent capabilities.
 """
+
 # mypy: ignore-errors
 
 from typing import TYPE_CHECKING, Any, Protocol
@@ -30,7 +31,7 @@ class MCPAgentMixin:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize MCP support."""
         super().__init__(*args, **kwargs)
-        self._mcp_server: Mind-SwarmMCPTransportServer | None = None
+        self._mcp_server: MindSwarmMCPTransportServer | None = None
         self._mcp_enabled = False
         self._mcp_config: dict[str, Any] | None = None
 
