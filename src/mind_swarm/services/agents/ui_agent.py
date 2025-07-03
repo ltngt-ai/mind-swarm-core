@@ -100,7 +100,7 @@ class UIAgent:
                 project_data = {
                     "id": self.UI_AGENTS_PROJECT_ID,
                     "name": "UI Agents Project",
-                    "description": "MindSwarm UI agents for WebSocket connections",
+                    "description": "Mind-Swarm UI agents for WebSocket connections",
                     "path": str(self.UI_AGENTS_PROJECT_PATH),
                     "mindswarm_path": str(project_json_path.parent),
                     "created_at": datetime.now(timezone.utc).isoformat(),

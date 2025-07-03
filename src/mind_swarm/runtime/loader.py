@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from mind_swarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
+from mind_swarm.core.exceptions import RuntimeError as Mind_SwarmRuntimeError
 from mind_swarm.core.logging import get_logger
 
 from .discovery import ComponentDiscovery
@@ -622,7 +622,7 @@ class RuntimeLoader:
             return self._hot_reloader
         except ImportError as e:
             logger.error(f"Failed to enable hot reload: {e}")
-            raise MindSwarmRuntimeError("Hot reload system not available") from e
+            raise Mind_SwarmRuntimeError("Hot reload system not available") from e
 
     def disable_hot_reload(self) -> None:
         """Disable hot reload for this runtime loader."""

@@ -1,5 +1,5 @@
 """
-Date and time utilities for MindSwarm.
+Date and time utilities for Mind-Swarm.
 
 This module provides functions for timestamp formatting, parsing, and UUID generation.
 """
@@ -7,10 +7,10 @@ This module provides functions for timestamp formatting, parsing, and UUID gener
 import uuid
 from datetime import datetime, timezone
 
-from mind_swarm.core.exceptions import MindSwarmError
+from mind_swarm.core.exceptions import Mind_SwarmError
 
 
-class DateTimeError(MindSwarmError):
+class DateTimeError(Mind_SwarmError):
     """Raised when there's an issue with datetime operations."""
 
     pass

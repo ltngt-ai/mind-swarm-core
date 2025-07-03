@@ -1,5 +1,5 @@
 """
-Knowledge Pack Service for MindSwarm.
+Knowledge Pack Service for Mind-Swarm.
 
 Loads and manages structured knowledge content from YAML files using the runtime schema.
 Supports both system knowledge (mind-swarm-runtime) and per-project knowledge.
@@ -302,7 +302,7 @@ class KnowledgePackService:
             # Also include the original mind_swarm-basics for backward compatibility during transition
             basics_pack = self.load_pack("mind_swarm-basics")
             if basics_pack:
-                context_parts.append("# Legacy MindSwarm Knowledge")
+                context_parts.append("# Legacy Mind-Swarm Knowledge")
                 context_parts.append(basics_pack.to_prompt_content())
 
         # Add specific packs by ID

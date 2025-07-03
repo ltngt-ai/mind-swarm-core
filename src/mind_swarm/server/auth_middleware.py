@@ -1,5 +1,5 @@
 """
-Authentication middleware for MindSwarm server.
+Authentication middleware for Mind-Swarm server.
 
 This module provides middleware for authenticating WebSocket connections
 and HTTP requests using JWT tokens.

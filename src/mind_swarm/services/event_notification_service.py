@@ -1,5 +1,5 @@
 """
-Event Notification Service for MindSwarm.
+Event Notification Service for Mind-Swarm.
 
 Handles event subscriptions and notifications for agents and UI components.
 """

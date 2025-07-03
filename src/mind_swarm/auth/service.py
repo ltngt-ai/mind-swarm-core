@@ -1,4 +1,4 @@
-"""Authentication service for MindSwarm."""
+"""Authentication service for Mind-Swarm."""
 
 import logging
 from datetime import datetime, timedelta
@@ -77,7 +77,7 @@ class AuthService:
             security_level=security_level,
         )
 
-        # Generate system email address for MindSwarm mailbox
+        # Generate system email address for Mind-Swarm mailbox
         # Use user_id to ensure uniqueness
         user.system_email = f"user-{user.user_id}@external.local.mind_swarm.ai"
 

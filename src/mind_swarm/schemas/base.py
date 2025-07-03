@@ -1,5 +1,5 @@
 """
-Base schema class for MindSwarm data models.
+Base schema class for Mind-Swarm data models.
 
 Provides common functionality for all schema classes.
 """
@@ -12,7 +12,7 @@ T = TypeVar("T", bound="BaseSchema")
 
 
 class BaseSchema(ABC):
-    """Abstract base class for all MindSwarm schemas."""
+    """Abstract base class for all Mind-Swarm schemas."""
 
     @abstractmethod
     def to_dict(self) -> dict[str, Any]:

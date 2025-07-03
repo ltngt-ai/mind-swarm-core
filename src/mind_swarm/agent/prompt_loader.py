@@ -126,7 +126,7 @@ async def load_knowledge_packs(
             logger.warning("No core packs found via service, using fallback list")
             fallback_core_pack_ids = [
                 "agent-operating-fundamentals",  # Core agent behavior and patterns
-                "mindswarm-basics",  # Basic MindSwarm concepts
+                "mindswarm-basics",  # Basic Mind-Swarm concepts
             ]
             pack_ids.extend(fallback_core_pack_ids)
     except AttributeError:
@@ -134,7 +134,7 @@ async def load_knowledge_packs(
         logger.info("Using hardcoded core knowledge pack list")
         fallback_core_pack_ids = [
             "agent-operating-fundamentals",  # Core agent behavior and patterns
-            "mindswarm-basics",  # Basic MindSwarm concepts
+            "mindswarm-basics",  # Basic Mind-Swarm concepts
         ]
         pack_ids.extend(fallback_core_pack_ids)
 

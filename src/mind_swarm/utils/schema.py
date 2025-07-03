@@ -1,5 +1,5 @@
 """
-Schema utilities for MindSwarm.
+Schema utilities for Mind-Swarm.
 
 Provides functions for locating and loading JSON schema files.
 """

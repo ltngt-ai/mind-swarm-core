@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-MindSwarm Server - Full Agent-First Implementation
+Mind-Swarm Server - Full Agent-First Implementation
 
-This provides the complete server infrastructure for MindSwarm:
+This provides the complete server infrastructure for Mind-Swarm:
 - WebSocket support for real-time RFC2822 mail communication
 - Full agent lifecycle management
 - UI agent spawning and mail routing
@@ -34,8 +34,8 @@ from .auth_routes import router as auth_router
 logger = get_logger(__name__)
 
 
-class MindSwarmServer:
-    """Core MindSwarm server infrastructure."""
+class Mind_SwarmServer:
+    """Core Mind-Swarm server infrastructure."""
 
     def __init__(self, config: dict[str, Any] | None = None):
         self.config = config or {}
@@ -52,9 +52,9 @@ class MindSwarmServer:
         logger.info(f"Using runtime path: {runtime_path}")
 
         self.app = FastAPI(
-            title="MindSwarm Core Server",
+            title="Mind-Swarm Core Server",
             version="0.1.0",
-            description="Core WebSocket infrastructure for MindSwarm",
+            description="Core WebSocket infrastructure for Mind-Swarm",
         )
 
         # WebSocket tracking
@@ -137,7 +137,7 @@ class MindSwarmServer:
             """Root endpoint."""
             return JSONResponse(
                 content={
-                    "service": "MindSwarm Core Server",
+                    "service": "Mind-Swarm Core Server",
                     "version": "0.1.0",
                     "endpoints": {
                         "websocket": "/ws",
@@ -410,16 +410,16 @@ class MindSwarmServer:
         @self.app.on_event("startup")  # type: ignore[misc]
         async def startup_event() -> None:
             """Handle server startup."""
-            logger.info("Starting MindSwarm Core server...")
+            logger.info("Starting Mind-Swarm Core server...")
             # Initialize services here if needed
-            logger.info("MindSwarm Core server started")
+            logger.info("Mind-Swarm Core server started")
 
         @self.app.on_event("shutdown")  # type: ignore[misc]
         async def shutdown_event() -> None:
             """Handle server shutdown."""
-            logger.info("Shutting down MindSwarm Core server...")
+            logger.info("Shutting down Mind-Swarm Core server...")
             # Cleanup here if needed
-            logger.info("MindSwarm Core server stopped")
+            logger.info("Mind-Swarm Core server stopped")
 
     def run(self, host: str = "0.0.0.0", port: int = 8000) -> None:
         """Run the server."""
@@ -428,7 +428,7 @@ class MindSwarmServer:
 
 def create_app(config: dict[str, Any] | None = None) -> FastAPI:
     """Create FastAPI app instance."""
-    server = MindSwarmServer(config)
+    server = Mind_SwarmServer(config)
     return server.app
 
 
@@ -445,8 +445,8 @@ def main() -> None:
     port = int(os.environ.get("MIND_SWARM_PORT", "8000"))
 
     # Create and run server
-    server = MindSwarmServer()
-    logger.info(f"Starting MindSwarm server on {host}:{port}")
+    server = Mind_SwarmServer()
+    logger.info(f"Starting Mind-Swarm server on {host}:{port}")
     server.run(host=host, port=port)
 
 

@@ -2,13 +2,13 @@
 
 ## Overview
 
-The Intelligent Consensus System provides a reusable framework for agent-driven decision-making across the MindSwarm ecosystem. It combines traditional voting mechanisms with AI-powered adjudication for complex cases, enabling sophisticated distributed decision-making.
+The Intelligent Consensus System provides a reusable framework for agent-driven decision-making across the Mind-Swarm ecosystem. It combines traditional voting mechanisms with AI-powered adjudication for complex cases, enabling sophisticated distributed decision-making.
 
 ## Core Principles
 
 ### Agent-First Decision Making
 - **Intelligent Participation**: Decisions made by AI agents using reasoning, not algorithmic rules
-- **Mail-Based Coordination**: All coordination follows MindSwarm's mail framework patterns
+- **Mail-Based Coordination**: All coordination follows Mind-Swarm's mail framework patterns
 - **Flexible Expertise**: Agents participate based on domain knowledge and availability
 - **Context-Aware Decisions**: AI agents understand nuance and broader implications
 

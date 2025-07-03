@@ -1,5 +1,5 @@
 """
-JSON schema validation utilities for MindSwarm.
+JSON schema validation utilities for Mind-Swarm.
 
 This module provides functions for validating data against JSON schemas.
 """
@@ -11,20 +11,20 @@ from typing import Any
 from jsonschema import ValidationError as JsonSchemaValidationError
 from jsonschema import validate
 
-from mind_swarm.core.exceptions import MindSwarmError
+from mind_swarm.core.exceptions import Mind_SwarmError
 from mind_swarm.core.logging import get_logger
 from mind_swarm.utils.schema import get_schema_path
 
 logger = get_logger(__name__)
 
 
-class ValidationError(MindSwarmError):
+class ValidationError(Mind_SwarmError):
     """Raised when validation fails."""
 
     pass
 
 
-class SchemaError(MindSwarmError):
+class SchemaError(Mind_SwarmError):
     """Raised when there's an issue with the schema itself."""
 
     pass

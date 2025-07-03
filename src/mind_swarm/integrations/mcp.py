@@ -6,7 +6,7 @@ This is a placeholder for future MCP integration.
 from typing import Any
 
 
-class MindSwarmMCPTransportServer:
+class Mind-SwarmMCPTransportServer:
     """Stub MCP transport server."""
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:

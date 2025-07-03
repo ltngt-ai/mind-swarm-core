@@ -1,8 +1,8 @@
-# MindSwarm Storage Redesign - Executive Summary
+# Mind-Swarm Storage Redesign - Executive Summary
 
 ## Overview
 
-The MindSwarm storage system needs a comprehensive cleanup to address fragmentation, security gaps, and provide a simple API for tools in the runtime.
+The Mind-Swarm storage system needs a comprehensive cleanup to address fragmentation, security gaps, and provide a simple API for tools in the runtime.
 
 ## Key Problems Solved
 
@@ -108,4 +108,4 @@ async def execute_async(context: ToolContext, **kwargs):
 3. Set up test environment
 4. Begin Phase 1 implementation
 
-This redesign aligns with MindSwarm's agent-first principles while providing a secure, performant, and maintainable storage foundation.
+This redesign aligns with Mind-Swarm's agent-first principles while providing a secure, performant, and maintainable storage foundation.

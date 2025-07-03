@@ -1,5 +1,5 @@
 """
-Comprehensive logging infrastructure for MindSwarm Core.
+Comprehensive logging infrastructure for Mind-Swarm Core.
 
 This module provides:
 - Structured logging with contextual information
@@ -134,7 +134,7 @@ def setup_logging(
     enable_file_logging: bool = False,
 ) -> dict[str, str]:
     """
-    Set up logging for MindSwarm Core.
+    Set up logging for Mind-Swarm Core.
 
     Args:
         level: Logging level (DEBUG, INFO, WARNING, ERROR, CRITICAL)

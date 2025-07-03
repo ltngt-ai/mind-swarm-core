@@ -1,4 +1,4 @@
-"""MCP integration mixin for MindSwarm agents.
+"""MCP integration mixin for Mind-Swarm agents.
 
 This mixin allows agents to expose their tools via MCP, enabling external
 AI systems to discover and use agent capabilities.
@@ -8,7 +8,7 @@ AI systems to discover and use agent capabilities.
 from typing import TYPE_CHECKING, Any, Protocol
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.integrations.mcp import MindSwarmMCPTransportServer, create_mcp_server
+from mind_swarm.integrations.mcp import Mind-SwarmMCPTransportServer, create_mcp_server
 
 if TYPE_CHECKING:
 
@@ -30,7 +30,7 @@ class MCPAgentMixin:
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         """Initialize MCP support."""
         super().__init__(*args, **kwargs)
-        self._mcp_server: MindSwarmMCPTransportServer | None = None
+        self._mcp_server: Mind-SwarmMCPTransportServer | None = None
         self._mcp_enabled = False
         self._mcp_config: dict[str, Any] | None = None
 

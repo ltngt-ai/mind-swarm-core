@@ -1,5 +1,5 @@
 """
-MindSwarm Tools Infrastructure.
+Mind-Swarm Tools Infrastructure.
 
 This module provides:
 - Tool registry for managing available tools

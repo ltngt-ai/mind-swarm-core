@@ -1,7 +1,7 @@
 """MCP User Agent - Represents external AI systems in the swarm.
 
 This special agent type allows external AI systems (like Claude Desktop)
-to participate in the MindSwarm as if they were native agents.
+to participate in the Mind-Swarm as if they were native agents.
 """
 
 from typing import Any
@@ -20,7 +20,7 @@ logger = get_logger(__name__)
 class MCPUserAgent(Agent):
     """Special agent representing an external AI system connected via MCP.
 
-    This agent acts as a bridge between the MCP protocol and MindSwarm's
+    This agent acts as a bridge between the MCP protocol and Mind-Swarm's
     agent-first architecture. It:
     - Receives tool calls from external AI via MCP
     - Translates them to agent mail/commands
@@ -64,7 +64,7 @@ class MCPUserAgent(Agent):
     ) -> dict[str, Any]:
         """Process a tool call from the external AI.
 
-        This method translates MCP tool calls into MindSwarm operations.
+        This method translates MCP tool calls into Mind-Swarm operations.
 
         Args:
             tool_name: Name of the tool being called

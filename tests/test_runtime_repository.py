@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from mind_swarm.core.exceptions import RuntimeError as MindSwarmRuntimeError
+from mind_swarm.core.exceptions import RuntimeError as Mind_SwarmRuntimeError
 from mind_swarm.runtime import RepositoryManager
 
 
@@ -112,7 +112,7 @@ class TestRepositoryManager:
         """Test creating duplicate repository."""
         manager.create_repository("test-repo")
 
-        with pytest.raises(MindSwarmRuntimeError) as exc_info:
+        with pytest.raises(Mind_SwarmRuntimeError) as exc_info:
             manager.create_repository("test-repo")
 
         assert "already exists" in str(exc_info.value)
@@ -140,7 +140,7 @@ class TestRepositoryManager:
         # Create directory
         manager.create_repository("existing")
 
-        with pytest.raises(MindSwarmRuntimeError) as exc_info:
+        with pytest.raises(Mind_SwarmRuntimeError) as exc_info:
             manager.clone_repository("https://example.com/repo.git", name="existing")
 
         assert "already exists" in str(exc_info.value)

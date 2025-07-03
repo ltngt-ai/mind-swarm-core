@@ -1,5 +1,5 @@
 """
-Path management utilities for MindSwarm.
+Path management utilities for Mind-Swarm.
 
 This module provides a singleton PathManager for managing project paths.
 """
@@ -9,7 +9,7 @@ import unicodedata
 from pathlib import Path
 from typing import Any
 
-from mind_swarm.core.exceptions import MindSwarmError
+from mind_swarm.core.exceptions import Mind_SwarmError
 
 # Maximum length for directory names (leaving room for filesystem limits)
 MAX_DIR_LENGTH = 200
@@ -72,7 +72,7 @@ def sanitize_directory_name(name: str) -> str:
     return name
 
 
-class PathError(MindSwarmError):
+class PathError(Mind_SwarmError):
     """Raised when there's an issue with path operations."""
 
     pass
@@ -136,7 +136,7 @@ class PathManager:
             else self._project_path
         )
 
-        # app_path should be the MindSwarm project root
+        # app_path should be the Mind-Swarm project root
         # __file__ is path.py, go up: utils -> mindswarm -> src -> project root
         self._app_path = Path(__file__).parent.parent.parent.parent.resolve()
         self._initialized = True
@@ -179,7 +179,7 @@ class PathManager:
         # Resolve all paths
         self._project_path = self._project_path.resolve()
         self._workspace_path = self._workspace_path.resolve()
-        # app_path should be the MindSwarm project root
+        # app_path should be the Mind-Swarm project root
         # __file__ is path.py, go up: utils -> mindswarm -> src -> project root
         self._app_path = Path(__file__).parent.parent.parent.parent.resolve()
         self._initialized = True

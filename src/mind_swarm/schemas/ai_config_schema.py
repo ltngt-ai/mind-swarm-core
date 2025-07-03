@@ -1,6 +1,6 @@
 """Pydantic schema for AI configuration validation.
 
-This module provides strict validation for AI configurations used across MindSwarm.
+This module provides strict validation for AI configurations used across Mind-Swarm.
 It ensures all AI provider settings are valid before being used by agents.
 """
 

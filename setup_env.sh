@@ -1,9 +1,9 @@
 #!/bin/bash
-# MindSwarm Core Development Environment Setup
+# Mind-Swarm Core Development Environment Setup
 
 set -e
 
-echo "🚀 Setting up MindSwarm Core development environment..."
+echo "🚀 Setting up Mind-Swarm Core development environment..."
 
 # Check Python version
 python_version=$(python3 --version | cut -d' ' -f2)
@@ -35,7 +35,7 @@ pre-commit install
 
 # Verify installation
 echo "✅ Verifying installation..."
-python -c "import mindswarm; print(f'MindSwarm Core {mindswarm.__version__} installed successfully')"
+python -c "import mindswarm; print(f'Mind-Swarm Core {mindswarm.__version__} installed successfully')"
 
 echo ""
 echo "🎉 Development environment setup complete!"

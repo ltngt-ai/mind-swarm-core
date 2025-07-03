@@ -1,7 +1,7 @@
 """
-Project detection and management for MindSwarm.
+Project detection and management for Mind-Swarm.
 
-This module provides utilities for finding and managing MindSwarm projects.
+This module provides utilities for finding and managing Mind-Swarm projects.
 A project is identified by a .mindswarm directory containing project configuration.
 """
 
@@ -11,7 +11,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from mind_swarm.core.exceptions import MindSwarmError
+from mind_swarm.core.exceptions import Mind_SwarmError
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -108,13 +108,13 @@ class ProjectConfig(BaseModel):
     path: str
 
 
-class ProjectNotFoundError(MindSwarmError):
-    """Raised when a MindSwarm project cannot be found."""
+class ProjectNotFoundError(Mind_SwarmError):
+    """Raised when a Mind-Swarm project cannot be found."""
 
     pass
 
 
-class ProjectError(MindSwarmError):
+class ProjectError(Mind_SwarmError):
     """Base class for project-related errors."""
 
     pass
@@ -122,7 +122,7 @@ class ProjectError(MindSwarmError):
 
 def find_project(start_path: Path | None = None, marker: str = ".mindswarm") -> Path:
     """
-    Search for a MindSwarm project by looking for a marker directory.
+    Search for a Mind-Swarm project by looking for a marker directory.
 
     Walks up the directory tree from start_path (or current directory)
     looking for the marker directory.
@@ -207,7 +207,7 @@ async def load_project_config(project_path: Path) -> dict[str, Any] | None:
 
 async def create_project(path: Path, project_name: str, **config: Any) -> Path:
     """
-    Create a new MindSwarm project.
+    Create a new Mind-Swarm project.
 
     Args:
         path: Directory to create project in

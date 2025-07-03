@@ -1,5 +1,5 @@
 """
-MindSwarm Server Infrastructure.
+Mind-Swarm Server Infrastructure.
 
 This module provides the core server components:
 - WebSocket server for agent communication
@@ -9,13 +9,13 @@ This module provides the core server components:
 """
 
 from .auth_middleware import WebSocketAuthMiddleware
-from .main import MindSwarmServer, create_app
+from .main import Mind_SwarmServer, create_app
 from .websocket import ConnectionManager, WebSocketHandler
 
 __all__ = [
     "WebSocketAuthMiddleware",
     "ConnectionManager",
     "WebSocketHandler",
-    "MindSwarmServer",
+    "Mind_SwarmServer",
     "create_app",
 ]

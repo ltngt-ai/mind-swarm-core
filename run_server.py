@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Runner script for MindSwarm server to avoid sys.modules warning.
+Runner script for Mind-Swarm server to avoid sys.modules warning.
 """
 import os
 import sys

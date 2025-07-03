@@ -1,4 +1,4 @@
-"""Permission checking for MindSwarm authentication."""
+"""Permission checking for Mind-Swarm authentication."""
 
 from .models import SecurityLevel
 

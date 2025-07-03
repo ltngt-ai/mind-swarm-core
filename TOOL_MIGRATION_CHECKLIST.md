@@ -1,4 +1,4 @@
-# MindSwarm Tools Migration Checklist
+# Mind-Swarm Tools Migration Checklist
 
 This checklist tracks the migration of 77 tools from mindswarm-core-private to mindswarm-runtime.
 

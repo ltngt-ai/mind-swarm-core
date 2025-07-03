@@ -1,6 +1,6 @@
-"""MCP integration for MindSwarm agents.
+"""MCP integration for Mind-Swarm agents.
 
-This module provides integration between MindSwarm agents and MCP,
+This module provides integration between Mind-Swarm agents and MCP,
 allowing agents to expose their tools and enabling external AI systems
 to participate in the swarm.
 """
@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client
+from mind_swarm.integrations.mcp import Mind-SwarmMCPTransportClient, connect_mcp_client
 from mind_swarm.tools.base_tool import BaseTool
 from mind_swarm.tools.tool_registry import get_tool_registry
 
@@ -19,12 +19,12 @@ logger = get_logger(__name__)
 
 @dataclass
 class MCPToolAdapter(BaseTool):
-    """Adapter to expose MCP tools as MindSwarm tools.
+    """Adapter to expose MCP tools as Mind-Swarm tools.
 
     This allows agents to use tools from external MCP servers.
     """
 
-    mcp_client: MindSwarmMCPTransportClient
+    mcp_client: Mind-SwarmMCPTransportClient
     mcp_tool_name: str
     mcp_server_name: str
     mcp_description: str = ""
@@ -77,7 +77,7 @@ class AgentMCPIntegration:
 
     def __init__(self) -> None:
         """Initialize MCP integration."""
-        self._mcp_clients: dict[str, MindSwarmMCPTransportClient] = {}
+        self._mcp_clients: dict[str, Mind-SwarmMCPTransportClient] = {}
         self._mcp_tool_adapters: dict[str, MCPToolAdapter] = {}
         self._agent_mcp_permissions: dict[
             str, set[str]
@@ -122,7 +122,7 @@ class AgentMCPIntegration:
             return False
 
     async def _discover_and_register_tools(
-        self, client: MindSwarmMCPTransportClient, server_name: str, agent_id: str
+        self, client: Mind-SwarmMCPTransportClient, server_name: str, agent_id: str
     ) -> None:
         """Discover tools from MCP server and register them."""
         try:

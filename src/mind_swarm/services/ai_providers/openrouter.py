@@ -58,8 +58,8 @@ class OpenRouterAIService(AIService):
             )
 
         self.shutdown_event = shutdown_event
-        self.site_url = getattr(config, "site_url", "http://MindSwarm:8000")
-        self.app_name = getattr(config, "app_name", "MindSwarm")
+        self.site_url = getattr(config, "site_url", "http://Mind-Swarm:8000")
+        self.app_name = getattr(config, "app_name", "Mind-Swarm")
 
         # Reasoning token configuration
         self.max_reasoning_tokens = getattr(config, "max_reasoning_tokens", None)

@@ -1,5 +1,5 @@
 """
-Template Engine for MindSwarm
+Template Engine for Mind-Swarm
 
 Provides a consistent templating system using Jinja2 for all
 prompt generation needs including static prompts, dynamic prompts, and
@@ -19,7 +19,7 @@ logger = get_logger(__name__)
 
 
 class TemplateEngine:
-    """Central template engine for all MindSwarm templating needs."""
+    """Central template engine for all Mind-Swarm templating needs."""
 
     def __init__(self, template_dirs: list[Path] | Path):
         """Initialize the template engine.

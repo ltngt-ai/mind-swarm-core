@@ -1,5 +1,5 @@
 """
-Central service registry for MindSwarm.
+Central service registry for Mind-Swarm.
 
 Provides a singleton registry for all core services, ensuring tools and other
 components can access properly initialized service instances.

@@ -1,4 +1,4 @@
-"""JWT token management for MindSwarm authentication."""
+"""JWT token management for Mind-Swarm authentication."""
 
 import os
 from datetime import datetime, timedelta, timezone

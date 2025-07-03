@@ -1,4 +1,4 @@
-"""Authentication models for MindSwarm."""
+"""Authentication models for Mind-Swarm."""
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
@@ -30,7 +30,7 @@ class User:
     username: str = ""  # Username for login (often looks like email)
     password_hash: str = ""
     system_email: str = (
-        ""  # MindSwarm mailbox address (e.g. user-123@external.local.mind_swarm.ai)
+        ""  # Mind-Swarm mailbox address (e.g. user-123@external.local.mind_swarm.ai)
     )
     security_level: SecurityLevel = SecurityLevel.USER
     created_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
@@ -79,7 +79,7 @@ class AuthenticatedSession:
     session_id: str = field(default_factory=lambda: str(uuid4()))
     user_id: str = ""
     username: str = ""  # Username (for display/logging)
-    system_email: str = ""  # MindSwarm mailbox address for the user
+    system_email: str = ""  # Mind-Swarm mailbox address for the user
     auth_token: str = ""
     refresh_token: str | None = None
     security_level: SecurityLevel = SecurityLevel.USER

@@ -1,4 +1,4 @@
-"""Session schemas for MindSwarm UI and authentication integration."""
+"""Session schemas for Mind-Swarm UI and authentication integration."""
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone

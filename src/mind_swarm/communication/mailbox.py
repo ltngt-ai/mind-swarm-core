@@ -47,7 +47,7 @@ from .mailbox_registry import MailboxRegistry
 logger = get_logger(__name__)
 
 # RFC 2822 compliant email pattern for common use cases
-# Note: Added underscore to domain part to support MindSwarm format
+# Note: Added underscore to domain part to support Mind-Swarm format
 EMAIL_PATTERN = re.compile(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9._-]+\.[a-zA-Z]{2,}$")
 
 
@@ -152,7 +152,7 @@ class Mail:
     in_reply_to: str | None = None  # Message ID this replies to
     references: list[str] = field(default_factory=list)  # Thread history
 
-    # MindSwarm Extensions
+    # Mind-Swarm Extensions
     message_id: str = field(default_factory=lambda: generate_message_id())
     timestamp: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     priority: MessagePriority = MessagePriority.NORMAL
@@ -229,7 +229,7 @@ def parse_email_address(address: str) -> tuple[str, str]:
     # Format: project.local.mind-swarm.ai
     domain_parts = domain.split(".")
     if len(domain_parts) < 3 or ".".join(domain_parts[-2:]) != "mind-swarm.ai":
-        raise ValueError(f"Invalid MindSwarm domain: '{domain}'")
+        raise ValueError(f"Invalid Mind-Swarm domain: '{domain}'")
 
     project_id = domain_parts[0]
 

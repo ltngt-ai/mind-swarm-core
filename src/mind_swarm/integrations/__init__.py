@@ -1,1 +1,1 @@
-"""MindSwarm integrations package."""
+"""Mind-Swarm integrations package."""

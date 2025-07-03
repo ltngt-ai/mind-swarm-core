@@ -1,8 +1,8 @@
 """
-MindSwarm Core Schemas.
+Mind-Swarm Core Schemas.
 
 This module provides core data schemas that define
-the structure of data used throughout MindSwarm.
+the structure of data used throughout Mind-Swarm.
 """
 
 from .base import BaseSchema

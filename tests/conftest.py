@@ -1,5 +1,5 @@
 """
-Pytest configuration and shared fixtures for MindSwarm Core tests.
+Pytest configuration and shared fixtures for Mind-Swarm Core tests.
 """
 
 from collections.abc import Generator

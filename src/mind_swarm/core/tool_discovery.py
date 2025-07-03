@@ -1,5 +1,5 @@
 """
-Tool Discovery System for MindSwarm
+Tool Discovery System for Mind-Swarm
 
 DEPRECATED: This module is deprecated and will be removed.
 Tools are now discovered by the RuntimeLoader using YAML + execute_async functions.
@@ -69,7 +69,7 @@ class ToolDiscovery:
             base_path: Base path for tool discovery. If None, uses default paths.
         """
         if base_path is None:
-            # Default to the standard MindSwarm structure
+            # Default to the standard Mind-Swarm structure
             self.base_path = Path(__file__).parent.parent / "tools"
         else:
             self.base_path = base_path

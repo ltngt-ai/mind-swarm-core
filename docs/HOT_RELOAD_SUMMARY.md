@@ -1,7 +1,7 @@
 # Hot Reload Implementation Summary
 
 ## Overview
-The hot reload system has been successfully implemented for the MindSwarm runtime architecture. It monitors changes to runtime components (tools, agents, templates, knowledge packs) and automatically updates the system without requiring a server restart.
+The hot reload system has been successfully implemented for the Mind-Swarm runtime architecture. It monitors changes to runtime components (tools, agents, templates, knowledge packs) and automatically updates the system without requiring a server restart.
 
 ## Key Components
 
