@@ -652,19 +652,27 @@ class AgentNarrativeLogger:
                 excluded_params = {"path"}
 
             # Log remaining parameters
-            remaining_params = {k: v for k, v in args.items() if k not in excluded_params}
+            remaining_params = {
+                k: v for k, v in args.items() if k not in excluded_params
+            }
             if remaining_params:
                 try:
                     params_str = json.dumps(remaining_params, indent=6)
                     if len(params_str) < 100 and "\n" not in params_str:
-                        self._write_line(agent_id, f"   Parameters: {params_str}", agent_name)
+                        self._write_line(
+                            agent_id, f"   Parameters: {params_str}", agent_name
+                        )
                     else:
                         self._write_line(agent_id, "   Parameters:", agent_name)
                         for line in params_str.split("\n"):
                             self._write_line(agent_id, f"     {line}", agent_name)
                 except (TypeError, ValueError):
                     # Fallback for non-JSON serializable params
-                    self._write_line(agent_id, f"   Parameters: {str(remaining_params)[:200]}", agent_name)
+                    self._write_line(
+                        agent_id,
+                        f"   Parameters: {str(remaining_params)[:200]}",
+                        agent_name,
+                    )
 
     def log_tool_result(
         self,

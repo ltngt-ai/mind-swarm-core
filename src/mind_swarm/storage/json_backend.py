@@ -12,7 +12,7 @@ import json
 from pathlib import Path
 from typing import Any, TypeVar
 
-import aiofiles  # type: ignore[import-untyped]
+import aiofiles
 from pydantic import BaseModel
 
 from ..core.logging import get_logger
@@ -101,7 +101,7 @@ class EnhancedJSONStorage(IStorage):
 
             # Deserialize to model
             try:
-                return model(**data)  # type: ignore[no-any-return]
+                return model(**data)
             except Exception as e:
                 raise StorageValidationError(
                     f"Failed to deserialize {key.uri} to {model.__name__}: {e}"
@@ -197,7 +197,7 @@ class EnhancedJSONStorage(IStorage):
                             pass
                 raise StorageError(f"Failed to store {key.uri}", e) from e
 
-        return storage_meta  # type: ignore[no-any-return]
+        return storage_meta
 
     async def delete(self, key: StorageKey) -> bool:
         """

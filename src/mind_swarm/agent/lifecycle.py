@@ -613,12 +613,15 @@ def check_and_wake_agent_if_mail_exists(email_address: str) -> None:
             logger.info(f"[RACE_CHECK] Executing wake for '{email_address}'")
             # Get the agent manager and wake the agent
             from mind_swarm.services.agents.agent_manager import get_agent_manager
+
             agent_manager = get_agent_manager()
             if agent_manager:
                 await agent_manager._wake_agent_if_idle(email_address)
                 logger.info(f"[RACE_CHECK] Wake completed for '{email_address}'")
             else:
-                logger.error(f"[RACE_CHECK] No agent manager available to wake '{email_address}'")
+                logger.error(
+                    f"[RACE_CHECK] No agent manager available to wake '{email_address}'"
+                )
 
         asyncio.create_task(wake_task())
     else:
