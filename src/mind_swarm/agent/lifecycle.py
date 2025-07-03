@@ -343,7 +343,7 @@ def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     uses_empty = model_name and has_quirk(model_name, "uses_empty_for_continuation")
 
     # AGENT PATTERN: ALWAYS use this exact prompt when waking agents
-    wake_prompt = "You have mail"
+    wake_prompt = "You have mail - You *MUST* use the `check_mail` tool."
     # Default to explicit marker, use empty only for models with the quirk
     continuation_prompt = "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
 

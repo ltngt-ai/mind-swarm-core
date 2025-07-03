@@ -284,15 +284,15 @@ def build_tool_context(
         if source_path:
             # Get the parent directory name
             tool_dir = pathlib.Path(source_path).parent.name
-            logger.info(
-                f"build_tool_context: Tool {tool_name} in directory: '{tool_dir}' (looking for: {agent_info.tool_sets})"
+            logger.debug(
+                f"Tool {tool_name} in directory: '{tool_dir}' (looking for: {agent_info.tool_sets})"
             )
 
             # Check if the tool's directory matches any of the agent's tool_sets
             if tool_dir in agent_info.tool_sets:
                 matched_tools += 1
-                logger.info(
-                    f"build_tool_context: ✅ MATCH! Including tool {tool_name} from directory {tool_dir}"
+                logger.debug(
+                    f"Including tool {tool_name} from directory {tool_dir}"
                 )
                 # Extract tool parameters
                 parameters = {}
@@ -323,7 +323,7 @@ def build_tool_context(
                 # NEW: Collect knowledge pack IDs for tools
                 knowledge_pack_id = tool.get("knowledge_pack")
                 if knowledge_pack_id:
-                    tool_knowledge_pack_ids.append(knowledge_pack_id)
+                    tool_knowledge_pack_ids.append((knowledge_pack_id, tool_name))
                     logger.debug(
                         f"Added knowledge pack '{knowledge_pack_id}' for tool {tool_name}"
                     )
@@ -336,8 +336,8 @@ def build_tool_context(
                         f"Tool {tool_name} using legacy ai_prompt (consider migrating to knowledge pack)"
                     )
             else:
-                logger.info(
-                    f"build_tool_context: ❌ NO MATCH - Skipping tool {tool_name} - directory '{tool_dir}' not in tool_sets {agent_info.tool_sets}"
+                logger.debug(
+                    f"Skipping tool {tool_name} - directory '{tool_dir}' not in tool_sets {agent_info.tool_sets}"
                 )
         else:
             logger.info(
@@ -438,7 +438,15 @@ async def load_agent_prompt(
             header = "\n" + "#" * 80 + "\n# TOOL KNOWLEDGE\n" + "#" * 80
             knowledge_packs.append(header)
 
-            for pack_id in tool_knowledge_pack_ids:
+            missing_packs = []
+            for pack_info in tool_knowledge_pack_ids:
+                # Handle both tuple and string formats for backward compatibility
+                if isinstance(pack_info, tuple):
+                    pack_id, tool_name = pack_info
+                else:
+                    pack_id = pack_info
+                    tool_name = "unknown"
+                    
                 try:
                     pack = service.load_pack(pack_id)
                     if pack:
@@ -447,11 +455,24 @@ async def load_agent_prompt(
                             f"Loaded tool knowledge pack '{pack_id}' for agent {agent_id}"
                         )
                     else:
-                        logger.warning(f"Tool knowledge pack '{pack_id}' not found")
+                        missing_packs.append((pack_id, tool_name))
                 except Exception as e:
-                    logger.warning(
-                        f"Failed to load tool knowledge pack '{pack_id}': {e}"
+                    logger.error(
+                        f"❌ Failed to load tool knowledge pack '{pack_id}' for tool '{tool_name}': {e}"
                     )
+            
+            # Report all missing packs at once
+            if missing_packs:
+                logger.error(
+                    f"❌ Missing knowledge packs for {len(missing_packs)} tools:"
+                )
+                for pack_id, tool_name in missing_packs:
+                    logger.error(
+                        f"   - Tool '{tool_name}' references non-existent pack '{pack_id}'"
+                    )
+                logger.error(
+                    "   Check tool YAML files and ensure knowledge_pack references are correct"
+                )
         except Exception as e:
             logger.warning(f"Could not load tool knowledge packs: {e}")
 
