@@ -641,6 +641,31 @@ class AgentNarrativeLogger:
         else:
             self._write_line(agent_id, f"\n🛠️ {description}", agent_name)
 
+        # Always log all parameters (except for already displayed ones)
+        if args:
+            # For already displayed tools, exclude the shown params
+            excluded_params = set()
+            if tool_name in ["send_mail", "reply_mail"]:
+                excluded_params = {"to", "to_address", "subject", "body", "content"}
+            elif tool_name in ["write_file", "read_file", "edit_file"]:
+                excluded_params = {"path"}
+
+            # Log remaining parameters
+            remaining_params = {k: v for k, v in args.items() if k not in excluded_params}
+            if remaining_params:
+                import json
+                try:
+                    params_str = json.dumps(remaining_params, indent=6)
+                    if len(params_str) < 100 and "\n" not in params_str:
+                        self._write_line(agent_id, f"   Parameters: {params_str}", agent_name)
+                    else:
+                        self._write_line(agent_id, "   Parameters:", agent_name)
+                        for line in params_str.split("\n"):
+                            self._write_line(agent_id, f"     {line}", agent_name)
+                except (TypeError, ValueError):
+                    # Fallback for non-JSON serializable params
+                    self._write_line(agent_id, f"   Parameters: {str(remaining_params)[:200]}", agent_name)
+
     def log_tool_result(
         self,
         agent_id: str,
