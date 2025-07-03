@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.integrations.mcp import Mind-SwarmMCPTransportClient, connect_mcp_client
+from mind_swarm.integrations.mcp import MindSwarmMCPTransportClient, connect_mcp_client
 from mind_swarm.tools.base_tool import BaseTool
 from mind_swarm.tools.tool_registry import get_tool_registry
 

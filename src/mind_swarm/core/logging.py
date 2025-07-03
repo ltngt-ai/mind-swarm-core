@@ -8,6 +8,7 @@ This module provides:
 - Enhanced debugging support
 """
 
+import json
 import logging
 import logging.config
 import os
@@ -653,7 +654,6 @@ class AgentNarrativeLogger:
             # Log remaining parameters
             remaining_params = {k: v for k, v in args.items() if k not in excluded_params}
             if remaining_params:
-                import json
                 try:
                     params_str = json.dumps(remaining_params, indent=6)
                     if len(params_str) < 100 and "\n" not in params_str:
