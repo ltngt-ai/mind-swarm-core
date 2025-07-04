@@ -27,20 +27,20 @@ class AgentStateManager:
     def extract_agent_state(self, response: str) -> tuple[str, str]:
         """Extract agent state marker from response and return cleaned response.
 
-        Looks for pattern: ~~__ AGENT_STATE: (CONTINUE|IDLE) __~~
+        Looks for pattern: ~~__ AGENT_STATE: (CONTINUE|WAIT_FOR_MAIL) __~~
 
         Args:
             response: The AI response text
 
         Returns:
-            Tuple of (cleaned_response, state) where state is 'CONTINUE' or 'IDLE'
+            Tuple of (cleaned_response, state) where state is 'CONTINUE' or 'WAIT_FOR_MAIL'
         """
         if not response:
-            # Empty response (common for tool-only responses) - default to IDLE without warning
-            return response, "IDLE"
+            # Empty response (common for tool-only responses) - default to WAIT_FOR_MAIL without warning
+            return response, "WAIT_FOR_MAIL"
 
         # Pattern to match the agent state marker (with optional whitespace)
-        pattern = r"~~__\s*AGENT_STATE:\s*(CONTINUE|IDLE)\s*__~~"
+        pattern = r"~~__\s*AGENT_STATE:\s*(CONTINUE|WAIT_FOR_MAIL)\s*__~~"
         match = re.search(pattern, response, re.IGNORECASE)
 
         if match:
@@ -54,7 +54,7 @@ class AgentStateManager:
         # Short responses like "Checking..." or single words are likely from tool responses
         if len(response.strip()) > 50:  # Only warn for responses with real content
             logger.warning(
-                f"⚠️ No agent state marker found in response! Response preview: {response[:100]}... Defaulting to IDLE"
+                f"⚠️ No agent state marker found in response! Response preview: {response[:100]}... Defaulting to WAIT_FOR_MAIL"
             )
 
             # Only log to narrative logger for substantial responses
@@ -63,7 +63,7 @@ class AgentStateManager:
             if narrative_logger:
                 narrative_logger._write_line(
                     agent_id,
-                    "\n⚠️ WARNING: No agent state marker found! Defaulting to IDLE",
+                    "\n⚠️ WARNING: No agent state marker found! Defaulting to WAIT_FOR_MAIL",
                     None,  # agent_name not in AgentContext
                 )
         else:
@@ -72,7 +72,7 @@ class AgentStateManager:
                 f"No state marker in short response ({len(response)} chars): {response.strip()}"
             )
 
-        return response, "IDLE"
+        return response, "WAIT_FOR_MAIL"
 
     def update_response_with_state(
         self, response_data: dict[str, Any], result: dict[str, Any], log_prefix: str
@@ -88,9 +88,9 @@ class AgentStateManager:
         """
         # Check if this is a tool-only response first
         if response_data.get("tool_calls"):
-            # Tool-only response - default to IDLE without warning
-            response_data["agent_state"] = "IDLE"
-            result["agent_state"] = "IDLE"
+            # Tool-only response - default to WAIT_FOR_MAIL without warning
+            response_data["agent_state"] = "WAIT_FOR_MAIL"
+            result["agent_state"] = "WAIT_FOR_MAIL"
             logger.debug(f"{log_prefix}: Tool-only response, no agent state to extract")
         elif response_data.get("response"):
             # Has text response - extract state
@@ -110,7 +110,7 @@ class AgentStateManager:
         """Log agent state transition to narrative logger.
 
         Args:
-            agent_state: The extracted agent state (CONTINUE or IDLE)
+            agent_state: The extracted agent state (CONTINUE or WAIT_FOR_MAIL)
         """
         agent_id = self.agent_context.get("agent_id", "unknown")
 
@@ -124,5 +124,5 @@ class AgentStateManager:
                 )
             else:
                 narrative_logger._write_line(
-                    agent_id, "\n💤 Agent chose to go IDLE", None
+                    agent_id, "\n📬 Agent chose to WAIT_FOR_MAIL", None
                 )

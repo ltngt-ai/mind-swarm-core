@@ -45,13 +45,13 @@ class TestAgentStateManager:
         assert cleaned == "Here is my response."
         assert state == "CONTINUE"
 
-    def test_extract_state_idle(self, manager):
-        """Test extracting IDLE state from response."""
-        response = "Task completed. ~~__ AGENT_STATE: IDLE __~~"
+    def test_extract_state_wait_for_mail(self, manager):
+        """Test extracting WAIT_FOR_MAIL state from response."""
+        response = "Task completed. ~~__ AGENT_STATE: WAIT_FOR_MAIL __~~"
         cleaned, state = manager.extract_agent_state(response)
 
         assert cleaned == "Task completed."
-        assert state == "IDLE"
+        assert state == "WAIT_FOR_MAIL"
 
     def test_extract_state_case_insensitive(self, manager):
         """Test state extraction is case insensitive."""
@@ -62,19 +62,19 @@ class TestAgentStateManager:
         assert state == "CONTINUE"  # Normalized to uppercase
 
     def test_extract_state_no_marker(self, manager):
-        """Test response with no state marker defaults to IDLE."""
+        """Test response with no state marker defaults to WAIT_FOR_MAIL."""
         response = "Just a regular response without state marker"
         cleaned, state = manager.extract_agent_state(response)
 
         assert cleaned == response
-        assert state == "IDLE"
+        assert state == "WAIT_FOR_MAIL"
 
     def test_extract_state_empty_response(self, manager):
-        """Test empty response defaults to IDLE."""
+        """Test empty response defaults to WAIT_FOR_MAIL."""
         cleaned, state = manager.extract_agent_state("")
 
         assert cleaned == ""
-        assert state == "IDLE"
+        assert state == "WAIT_FOR_MAIL"
 
     def test_extract_state_short_response_no_warning(
         self, manager, mock_narrative_logger
@@ -83,7 +83,7 @@ class TestAgentStateManager:
         response = "OK"  # Short response
         cleaned, state = manager.extract_agent_state(response)
 
-        assert state == "IDLE"
+        assert state == "WAIT_FOR_MAIL"
         # Should not log warning for short response
         mock_narrative_logger._write_line.assert_not_called()
 
@@ -92,7 +92,7 @@ class TestAgentStateManager:
         response = "This is a much longer response that should have included a state marker but didn't"
         cleaned, state = manager.extract_agent_state(response)
 
-        assert state == "IDLE"
+        assert state == "WAIT_FOR_MAIL"
         # Should log warning for long response without state
         mock_narrative_logger._write_line.assert_called_once()
         call_args = mock_narrative_logger._write_line.call_args[0]
@@ -133,9 +133,9 @@ class TestAgentStateManager:
 
         manager.update_response_with_state(response_data, result, "TEST PREFIX")
 
-        # Should default to IDLE for tool-only
-        assert response_data["agent_state"] == "IDLE"
-        assert result["agent_state"] == "IDLE"
+        # Should default to WAIT_FOR_MAIL for tool-only
+        assert response_data["agent_state"] == "WAIT_FOR_MAIL"
+        assert result["agent_state"] == "WAIT_FOR_MAIL"
 
     def test_log_state_continue(self, manager, mock_narrative_logger):
         """Test narrative logging for CONTINUE state."""
@@ -147,18 +147,18 @@ class TestAgentStateManager:
         assert "Agent wants to CONTINUE processing" in call_args[1]
         assert call_args[2] is None  # agent_name no longer exists
 
-    def test_log_state_idle(self, manager, mock_narrative_logger):
-        """Test narrative logging for IDLE state."""
-        manager._log_state_to_narrative("IDLE")
+    def test_log_state_wait_for_mail(self, manager, mock_narrative_logger):
+        """Test narrative logging for WAIT_FOR_MAIL state."""
+        manager._log_state_to_narrative("WAIT_FOR_MAIL")
 
         mock_narrative_logger._write_line.assert_called_once()
         call_args = mock_narrative_logger._write_line.call_args[0]
-        assert "Agent chose to go IDLE" in call_args[1]
+        assert "Agent chose to WAIT_FOR_MAIL" in call_args[1]
 
     def test_multiple_state_markers(self, manager):
         """Test handling multiple state markers (uses first one)."""
         response = (
-            "First ~~__ AGENT_STATE: CONTINUE __~~ then ~~__ AGENT_STATE: IDLE __~~"
+            "First ~~__ AGENT_STATE: CONTINUE __~~ then ~~__ AGENT_STATE: WAIT_FOR_MAIL __~~"
         )
         cleaned, state = manager.extract_agent_state(response)
 
@@ -173,7 +173,7 @@ class TestAgentStateManager:
 
         # Invalid state should be ignored
         assert cleaned == response  # Not cleaned since pattern doesn't match
-        assert state == "IDLE"  # Default
+        assert state == "WAIT_FOR_MAIL"  # Default
 
     def test_state_marker_with_extra_whitespace(self, manager):
         """Test state marker with extra whitespace."""

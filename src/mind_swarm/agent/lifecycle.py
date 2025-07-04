@@ -391,10 +391,10 @@ async def process_wake_iteration(
         # Check if agent decided to stop
         if result and isinstance(result, dict):
             finish_reason = result.get("finish_reason", "")
-            agent_state = result.get("agent_state", "IDLE")
+            agent_state = result.get("agent_state", "WAIT_FOR_MAIL")
 
             # Only go idle if finish_reason is 'stop' AND agent didn't say CONTINUE
-            if finish_reason == "stop" and agent_state != "CONTINUE":
+            if finish_reason == "stop" and agent_state == "WAIT_FOR_MAIL":
                 # Agent has finished processing
                 session.state = AgentState.IDLE
                 await sync_agent_state(session)
