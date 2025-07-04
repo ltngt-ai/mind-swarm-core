@@ -355,7 +355,9 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     # Automatically check mail for the agent
     try:
         mailbox = get_mailbox()
-        messages = mailbox.check_mail(email_address)
+        # Run synchronous check_mail in thread pool to avoid blocking event loop
+        loop = asyncio.get_event_loop()
+        messages = await loop.run_in_executor(None, mailbox.check_mail, email_address)
         
         if not messages:
             # No mail found - this shouldn't happen since we're waking on mail
