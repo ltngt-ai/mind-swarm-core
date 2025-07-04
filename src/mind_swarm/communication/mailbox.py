@@ -275,7 +275,7 @@ class MailboxSystem:
         """Initialize the mailbox system."""
         # Thread lock for atomic operations
         self._lock = threading.RLock()  # RLock allows re-entry by same thread
-        
+
         # Each agent has their own inbox - keyed by email address
         self._inboxes: dict[str, list[Mail]] = defaultdict(list)
         # Message archive for history
@@ -363,7 +363,7 @@ class MailboxSystem:
 
         # Normal mail delivery - add to recipient's inbox
         logger.debug(f"[MAILBOX] Adding mail to inbox for '{recipient}'")
-        
+
         # Atomic update of inbox and archive
         with self._lock:
             self._inboxes[recipient].append(mail)
@@ -476,29 +476,35 @@ class MailboxSystem:
             inbox_snapshot = list(self._inboxes[recipient])
             new_inbox = []
             unread = []
-            
+
             for mail in inbox_snapshot:
                 if mail.status == MessageStatus.UNREAD:
                     mail.status = MessageStatus.READ
                     unread.append(mail)
                 else:
                     new_inbox.append(mail)
-            
+
             # Update inbox with only non-unread messages
             self._inboxes[recipient] = new_inbox
             inbox_size_before = len(inbox_snapshot)
-        
+
         # Do all logging outside the lock
         for mail in unread:
-            logger.info(f"[MAILBOX] Removed UNREAD message {mail.message_id} from inbox")
+            logger.info(
+                f"[MAILBOX] Removed UNREAD message {mail.message_id} from inbox"
+            )
         for mail in new_inbox[:5]:  # Log first 5 to avoid spam
-            logger.info(f"[MAILBOX] Kept READ message {mail.message_id} in inbox (status={mail.status})")
+            logger.info(
+                f"[MAILBOX] Kept READ message {mail.message_id} in inbox (status={mail.status})"
+            )
         if len(new_inbox) > 5:
             logger.info(f"[MAILBOX] ... and {len(new_inbox) - 5} more READ messages")
-        
-        logger.info(f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(new_inbox)} (removed {len(unread)} messages)")
+
+        logger.info(
+            f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(new_inbox)} (removed {len(unread)} messages)"
+        )
         logger.debug(f"[MAILBOX] Found {len(unread)} unread messages for '{recipient}'")
-        
+
         # Log details of unread messages
         for idx, mail in enumerate(unread):
             logger.debug(
@@ -521,13 +527,9 @@ class MailboxSystem:
                 logger.debug(f"Failed to trace mail received: {e}")
 
         if len(unread) > 0:
-            logger.debug(
-                f"[MAILBOX] Read {len(unread)} messages for '{recipient}'"
-            )
+            logger.debug(f"[MAILBOX] Read {len(unread)} messages for '{recipient}'")
         else:
-            logger.debug(
-                f"[MAILBOX] No unread messages for '{recipient}'"
-            )
+            logger.debug(f"[MAILBOX] No unread messages for '{recipient}'")
 
         return unread
 
@@ -575,7 +577,10 @@ class MailboxSystem:
             raise ValueError(f"Invalid email address: '{email_address}'")
 
         with self._lock:
-            return any(mail.status == MessageStatus.UNREAD for mail in self._inboxes[email_address])
+            return any(
+                mail.status == MessageStatus.UNREAD
+                for mail in self._inboxes[email_address]
+            )
 
     def get_unread_count(self, email_address: str) -> int:
         """Get count of unread messages.
@@ -590,7 +595,11 @@ class MailboxSystem:
             raise ValueError(f"Invalid email address: '{email_address}'")
 
         with self._lock:
-            return sum(1 for mail in self._inboxes[email_address] if mail.status == MessageStatus.UNREAD)
+            return sum(
+                1
+                for mail in self._inboxes[email_address]
+                if mail.status == MessageStatus.UNREAD
+            )
 
     def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
         """Reply to a mail message.
