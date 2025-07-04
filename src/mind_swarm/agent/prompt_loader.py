@@ -239,7 +239,7 @@ async def load_knowledge_packs(
 def build_tool_context(
     agent_info: Any,
     tool_registry: Any,
-) -> tuple[list[dict[str, Any]], str, list[str]]:
+) -> tuple[list[dict[str, Any]], str, list[tuple[str, str]]]:
     """Build tool context for agent prompt.
 
     Args:
@@ -251,7 +251,7 @@ def build_tool_context(
     """
     tools: list[dict[str, Any]] = []
     tool_instructions_parts: list[str] = []
-    tool_knowledge_pack_ids: list[str] = []
+    tool_knowledge_pack_ids: list[tuple[str, str]] = []
 
     if (
         not tool_registry
@@ -438,12 +438,7 @@ async def load_agent_prompt(
 
             missing_packs = []
             for pack_info in tool_knowledge_pack_ids:
-                # Handle both tuple and string formats for backward compatibility
-                if isinstance(pack_info, tuple):
-                    pack_id, tool_name = pack_info
-                else:
-                    pack_id = pack_info
-                    tool_name = "unknown"
+                pack_id, tool_name = pack_info
 
                 try:
                     pack = service.load_pack(pack_id)
