@@ -358,7 +358,7 @@ class Agent:
                     "response": result.get("response", ""),
                     "error": result["error"],
                     "finish_reason": result.get("finish_reason", "error"),
-                    "agent_state": result.get("agent_state", "IDLE"),
+                    "agent_state": result.get("agent_state", "WAIT_FOR_MAIL"),
                 }
             elif result.get("tool_calls"):
                 # Return full result for tool calls
@@ -366,7 +366,7 @@ class Agent:
                     "response": result["response"],
                     "tool_calls": result["tool_calls"],
                     "finish_reason": result["finish_reason"],
-                    "agent_state": result.get("agent_state", "IDLE"),
+                    "agent_state": result.get("agent_state", "WAIT_FOR_MAIL"),
                     "usage": result.get("usage") or {},  # Include usage data
                 }
             else:
@@ -374,7 +374,7 @@ class Agent:
                 return {
                     "response": result["response"],
                     "finish_reason": result.get("finish_reason", "stop"),
-                    "agent_state": result.get("agent_state", "IDLE"),
+                    "agent_state": result.get("agent_state", "WAIT_FOR_MAIL"),
                     "usage": result.get("usage") or {},  # Include usage data
                 }
 
@@ -385,7 +385,7 @@ class Agent:
                 "response": "",
                 "error": str(e),
                 "finish_reason": "error",
-                "agent_state": "IDLE",
+                "agent_state": "WAIT_FOR_MAIL",
             }
 
     async def get_context_messages(self) -> list:
