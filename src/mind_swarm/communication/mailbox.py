@@ -486,6 +486,7 @@ class MailboxSystem:
         # Minimal work inside the lock for performance
         with self._lock:
             inbox = self._inboxes[recipient]
+            inbox_size_before = len(inbox)
             # Get unread messages and remove them from inbox atomically
             unread = []
             remaining = []
@@ -493,11 +494,14 @@ class MailboxSystem:
                 if mail.status == MessageStatus.UNREAD:
                     unread.append(mail)
                     mail.status = MessageStatus.READ
+                    logger.info(f"[MAILBOX] Removing UNREAD message {mail.message_id} from inbox")
                 else:
                     remaining.append(mail)
+                    logger.info(f"[MAILBOX] Keeping READ message {mail.message_id} in inbox (status={mail.status})")
             
             # Replace inbox with only the messages that weren't read
             self._inboxes[recipient] = remaining
+            logger.info(f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(remaining)} (removed {len(unread)} messages)")
             
             # Update unread count
             self._unread_counts[recipient] = max(0, self._unread_counts[recipient] - len(unread))
@@ -605,7 +609,15 @@ class MailboxSystem:
             raise ValueError(f"Invalid email address: '{email_address}'")
 
         with self._lock:
-            return self._unread_counts[email_address]
+            count = self._unread_counts[email_address]
+            # Also count actual unread messages for comparison
+            actual_unread = sum(1 for mail in self._inboxes[email_address] if mail.status == MessageStatus.UNREAD)
+            if count != actual_unread:
+                logger.warning(
+                    f"[MAILBOX] Unread count mismatch for '{email_address}': "
+                    f"tracked={count}, actual={actual_unread}"
+                )
+            return count
 
     def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
         """Reply to a mail message.
