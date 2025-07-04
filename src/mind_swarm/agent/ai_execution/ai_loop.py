@@ -16,7 +16,9 @@ from mind_swarm.agent.ai_execution.agent_state_manager import AgentStateManager
 from mind_swarm.agent.ai_execution.ai_config import AgentContext, AIExecutionConfig
 from mind_swarm.agent.ai_execution.continuation_handler import ContinuationHandler
 from mind_swarm.agent.ai_execution.message_manager import MessageManager
-from mind_swarm.agent.ai_execution.state_override_helper import apply_tool_state_overrides
+from mind_swarm.agent.ai_execution.state_override_helper import (
+    apply_tool_state_overrides,
+)
 from mind_swarm.agent.ai_execution.stream_processor import StreamProcessor
 from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
 from mind_swarm.agent.memory.provider import ContextProvider
@@ -139,7 +141,7 @@ class AILoop:
                     timeout=120.0,  # Default tool timeout
                 )
                 response_data["tool_results"] = tool_results
-                
+
                 # Check for state override from tools (e.g., check_mail blocking)
                 apply_tool_state_overrides(tool_results, response_data, result)
 
@@ -248,7 +250,7 @@ class AILoop:
                     timeout=120.0,
                 )
                 response_data["tool_results"] = tool_results
-                
+
                 # Check for state override from tools (e.g., check_mail blocking)
                 apply_tool_state_overrides(tool_results, response_data, result)
 

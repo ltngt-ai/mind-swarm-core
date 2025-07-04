@@ -157,9 +157,7 @@ class TestAgentStateManager:
 
     def test_multiple_state_markers(self, manager):
         """Test handling multiple state markers (uses first one)."""
-        response = (
-            "First ~~__ AGENT_STATE: CONTINUE __~~ then ~~__ AGENT_STATE: WAIT_FOR_MAIL __~~"
-        )
+        response = "First ~~__ AGENT_STATE: CONTINUE __~~ then ~~__ AGENT_STATE: WAIT_FOR_MAIL __~~"
         cleaned, state = manager.extract_agent_state(response)
 
         # Should use first marker and remove all markers

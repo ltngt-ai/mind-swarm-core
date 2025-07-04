@@ -328,7 +328,7 @@ def should_wake_agent(session: AgentSession) -> tuple[bool, str]:
 
 async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     """Get wake and continuation prompts based on model.
-    
+
     Automatically calls check_mail and includes results in wake prompt.
 
     Args:
@@ -345,28 +345,28 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     # Determine continuation prompt based on model quirks
     uses_empty = model_name and has_quirk(model_name, "uses_empty_for_continuation")
     continuation_prompt = "" if uses_empty else "~~__ SYSTEM: CONTINUE_REQUESTED __~~"
-    
+
     # Get agent's email address
     email_address = session.metadata.get("email", "")
     if not email_address:
         # Fallback to basic wake prompt if no email
         return "You have mail", continuation_prompt
-    
+
     # Automatically check mail for the agent
     try:
         mailbox = get_mailbox()
         # Run synchronous check_mail in thread pool to avoid blocking event loop
         loop = asyncio.get_event_loop()
         messages = await loop.run_in_executor(None, mailbox.check_mail, email_address)
-        
+
         if not messages:
             # No mail found - this shouldn't happen since we're waking on mail
             logger.warning(f"Wake called but no unread mail for {email_address}")
             return "You have mail (but mailbox appears empty)", continuation_prompt
-        
+
         # Format the mail results like check_mail tool would
         formatted_messages = []
-        for idx, mail in enumerate(messages[:10]):  # Limit to 10 like check_mail default
+        for mail in messages[:10]:  # Limit to 10 like check_mail default
             message_info = {
                 "message_id": mail.message_id,
                 "from": mail.from_address,
@@ -377,21 +377,23 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
                 "priority": mail.priority.value if mail.priority else "NORMAL",
                 "status": mail.status.value if mail.status else "UNREAD",
                 "reply_to": mail.reply_to,
-                "in_reply_to": mail.in_reply_to
+                "in_reply_to": mail.in_reply_to,
             }
             formatted_messages.append(message_info)
-        
+
         # Create wake prompt with mail results
         wake_prompt = f"""You have mail - here are your unread messages:
 
 {json.dumps(formatted_messages, indent=2)}
 
 Total unread messages: {len(messages)}"""
-        
-        logger.info(f"Wake prompt includes {len(formatted_messages)} messages for {email_address}")
-        
+
+        logger.info(
+            f"Wake prompt includes {len(formatted_messages)} messages for {email_address}"
+        )
+
         return wake_prompt, continuation_prompt
-        
+
     except Exception as e:
         logger.error(f"Failed to check mail during wake: {e}")
         # Fallback to basic prompt on error

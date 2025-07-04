@@ -291,9 +291,7 @@ def build_tool_context(
             # Check if the tool's directory matches any of the agent's tool_sets
             if tool_dir in agent_info.tool_sets:
                 matched_tools += 1
-                logger.debug(
-                    f"Including tool {tool_name} from directory {tool_dir}"
-                )
+                logger.debug(f"Including tool {tool_name} from directory {tool_dir}")
                 # Extract tool parameters
                 parameters = {}
                 schema = tool.get("parameters_schema", {})
@@ -446,7 +444,7 @@ async def load_agent_prompt(
                 else:
                     pack_id = pack_info
                     tool_name = "unknown"
-                    
+
                 try:
                     pack = service.load_pack(pack_id)
                     if pack:
@@ -460,7 +458,7 @@ async def load_agent_prompt(
                     logger.error(
                         f"❌ Failed to load tool knowledge pack '{pack_id}' for tool '{tool_name}': {e}"
                     )
-            
+
             # Report all missing packs at once
             if missing_packs:
                 logger.error(
