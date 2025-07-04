@@ -372,11 +372,10 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
                 "subject": mail.subject,
                 "body": str(mail.body),
                 "timestamp": mail.timestamp.isoformat() if mail.timestamp else None,
-                "thread_id": mail.thread_id,
                 "priority": mail.priority.value if mail.priority else "NORMAL",
-                "attachments": mail.attachments or [],
-                "has_attachments": bool(mail.attachments),
-                "is_read": mail.is_read
+                "status": mail.status.value if mail.status else "UNREAD",
+                "reply_to": mail.reply_to,
+                "in_reply_to": mail.in_reply_to
             }
             formatted_messages.append(message_info)
         

@@ -134,6 +134,17 @@ class ContinuationHandler:
                     timeout=120.0,  # Default tool timeout
                 )
                 response_data["tool_results"] = tool_results
+                
+                # Check for state override from tools (e.g., check_mail blocking)
+                for tool_result in tool_results:
+                    if isinstance(tool_result, dict) and "output" in tool_result:
+                        output = tool_result["output"]
+                        if isinstance(output, dict) and "override_agent_state" in output:
+                            override_state = output["override_agent_state"]
+                            logger.info(f"Tool requested state override to: {override_state}")
+                            # Store the override in result and response_data
+                            result["agent_state"] = override_state
+                            response_data["agent_state"] = override_state
 
             # Update result with latest response
             result.update(response_data)
