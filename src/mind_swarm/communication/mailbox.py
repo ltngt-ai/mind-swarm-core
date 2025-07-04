@@ -28,6 +28,7 @@ Related:
 """
 
 import re
+import threading
 import uuid
 from collections import defaultdict
 from collections.abc import Awaitable, Callable
@@ -272,6 +273,9 @@ class MailboxSystem:
 
     def __init__(self) -> None:
         """Initialize the mailbox system."""
+        # Thread lock for atomic operations
+        self._lock = threading.RLock()  # RLock allows re-entry by same thread
+        
         # Each agent has their own inbox - keyed by email address
         self._inboxes: dict[str, list[Mail]] = defaultdict(list)
         # Track unread counts for efficiency
@@ -361,16 +365,22 @@ class MailboxSystem:
 
         # Normal mail delivery - add to recipient's inbox
         logger.debug(f"[MAILBOX] Adding mail to inbox for '{recipient}'")
-        self._inboxes[recipient].append(mail)
-
-        # Update unread count
+        
+        # Atomic update of inbox and unread count
+        with self._lock:
+            self._inboxes[recipient].append(mail)
+            
+            # Update unread count
+            if mail.status == MessageStatus.UNREAD:
+                self._unread_counts[recipient] += 1
+        
+        # Log outside the lock
         if mail.status == MessageStatus.UNREAD:
-            self._unread_counts[recipient] += 1
             logger.debug(
                 f"[MAILBOX] Updated unread count for '{recipient}': {self._unread_counts[recipient]}"
             )
 
-        # Archive for history
+        # Archive for history (not critical for atomicity)
         self._archive.append(mail)
 
         # Log the message
@@ -452,11 +462,15 @@ class MailboxSystem:
     def check_mail(self, email_address: str) -> list[Mail]:
         """Check mailbox for new messages.
 
+        This operation is atomic - it retrieves unread messages and marks them as read
+        in a single operation, preventing race conditions where multiple consumers
+        might get the same "unread" message.
+
         Args:
             email_address: Agent's email address
 
         Returns:
-            List of unread messages
+            List of unread messages (now marked as read)
 
         Raises:
             ValueError: If email address is invalid
@@ -469,25 +483,31 @@ class MailboxSystem:
 
         recipient = email_address
 
-        inbox = self._inboxes[recipient]
+        # Minimal work inside the lock for performance
+        with self._lock:
+            inbox = self._inboxes[recipient]
+            # Get unread messages and mark them as read atomically
+            unread = []
+            for mail in inbox:
+                if mail.status == MessageStatus.UNREAD:
+                    unread.append(mail)
+                    mail.status = MessageStatus.READ
+            
+            # Update unread count
+            self._unread_counts[recipient] = max(0, self._unread_counts[recipient] - len(unread))
+        
+        # Do logging outside the lock
         logger.debug(
             f"[MAILBOX] Inbox for '{recipient}' has {len(inbox)} total messages"
         )
-
-        # Get unread messages
-        unread = [mail for mail in inbox if mail.status == MessageStatus.UNREAD]
         logger.debug(f"[MAILBOX] Found {len(unread)} unread messages for '{recipient}'")
-
+        
         # Log details of unread messages
         for idx, mail in enumerate(unread):
             logger.debug(
                 f"[MAILBOX] Unread message {idx}: id={mail.message_id}, from={mail.from_address}, subject='{mail.subject}'"
             )
             logger.debug(f"[MAILBOX] Unread message {idx} body: '{mail.body}'")
-
-        # Mark as read and trace
-        for mail in unread:
-            mail.status = MessageStatus.READ
             logger.debug(f"[MAILBOX] Marked message {mail.message_id} as READ")
 
             # Trace mail received
@@ -563,7 +583,8 @@ class MailboxSystem:
         if not validate_email_address(email_address):
             raise ValueError(f"Invalid email address: '{email_address}'")
 
-        return self._unread_counts[email_address] > 0
+        with self._lock:
+            return self._unread_counts[email_address] > 0
 
     def get_unread_count(self, email_address: str) -> int:
         """Get count of unread messages.
@@ -577,7 +598,8 @@ class MailboxSystem:
         if not validate_email_address(email_address):
             raise ValueError(f"Invalid email address: '{email_address}'")
 
-        return self._unread_counts[email_address]
+        with self._lock:
+            return self._unread_counts[email_address]
 
     def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
         """Reply to a mail message.
