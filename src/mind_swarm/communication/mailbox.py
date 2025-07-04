@@ -486,12 +486,18 @@ class MailboxSystem:
         # Minimal work inside the lock for performance
         with self._lock:
             inbox = self._inboxes[recipient]
-            # Get unread messages and mark them as read atomically
+            # Get unread messages and remove them from inbox atomically
             unread = []
+            remaining = []
             for mail in inbox:
                 if mail.status == MessageStatus.UNREAD:
                     unread.append(mail)
                     mail.status = MessageStatus.READ
+                else:
+                    remaining.append(mail)
+            
+            # Replace inbox with only the messages that weren't read
+            self._inboxes[recipient] = remaining
             
             # Update unread count
             self._unread_counts[recipient] = max(0, self._unread_counts[recipient] - len(unread))
