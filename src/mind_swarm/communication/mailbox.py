@@ -364,12 +364,11 @@ class MailboxSystem:
         # Normal mail delivery - add to recipient's inbox
         logger.debug(f"[MAILBOX] Adding mail to inbox for '{recipient}'")
         
-        # Atomic update of inbox
+        # Atomic update of inbox and archive
         with self._lock:
             self._inboxes[recipient].append(mail)
-
-        # Archive for history (not critical for atomicity)
-        self._archive.append(mail)
+            # Archive for history - inside lock to prevent race conditions
+            self._archive.append(mail)
 
         # Log the message
         logger.debug(
@@ -471,30 +470,33 @@ class MailboxSystem:
 
         recipient = email_address
 
-        # Minimal work inside the lock for performance
+        # Truly minimal work inside the lock for performance
         with self._lock:
-            inbox = self._inboxes[recipient]
-            inbox_size_before = len(inbox)
-            # Get unread messages and remove them from inbox atomically
+            # Take a snapshot of the inbox and clear unread messages atomically
+            inbox_snapshot = list(self._inboxes[recipient])
+            new_inbox = []
             unread = []
-            remaining = []
-            for mail in inbox:
-                if mail.status == MessageStatus.UNREAD:
-                    unread.append(mail)
-                    mail.status = MessageStatus.READ
-                    logger.info(f"[MAILBOX] Removing UNREAD message {mail.message_id} from inbox")
-                else:
-                    remaining.append(mail)
-                    logger.info(f"[MAILBOX] Keeping READ message {mail.message_id} in inbox (status={mail.status})")
             
-            # Replace inbox with only the messages that weren't read
-            self._inboxes[recipient] = remaining
-            logger.info(f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(remaining)} (removed {len(unread)} messages)")
+            for mail in inbox_snapshot:
+                if mail.status == MessageStatus.UNREAD:
+                    mail.status = MessageStatus.READ
+                    unread.append(mail)
+                else:
+                    new_inbox.append(mail)
+            
+            # Update inbox with only non-unread messages
+            self._inboxes[recipient] = new_inbox
+            inbox_size_before = len(inbox_snapshot)
         
-        # Do logging outside the lock
-        logger.debug(
-            f"[MAILBOX] Inbox for '{recipient}' has {len(inbox)} total messages"
-        )
+        # Do all logging outside the lock
+        for mail in unread:
+            logger.info(f"[MAILBOX] Removed UNREAD message {mail.message_id} from inbox")
+        for mail in new_inbox[:5]:  # Log first 5 to avoid spam
+            logger.info(f"[MAILBOX] Kept READ message {mail.message_id} in inbox (status={mail.status})")
+        if len(new_inbox) > 5:
+            logger.info(f"[MAILBOX] ... and {len(new_inbox) - 5} more READ messages")
+        
+        logger.info(f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(new_inbox)} (removed {len(unread)} messages)")
         logger.debug(f"[MAILBOX] Found {len(unread)} unread messages for '{recipient}'")
         
         # Log details of unread messages
