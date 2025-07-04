@@ -362,8 +362,8 @@ class AgentManager:
         if hasattr(session.agent, "log_awakening"):
             session.agent.log_awakening("Woken by mail")
 
-        # Get wake prompts
-        wake_prompt, continuation_prompt = get_wake_prompts(session)
+        # Get wake prompts (now async to include mail check)
+        wake_prompt, continuation_prompt = await get_wake_prompts(session)
 
         # Process wake iterations
         iteration = 0
