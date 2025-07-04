@@ -278,8 +278,6 @@ class MailboxSystem:
         
         # Each agent has their own inbox - keyed by email address
         self._inboxes: dict[str, list[Mail]] = defaultdict(list)
-        # Track unread counts for efficiency
-        self._unread_counts: dict[str, int] = defaultdict(int)
         # Message archive for history
         self._archive: list[Mail] = []
         # Notification callbacks
@@ -366,19 +364,9 @@ class MailboxSystem:
         # Normal mail delivery - add to recipient's inbox
         logger.debug(f"[MAILBOX] Adding mail to inbox for '{recipient}'")
         
-        # Atomic update of inbox and unread count
+        # Atomic update of inbox
         with self._lock:
             self._inboxes[recipient].append(mail)
-            
-            # Update unread count
-            if mail.status == MessageStatus.UNREAD:
-                self._unread_counts[recipient] += 1
-        
-        # Log outside the lock
-        if mail.status == MessageStatus.UNREAD:
-            logger.debug(
-                f"[MAILBOX] Updated unread count for '{recipient}': {self._unread_counts[recipient]}"
-            )
 
         # Archive for history (not critical for atomicity)
         self._archive.append(mail)
@@ -502,9 +490,6 @@ class MailboxSystem:
             # Replace inbox with only the messages that weren't read
             self._inboxes[recipient] = remaining
             logger.info(f"[MAILBOX] Inbox size: {inbox_size_before} -> {len(remaining)} (removed {len(unread)} messages)")
-            
-            # Update unread count
-            self._unread_counts[recipient] = max(0, self._unread_counts[recipient] - len(unread))
         
         # Do logging outside the lock
         logger.debug(
@@ -533,19 +518,13 @@ class MailboxSystem:
             except Exception as e:
                 logger.debug(f"Failed to trace mail received: {e}")
 
-        # Update unread count - subtract only the messages we actually read
-        unread_count_before = self._unread_counts.get(recipient, 0)
-        messages_read = len(unread)
-        new_unread_count = max(0, unread_count_before - messages_read)
-        self._unread_counts[recipient] = new_unread_count
-
-        if messages_read > 0:
+        if len(unread) > 0:
             logger.debug(
-                f"[MAILBOX] Read {messages_read} messages for '{recipient}', unread count: {unread_count_before} → {new_unread_count}"
+                f"[MAILBOX] Read {len(unread)} messages for '{recipient}'"
             )
         else:
             logger.debug(
-                f"[MAILBOX] No unread messages for '{recipient}', count remains: {new_unread_count}"
+                f"[MAILBOX] No unread messages for '{recipient}'"
             )
 
         return unread
@@ -594,7 +573,7 @@ class MailboxSystem:
             raise ValueError(f"Invalid email address: '{email_address}'")
 
         with self._lock:
-            return self._unread_counts[email_address] > 0
+            return any(mail.status == MessageStatus.UNREAD for mail in self._inboxes[email_address])
 
     def get_unread_count(self, email_address: str) -> int:
         """Get count of unread messages.
@@ -609,15 +588,7 @@ class MailboxSystem:
             raise ValueError(f"Invalid email address: '{email_address}'")
 
         with self._lock:
-            count = self._unread_counts[email_address]
-            # Also count actual unread messages for comparison
-            actual_unread = sum(1 for mail in self._inboxes[email_address] if mail.status == MessageStatus.UNREAD)
-            if count != actual_unread:
-                logger.warning(
-                    f"[MAILBOX] Unread count mismatch for '{email_address}': "
-                    f"tracked={count}, actual={actual_unread}"
-                )
-            return count
+            return sum(1 for mail in self._inboxes[email_address] if mail.status == MessageStatus.UNREAD)
 
     def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
         """Reply to a mail message.
