@@ -23,7 +23,7 @@ Related:
 
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -71,6 +71,9 @@ class AgentTypeInfo:
     tags: list[
         str
     ] | None = None  # Tags for categorizing agents (e.g., 'project_council')
+    deny_tags: list[str] = field(
+        default_factory=list
+    )  # Tags to deny from tools (e.g., 'destructive', 'dangerous')
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
@@ -129,6 +132,7 @@ class AgentRegistry:
                         icon=agent_data.get("icon", "🤖"),
                         tool_sets=agent_data.get("tool_sets"),
                         tags=agent_data.get("tags"),
+                        deny_tags=agent_data.get("deny_tags", []),
                         ai_config=agent_data.get("ai_config"),
                         static_template=agent_data.get("static_template"),
                         dynamic_template=agent_data.get("dynamic_template"),
