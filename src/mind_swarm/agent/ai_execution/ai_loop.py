@@ -41,6 +41,9 @@ class AILoop:
             "check_mail": "CONTINUE"  # Always continue after check_mail
         }
 
+        # Cache for tool definition sizes
+        self._tools_char_cache: dict[int, int] = {}
+
     async def process_with_context(
         self,
         message: str,
@@ -502,9 +505,14 @@ class AILoop:
             if msg.get("tool_calls"):
                 total_chars += len(json.dumps(msg["tool_calls"]))
 
-        # Count tool definitions
+        # Count tool definitions using cache
         if tools:
-            total_chars += len(json.dumps(tools))
+            # Use id(tools) as cache key - assumes tools list is reused
+            tools_id = id(tools)
+            if tools_id not in self._tools_char_cache:
+                # Only serialize if not cached
+                self._tools_char_cache[tools_id] = len(json.dumps(tools))
+            total_chars += self._tools_char_cache[tools_id]
 
         # Rough estimate: 4 characters per token
         return total_chars // 4
