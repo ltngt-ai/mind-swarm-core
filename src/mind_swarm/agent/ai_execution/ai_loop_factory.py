@@ -131,8 +131,10 @@ class AILoopFactory:
             agent_context.update(additional_context)  # type: ignore
 
         # Create and return AI loop
+        # Convert AgentContext to dict if needed
+        context_dict = dict(agent_context)
         ai_loop = AILoop(
-            config=effective_config, ai_service=ai_service, agent_context=agent_context
+            config=effective_config, ai_service=ai_service, agent_context=context_dict
         )
 
         logger.info(
