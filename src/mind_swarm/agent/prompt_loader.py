@@ -291,9 +291,9 @@ def build_tool_context(
             # Check if the tool's directory matches any of the agent's tool_sets
             if tool_dir in agent_info.tool_sets:
                 # Check if tool has any denied tags
-                if hasattr(agent_info, "deny_tags") and agent_info.deny_tags:
+                if agent_info.deny_tags:
                     tool_tags = tool.get("tags", [])
-                    if any(tag in tool_tags for tag in agent_info.deny_tags):
+                    if set(tool_tags) & set(agent_info.deny_tags):
                         logger.info(
                             f"Skipping tool {tool_name} - has denied tag(s). "
                             f"Tool tags: {tool_tags}, Deny tags: {agent_info.deny_tags}"
