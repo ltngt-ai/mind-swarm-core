@@ -25,8 +25,9 @@ from fastapi.responses import JSONResponse
 
 from mind_swarm.communication.mailbox import Mail, get_mailbox
 from mind_swarm.core import get_logger, setup_logging
-from mind_swarm.services.agents.agent_manager import AgentManager
+from mind_swarm.services.agents.agent_manager import AgentManager, get_agent_manager
 from mind_swarm.services.agents.ui_agent import UIAgent
+from mind_swarm.services.project_service import ProjectService
 
 from .auth_middleware import WebSocketAuthMiddleware
 from .auth_routes import router as auth_router
@@ -411,7 +412,40 @@ class Mind_SwarmServer:
         async def startup_event() -> None:
             """Handle server startup."""
             logger.info("Starting Mind-Swarm Core server...")
-            # Initialize services here if needed
+
+            # Create the ROOT agent if it doesn't exist
+
+            agent_manager = get_agent_manager()
+            if agent_manager:
+                try:
+                    # The system project is created automatically by ProjectService
+                    # at ~/.mind_swarm/data/system with ID "00000000-0000-0000-0000-000000000000"
+
+                    # Check if ROOT agent exists
+                    # TODO: Add agent_manager.agent_exists(email) to avoid loading all agents
+                    root_email = "root@system.mind-swarm.ai"
+                    all_agents = agent_manager.get_agent_states()
+
+                    if root_email not in all_agents:
+                        logger.info("Creating system ROOT agent...")
+                        await agent_manager.create_agent(
+                            project_id=ProjectService.SYSTEM_PROJECT_ID,
+                            agent_type="root",
+                            agent_id="root",
+                            template_vars={
+                                "name": "System ROOT Agent",
+                                "project_id": ProjectService.SYSTEM_PROJECT_ID,
+                                "project_name": "System",
+                            },
+                        )
+                        logger.info("System ROOT agent created successfully")
+                    else:
+                        logger.info("System ROOT agent already exists")
+
+                except Exception:
+                    logger.exception("Failed to create ROOT agent")
+                    # Don't fail startup if ROOT can't be created
+
             logger.info("Mind-Swarm Core server started")
 
         @self.app.on_event("shutdown")  # type: ignore[misc]
@@ -421,7 +455,6 @@ class Mind_SwarmServer:
 
             # Persist all agent states before shutdown
             from mind_swarm.agent.lifecycle import sync_agent_state
-            from mind_swarm.services.agents.agent_manager import get_agent_manager
 
             agent_manager = get_agent_manager()
             if agent_manager:

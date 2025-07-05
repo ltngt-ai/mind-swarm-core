@@ -93,10 +93,12 @@ class ProjectService:
     def _ensure_system_project(self) -> None:
         """Ensure the system project exists for infrastructure agents."""
         if self.SYSTEM_PROJECT_ID not in self._projects:
+            # System project lives at ~/.mind_swarm (not in data subfolder)
+            system_path = Path.home() / ".mind_swarm"
             system_project = Project(
                 id=self.SYSTEM_PROJECT_ID,
                 name="System",
-                path=str(self.data_dir / "system"),
+                path=str(system_path),
                 description="System project for infrastructure agents",
                 is_system=True,
                 settings={"hidden": True, "protected": True},
