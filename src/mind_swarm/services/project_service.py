@@ -300,14 +300,19 @@ class ProjectService:
                 agents_data[agent_type] = {}
 
             agent_id = agent_data.get("agent_id")
-            if agent_id:
-                agents_data[agent_type][agent_id] = agent_data
+            if not agent_id:
+                logger.error(
+                    f"No agent_id in agent_data for {agent_type}: {agent_data}"
+                )
+                return
 
-                # Save back to PROJECT'S agents.json
-                with open(agents_file, "w") as f:
-                    json.dump(agents_data, f, indent=2)
+            agents_data[agent_type][agent_id] = agent_data
 
-                logger.debug(f"Updated agent {agent_id} in {agents_file}")
+            # Save back to PROJECT'S agents.json
+            with open(agents_file, "w") as f:
+                json.dump(agents_data, f, indent=2)
+
+            logger.debug(f"Updated agent {agent_id} in {agents_file}")
 
         except Exception as e:
             logger.error(
