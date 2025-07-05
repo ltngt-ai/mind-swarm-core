@@ -273,7 +273,7 @@ def build_tool_context(
     comm_tools = [name for name in all_tools.keys() if "mail" in name.lower()]
     logger.info(f"build_tool_context: Mail-related tools found: {comm_tools}")
 
-    # Filter tools based on agent's tool_sets
+    # Filter tools based on agent's tool_sets and deny_tags
     matched_tools = 0
     for tool_name, tool in all_tools.items():
         # Extract the tool's directory from its source path
@@ -290,6 +290,16 @@ def build_tool_context(
 
             # Check if the tool's directory matches any of the agent's tool_sets
             if tool_dir in agent_info.tool_sets:
+                # Check if tool has any denied tags
+                if hasattr(agent_info, "deny_tags") and agent_info.deny_tags:
+                    tool_tags = tool.get("tags", [])
+                    if any(tag in tool_tags for tag in agent_info.deny_tags):
+                        logger.info(
+                            f"Skipping tool {tool_name} - has denied tag(s). "
+                            f"Tool tags: {tool_tags}, Deny tags: {agent_info.deny_tags}"
+                        )
+                        continue
+
                 matched_tools += 1
                 logger.debug(f"Including tool {tool_name} from directory {tool_dir}")
                 # Extract tool parameters
