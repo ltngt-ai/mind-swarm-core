@@ -414,10 +414,14 @@ class Mind_SwarmServer:
 
             # Create the ROOT agent if it doesn't exist
             from mind_swarm.services.agents.agent_manager import get_agent_manager
+            from mind_swarm.services.project_service import ProjectService
 
             agent_manager = get_agent_manager()
             if agent_manager:
                 try:
+                    # The system project is created automatically by ProjectService
+                    # at ~/.mind_swarm/data/system with ID "00000000-0000-0000-0000-000000000000"
+
                     # Check if ROOT agent exists
                     root_email = "root@system.mind-swarm.ai"
                     all_agents = agent_manager.get_agent_states()
@@ -425,12 +429,12 @@ class Mind_SwarmServer:
                     if root_email not in all_agents:
                         logger.info("Creating system ROOT agent...")
                         await agent_manager.create_agent(
-                            project_id="system",
+                            project_id=ProjectService.SYSTEM_PROJECT_ID,
                             agent_type="root",
                             agent_id="root",
                             template_vars={
                                 "name": "System ROOT Agent",
-                                "project_id": "system",
+                                "project_id": ProjectService.SYSTEM_PROJECT_ID,
                                 "project_name": "System",
                             },
                         )
