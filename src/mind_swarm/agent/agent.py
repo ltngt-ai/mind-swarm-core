@@ -305,7 +305,7 @@ class Agent:
             # Get filtered tools for this agent
             tools = self._get_agent_tools()
 
-            # Process through stateless AI loop with agent-specific tools
+            # Process through AI loop with agent-specific tools
             result = await self.ai_loop.process_with_context(
                 message=message,
                 context_provider=self.context,

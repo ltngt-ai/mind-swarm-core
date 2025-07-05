@@ -1,8 +1,6 @@
 """OpenRouter AI Service implementation"""
 
 import json
-import logging
-import os
 import threading
 from collections.abc import AsyncGenerator
 from typing import Any
@@ -178,71 +176,13 @@ class OpenRouterAIService(AIService):
                 "X-Title": self.app_name,
             }
 
-            # Log key details about the API call
-            logger.info(
-                f"[OPENROUTER] Starting stream for model: {payload.get('model')}"
-            )
-            logger.info(
-                f"[OPENROUTER] Message count: {len(payload.get('messages', []))}"
-            )
-            logger.info(f"[OPENROUTER] Has tools: {bool(payload.get('tools'))}")
-            logger.info(f"[OPENROUTER] Tool count: {len(payload.get('tools', []))}")
-
-            # Log last message role and preview
+            # Get messages for logging
             messages = payload.get("messages", [])
-            if messages:
-                last_msg = messages[-1]
-                logger.info(f"[OPENROUTER] Last message role: {last_msg.get('role')}")
-                content = last_msg.get("content", "")
-                preview = content[:100] + "..." if len(content) > 100 else content
-                logger.info(f"[OPENROUTER] Last message preview: {preview}")
 
-            # Log only the last few messages to avoid system prompt spam
-            logger.info("[OPENROUTER] Request summary:")
-            logger.info(f"  Model: {payload.get('model')}")
-            logger.info(f"  Tools: {len(payload.get('tools', []))} tools")
-            logger.info(f"  Messages: {len(messages)} total")
-
-            # Show only last 3 messages (skip system prompts)
-            recent_messages = [msg for msg in messages if msg.get("role") != "system"][
-                -3:
-            ]
-            if recent_messages:
-                logger.info("  Recent messages:")
-                for i, msg in enumerate(recent_messages):
-                    role = msg.get("role", "unknown")
-                    content = msg.get("content", "")
-                    preview = content[:100] + "..." if len(content) > 100 else content
-                    logger.info(f"    {i+1}. {role}: {preview}")
-                    if msg.get("tool_calls"):
-                        logger.info(f"       + {len(msg['tool_calls'])} tool calls")
-            else:
-                logger.info("  No recent non-system messages")
-
-            # Count tool calls vs tool results in messages to detect mismatch
-            tool_calls_count = 0
-            tool_results_count = 0
-            for msg in messages:
-                if msg.get("role") == "assistant" and msg.get("tool_calls"):
-                    tool_calls_count += len(msg.get("tool_calls", []))
-                elif msg.get("role") == "tool":
-                    tool_results_count += 1
-
-            logger.info(f"[OPENROUTER] Tool calls in conversation: {tool_calls_count}")
-            logger.info(
-                f"[OPENROUTER] Tool results in conversation: {tool_results_count}"
+            # Log basic request info
+            logger.debug(
+                f"[OPENROUTER] Starting stream for model: {payload.get('model')}, messages: {len(messages)}, tools: {len(payload.get('tools', []))}"
             )
-
-            if tool_calls_count != tool_results_count:
-                logger.warning(
-                    f"[OPENROUTER] MISMATCH: {tool_calls_count} tool calls but {tool_results_count} tool results!"
-                )
-
-            # Only log full payload if explicitly requested
-            if logger.isEnabledFor(logging.DEBUG) and os.getenv(
-                "AIWHISPERER_DEBUG_OPENROUTER"
-            ):
-                logger.debug(f"Full streaming payload: {json.dumps(payload, indent=2)}")
 
             try:
                 response = requests.post(
@@ -341,6 +281,8 @@ class OpenRouterAIService(AIService):
         # Add tools and response format
         if tools:
             payload["tools"] = tools
+            # Explicitly enable parallel tool calls
+            payload["parallel_tool_calls"] = True
         if response_format:
             # OpenRouter handles the translation to provider-specific formats
             payload["response_format"] = response_format

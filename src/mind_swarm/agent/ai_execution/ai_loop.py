@@ -1,513 +1,541 @@
-"""Refactored AI Loop using component-based architecture.
+"""AI Loop - Handles agent conversation flow with tool execution."""
 
-This module orchestrates AI interactions by composing focused components:
-- StreamProcessor: Handles response streaming and postprocessing
-- ToolExecutor: Manages tool execution
-- MessageManager: Handles message storage
-- AgentStateManager: Extracts and logs agent states
-- ContinuationHandler: Manages multi-turn conversations
-"""
-
-import asyncio
-from collections.abc import AsyncGenerator, Callable
+import json
+import re
+from collections.abc import Callable
 from typing import Any
 
-from mind_swarm.agent.ai_execution.agent_state_manager import AgentStateManager
-from mind_swarm.agent.ai_execution.ai_config import AgentContext, AIExecutionConfig
-from mind_swarm.agent.ai_execution.continuation_handler import ContinuationHandler
-from mind_swarm.agent.ai_execution.message_manager import MessageManager
-from mind_swarm.agent.ai_execution.state_override_helper import (
-    apply_tool_state_overrides,
-)
-from mind_swarm.agent.ai_execution.stream_processor import StreamProcessor
-from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
-from mind_swarm.agent.memory.provider import ContextProvider
 from mind_swarm.core.logging import get_logger
-from mind_swarm.services.ai_providers.base import AIService, AIStreamChunk
+from mind_swarm.tools.tool_context import ToolContext
 from mind_swarm.tools.tool_registry import get_tool_registry
 
 logger = get_logger(__name__)
 
 
+# Constants for context management
+DEFAULT_MAX_CONTEXT_TOKENS = 128000  # Conservative default
+SAFETY_MARGIN_TOKENS = 1000  # Reserve tokens for system prompts and responses
+
+
 class AILoop:
-    """AI loop that processes messages using composed components."""
+    """Simple AI loop that handles the core conversation flow."""
 
-    def __init__(
-        self,
-        config: AIExecutionConfig,
-        ai_service: AIService,
-        agent_context: AgentContext,
-    ):
-        """Initialize the AI loop.
-
-        Args:
-            config: AI configuration settings
-            ai_service: The AI service instance for chat completions
-            agent_context: Context about the agent (project_id, agent_id, etc.) - REQUIRED
-        """
+    def __init__(self, config: Any, ai_service: Any, agent_context: dict[str, Any]):
+        """Initialize with minimal dependencies."""
         self.config = config
         self.ai_service = ai_service
         self.agent_context = agent_context
+        self.tool_registry = get_tool_registry()
 
-        # Initialize components
-        self.stream_processor = StreamProcessor()
-        self.tool_executor = ToolExecutor(agent_context)
-        self.message_manager = MessageManager()
-        self.state_manager = AgentStateManager(agent_context)
-        self.continuation_handler = ContinuationHandler(
-            config, ai_service, agent_context
+        # Token tracking
+        self.total_tokens_used = 0
+        self.total_cost = 0.0
+
+        # Context management
+        self.max_context_tokens = getattr(
+            config, "max_context_tokens", DEFAULT_MAX_CONTEXT_TOKENS
         )
 
-        # Store reference for tool logging
-        self._last_context_provider: ContextProvider | None = None
+        # Tool state overrides
+        self.tool_state_overrides = {
+            "check_mail": "CONTINUE"  # Always continue after check_mail
+        }
 
     async def process_with_context(
         self,
         message: str,
-        context_provider: ContextProvider,
+        context_provider: Any,
         on_stream_chunk: Callable[[str], Any] | None = None,
         tools: list[dict[str, Any]] | None = None,
-        timeout: float | None = None,
         store_messages: bool = True,
         response_format: dict[str, Any] | None = None,
-        **generation_params: Any,
+        **kwargs: Any,
     ) -> dict[str, Any]:
-        """Process a message using the provided context.
+        """Process a message through the AI loop until WAIT_FOR_MAIL state."""
 
-        Args:
-            message: The user message to process
-            context_provider: Context provider for message history
-            on_stream_chunk: Optional callback for streaming chunks
-            tools: Optional list of tool definitions to use
-            timeout: Optional timeout in seconds
-            store_messages: Whether to store messages in context (default: True)
-            response_format: Optional structured output format (JSON Schema)
-            **generation_params: Additional AI generation parameters
-
-        Returns:
-            Dict containing response, finish_reason, tool_calls, error
-        """
-        result: dict[str, Any] = {
-            "response": None,
-            "finish_reason": None,
-            "tool_calls": None,
-            "error": None,
-        }
-
-        try:
-            # Pass model info to context if it supports it
-            if hasattr(context_provider, "set_model_info"):
-                context_provider.set_model_info(self.config.model_id)
-
-            # Store context provider reference for tool logging
-            self._last_context_provider = context_provider
-
-            # Get message history
-            messages = context_provider.retrieve_messages()
-            logger.debug(f"Retrieved {len(messages)} messages from context")
-
-            # Validate messages are dicts
-            validated_messages = self._validate_messages(messages)
-
-            # Add current message to messages for AI (but don't store yet)
-            working_messages = validated_messages + [
-                {"role": "user", "content": message}
-            ]
-
-            # Get tools if not provided
-            if tools is None:
-                tools = get_tool_registry().get_all_tool_definitions()
-
-            # Validate context size
-            await self._validate_context_size(working_messages, context_provider)
-
-            # Get initial response
-            response_data = await self._get_ai_response(
-                working_messages=working_messages,
-                tools=tools,
-                response_format=response_format,
-                on_stream_chunk=on_stream_chunk,
-                timeout=timeout,
-                generation_params=generation_params,
-            )
-
-            # Store original user message for continuation handler
-            response_data["original_user_message"] = message
-
-            # Execute initial tool calls if present
-            if response_data.get("tool_calls"):
-                tool_results = await self.tool_executor.execute_tool_calls(
-                    response_data["tool_calls"],
-                    timeout=120.0,  # Default tool timeout
-                )
-                response_data["tool_results"] = tool_results
-
-                # Check for state override from tools (e.g., check_mail blocking)
-                apply_tool_state_overrides(tool_results, response_data, result)
-
-            # Update result
-            result.update(response_data)
-
-            # Extract agent state from initial response
-            self.state_manager.update_response_with_state(
-                response_data, result, "AGENT STATE"
-            )
-
-            # Handle continuations if we have tool calls
-            if response_data.get("finish_reason") == "tool_calls":
-                (
-                    response_data,
-                    result,
-                ) = await self.continuation_handler.handle_continuations(
-                    initial_response_data=response_data,
-                    result=result,
-                    context_provider=context_provider,
-                    tools=tools,
-                    response_format=response_format,
-                    on_stream_chunk=on_stream_chunk,
-                    timeout=timeout,
-                    store_messages=store_messages,
-                    generation_params=generation_params,
-                )
-
-            # Store messages atomically if successful
-            if store_messages and message is not None:
-                has_valid_response = not response_data.get("error") and (
-                    response_data.get("response")
-                    or response_data.get("reasoning")
-                    or response_data.get("tool_calls")
-                )
-
-                if has_valid_response:
-                    await self._store_final_messages(
-                        context_provider, message, response_data
-                    )
-                else:
-                    logger.warning("Not storing messages due to empty/error response")
-
-        except asyncio.TimeoutError:
-            error_msg = "AI service timeout: The AI did not respond in time."
-            result["error"] = error_msg
-            logger.error(error_msg)
-        except Exception as e:
-            error_msg = f"Error processing message: {str(e)}"
-            result["error"] = e
-            logger.exception(error_msg)
-
-        return result
-
-    async def process_messages(
-        self,
-        messages: list[dict[str, Any]],
-        on_stream_chunk: Callable[[str], Any] | None = None,
-        tools: list[dict[str, Any]] | None = None,
-        timeout: float | None = None,
-        response_format: dict[str, Any] | None = None,
-        **generation_params: Any,
-    ) -> dict[str, Any]:
-        """Process messages directly without using a context provider.
-
-        Args:
-            messages: List of message dictionaries
-            on_stream_chunk: Optional callback for streaming chunks
-            tools: Optional list of tool definitions
-            timeout: Optional timeout in seconds
-            response_format: Optional structured output format
-            **generation_params: Additional AI generation parameters
-
-        Returns:
-            Dict containing response data
-        """
-        result: dict[str, Any] = {
-            "response": None,
-            "finish_reason": None,
-            "tool_calls": None,
-            "error": None,
-        }
-
-        try:
-            # Get tools if not provided
-            if tools is None:
-                tools = get_tool_registry().get_all_tool_definitions()
-
-            # Validate context size
-            await self._validate_context_size(messages, None)
-
-            # Get AI response
-            response_data = await self._get_ai_response(
-                working_messages=messages,
-                tools=tools,
-                response_format=response_format,
-                on_stream_chunk=on_stream_chunk,
-                timeout=timeout,
-                generation_params=generation_params,
-            )
-
-            # Execute tool calls if present
-            if response_data.get("tool_calls"):
-                tool_results = await self.tool_executor.execute_tool_calls(
-                    response_data["tool_calls"],
-                    timeout=120.0,
-                )
-                response_data["tool_results"] = tool_results
-
-                # Check for state override from tools (e.g., check_mail blocking)
-                apply_tool_state_overrides(tool_results, response_data, result)
-
-            result.update(response_data)
-
-        except asyncio.TimeoutError:
-            error_msg = "AI service timeout"
-            result["error"] = error_msg
-            logger.error(error_msg)
-        except Exception as e:
-            error_msg = f"Error processing messages: {str(e)}"
-            result["error"] = e
-            logger.exception(error_msg)
-
-        return result
-
-    def _validate_messages(self, messages: list[Any]) -> list[dict[str, Any]]:
-        """Ensure all messages are dicts.
-
-        Args:
-            messages: Raw messages from context
-
-        Returns:
-            Validated list of message dicts
-        """
-        validated_messages: list[dict[str, Any]] = []
-
-        for msg in messages:
-            if isinstance(msg, str):
-                logger.warning(f"Converting string message to dict: {msg[:100]}...")
-                validated_messages.append({"role": "user", "content": msg})
-            elif isinstance(msg, dict):
-                validated_messages.append(msg)
-            else:
-                logger.error(f"Skipping unexpected message type: {type(msg)}")
-
-        return validated_messages
-
-    async def _get_ai_response(
-        self,
-        working_messages: list[dict[str, Any]],
-        tools: list[dict[str, Any]] | None,
-        response_format: dict[str, Any] | None,
-        on_stream_chunk: Callable[[str], Any] | None,
-        timeout: float | None,
-        generation_params: dict[str, Any],
-    ) -> dict[str, Any]:
-        """Get AI response with retry logic for empty responses.
-
-        Args:
-            working_messages: Messages to send to AI
-            tools: Tool definitions
-            response_format: Optional structured output format
-            on_stream_chunk: Optional streaming callback
-            timeout: Optional timeout
-            generation_params: Additional generation parameters
-
-        Returns:
-            Response data dictionary
-        """
-        max_retries = 3
-        retry_count = 0
-
-        while retry_count < max_retries:
-            # Create log prefix
-            log_prefix = f"[{self.agent_context.get('project_id', 'unknown')}/{self.agent_context.get('agent_id', 'unknown')}]"
-
-            # Merge config with generation params
-            params = {**self.config.__dict__, **generation_params}
-
-            # Create stream
-            stream: AsyncGenerator[AIStreamChunk, None] = self.ai_service.stream_chat_completion(  # type: ignore[assignment]
-                messages=working_messages,
-                tools=tools,
-                response_format=response_format,
-                **params,
-            )
-
-            # Process stream
-            if timeout:
-                response_data = await asyncio.wait_for(
-                    self.stream_processor.process_stream(
-                        stream, on_stream_chunk, response_format, log_prefix
-                    ),
-                    timeout=timeout,
-                )
-            else:
-                response_data = await self.stream_processor.process_stream(
-                    stream, on_stream_chunk, response_format, log_prefix
-                )
-
-            # Check for empty response
-            if (
-                not response_data.get("error")
-                and not response_data.get("response")
-                and not response_data.get("reasoning")
-                and not response_data.get("tool_calls")
-                and response_data.get("finish_reason") == "stop"
-            ):
-                retry_count += 1
-                if retry_count < max_retries:
-                    logger.warning(
-                        f"Empty response, retrying ({retry_count}/{max_retries})..."
-                    )
-                    await asyncio.sleep(1.0 * retry_count)
-                    continue
-                else:
-                    logger.error(f"Empty response persists after {max_retries} retries")
-
-            # Handle reasoning-only response
-            if (
-                not response_data.get("error")
-                and not response_data.get("response")
-                and response_data.get("reasoning")
-            ):
-                logger.info("Got reasoning-only response")
-                response_data["response"] = response_data["reasoning"]
-
-            # Got valid response or error
-            break
-
-        return response_data
-
-    async def _store_final_messages(
-        self,
-        context_provider: ContextProvider,
-        user_message: str,
-        response_data: dict[str, Any],
-    ) -> None:
-        """Store final messages after successful processing.
-
-        Args:
-            context_provider: Context provider
-            user_message: User's message
-            response_data: AI response data
-        """
-        logger.info("Storing user message and assistant response")
-
-        # Store user message
-        context_provider.store_message({"role": "user", "content": user_message})
-
-        # Prepare assistant message
-        assistant_message: dict[str, Any] = {"role": "assistant"}
-
-        if response_data.get("response"):
-            # Clean response if needed
-            content = response_data["response"]
-            if isinstance(content, str) and content.strip().startswith("{"):
-                # Check for partial JSON without user-facing content
-                if (
-                    '"analysis"' in content
-                    and '"commentary"' in content
-                    and '"final"' not in content
-                ):
-                    logger.warning("Suppressing partial JSON from context")
-                    assistant_message["content"] = "[Processing...]"
-                else:
-                    assistant_message["content"] = content
-            else:
-                assistant_message["content"] = content
-        elif response_data.get("reasoning"):
-            assistant_message["content"] = response_data["reasoning"]
-
-        # Add reasoning if available
-        if response_data.get("reasoning"):
-            assistant_message["reasoning"] = response_data["reasoning"]
-
-        # Add tool calls if present
-        if response_data.get("tool_calls"):
-            assistant_message["tool_calls"] = response_data["tool_calls"]
-
-        context_provider.store_message(assistant_message)
-
-        # Store tool results if present
-        if response_data.get("tool_calls") and response_data.get("tool_results"):
-            await self._store_tool_results(
-                context_provider,
-                response_data["tool_calls"],
-                response_data["tool_results"],
-            )
-
-    async def _store_tool_results(
-        self,
-        context_provider: ContextProvider,
-        tool_calls: list[dict[str, Any]],
-        tool_results: list[Any],
-    ) -> None:
-        """Store tool results as separate messages.
-
-        Args:
-            context_provider: Context provider
-            tool_calls: List of tool calls
-            tool_results: List of tool results
-        """
-        import json
-
-        for i, tool_call in enumerate(tool_calls):
-            if i < len(tool_results):
-                tool_result = tool_results[i]
-                tool_name = tool_call.get("function", {}).get("name", "unknown")
-
-                # Convert result to JSON string
-                try:
-                    content = json.dumps(tool_result)
-                except (TypeError, ValueError):
-                    content = str(tool_result)
-
-                # Store tool result message
-                tool_message = {
-                    "role": "tool",
-                    "tool_call_id": tool_call.get("id"),
-                    "name": tool_name,
-                    "content": content,
-                }
-                context_provider.store_message(tool_message)
-                logger.info(f"Stored tool result for {tool_name}")
-
-    async def _validate_context_size(
-        self, messages: list[dict[str, Any]], context_provider: ContextProvider | None
-    ) -> None:
-        """Validate context size before making API request.
-
-        Args:
-            messages: Messages to validate
-            context_provider: Optional context provider
-        """
-        # Basic validation
-        is_valid, error_msg = await self.message_manager.validate_context_size(
-            messages, context_provider
+        logger.debug(
+            f"AI Loop: Processing message: {message[:100] if message else '(empty)'}..."
         )
 
-        if not is_valid:
-            raise ValueError(f"Context validation failed: {error_msg}")
+        # Get conversation history
+        messages = context_provider.retrieve_messages()
 
-        # Additional context size checks if provider supports it
-        if context_provider and hasattr(context_provider, "_context"):
-            try:
-                from mind_swarm.agent.memory.context_size_manager import (
-                    get_context_size_manager,
+        # Add the user message if store_messages is True
+        if store_messages and message:
+            context_provider.store_message({"role": "user", "content": message})
+            messages.append({"role": "user", "content": message})
+
+        # Use provided tools or get all tools
+        if tools is None:
+            tools = self.tool_registry.get_all_tool_definitions()
+
+        # Context validation - estimate current context size
+        estimated_tokens = self._estimate_context_tokens(messages, tools)
+        if estimated_tokens > self.max_context_tokens - SAFETY_MARGIN_TOKENS:
+            logger.warning(
+                f"Context size ({estimated_tokens} tokens) approaching limit ({self.max_context_tokens})"
+            )
+            # Could implement context pruning here in the future
+
+        # Main loop - continue until WAIT_FOR_MAIL
+        agent_state = "CONTINUE"
+        final_response = ""
+        iteration = 0
+        max_iterations = 100
+        iteration_tokens = 0
+        iteration_cost = 0.0
+
+        logger.debug("Starting main loop...")
+        while agent_state != "WAIT_FOR_MAIL" and iteration < max_iterations:
+            iteration += 1
+            logger.debug(f"\n--- ITERATION {iteration} ---")
+            logger.debug(f"Current state: {agent_state}")
+            logger.debug(f"Message count: {len(messages)}")
+
+            # Make API call
+            logger.debug("Calling AI...")
+            logger.debug(f"Sending {len(messages)} messages to API")
+            # Log last 3 messages for debugging
+            for i, msg in enumerate(messages[-3:]):
+                logger.debug(
+                    f"  Message {len(messages)-3+i}: role={msg.get('role')}, content={msg.get('content', '')[:100]}..."
                 )
-                from mind_swarm.agent.memory.unified_context import UnifiedContext
+            response = await self._call_ai(messages, tools, on_stream_chunk, **kwargs)
+            logger.debug(
+                f"AI response: has_content={bool(response.get('content'))}, has_tools={bool(response.get('tool_calls'))}, finish_reason={response.get('finish_reason')}"
+            )
 
-                if isinstance(context_provider._context, UnifiedContext):
-                    context = context_provider._context
-                    size_manager = get_context_size_manager()
+            # Track token usage
+            if response.get("usage"):
+                usage = response["usage"]
+                tokens = usage.get("total_tokens", 0)
+                iteration_tokens += tokens
+                self.total_tokens_used += tokens
 
-                    # Check context size
-                    is_ok, warning_message = size_manager.check_context_before_request(
-                        context, self.config.model_id, self.config.provider
+                # Estimate cost (using rough approximation)
+                cost = self._estimate_cost(
+                    usage, kwargs.get("model", self.config.model_id)
+                )
+                iteration_cost += cost
+                self.total_cost += cost
+
+                # Log to narrative
+                if self.agent_context.get("narrative_logger"):
+                    self.agent_context["narrative_logger"]._write_line(
+                        self.agent_context.get("agent_id", "unknown"),
+                        f"📊 Tokens: {tokens} (Total session: {self.total_tokens_used})",
+                        None,
                     )
 
-                    if warning_message:
-                        if is_ok:
-                            logger.warning(f"Context warning: {warning_message}")
-                        else:
-                            raise ValueError(f"Context too large: {warning_message}")
+            if response.get("error"):
+                logger.error(f"AI returned error: {response['error']}")
+                return {"error": response["error"], "agent_state": "WAIT_FOR_MAIL"}
 
-            except ImportError:
-                # Context size manager not available
-                pass
+            # Check if we got tool calls
+            if response.get("tool_calls"):
+                logger.debug(
+                    f"Got {len(response['tool_calls'])} tool calls: {[tc['function']['name'] for tc in response['tool_calls']]}"
+                )
+                logger.debug(
+                    f"Complete tool_calls array: {json.dumps(response['tool_calls'], indent=2)}"
+                )
+
+                # Store assistant message with tool calls
+                assistant_msg = {
+                    "role": "assistant",
+                    "content": response.get("content", ""),
+                    "tool_calls": response["tool_calls"],
+                }
+                context_provider.store_message(assistant_msg)
+                messages.append(assistant_msg)
+                logger.debug(
+                    f"Stored assistant message with tool calls: {json.dumps(assistant_msg, indent=2)}"
+                )
+
+                # Log to narrative that we're making tool calls
+                if self.agent_context.get("narrative_logger"):
+                    # Log the assistant's response (even if empty)
+                    content = response.get("content", "")
+                    if content:
+                        self.agent_context["narrative_logger"].log_agent_monologue(
+                            self.agent_context.get("agent_id", "unknown"), content
+                        )
+                    # Log that we're making tool calls
+                    self.agent_context["narrative_logger"]._write_line(
+                        self.agent_context.get("agent_id", "unknown"),
+                        f"\n🔧 Making {len(response['tool_calls'])} tool calls",
+                        None,
+                    )
+
+                # Execute tools
+                for i, tool_call in enumerate(response["tool_calls"]):
+                    tool_name = tool_call["function"]["name"]
+                    logger.debug(
+                        f"Executing tool {i+1}/{len(response['tool_calls'])}: {tool_name}"
+                    )
+
+                    # Log tool use to narrative
+                    if self.agent_context.get("narrative_logger"):
+                        try:
+                            args_str = (
+                                tool_call["function"].get("arguments", "{}") or "{}"
+                            )
+                            args = json.loads(args_str) if args_str else {}
+                        except json.JSONDecodeError:
+                            args = {}
+                        self.agent_context["narrative_logger"].log_tool_use(
+                            self.agent_context.get("agent_id", "unknown"),
+                            tool_name,
+                            "",  # No specific purpose
+                            args,
+                            None,  # No raw args
+                        )
+
+                    tool_result = await self._execute_tool(tool_call)
+                    logger.debug(f"Tool result: {json.dumps(tool_result)[:200]}...")
+
+                    # Log tool result to narrative
+                    if self.agent_context.get("narrative_logger"):
+                        success = (
+                            tool_result.get("status") == "success"
+                            if isinstance(tool_result, dict)
+                            else True
+                        )
+                        self.agent_context["narrative_logger"].log_tool_result(
+                            self.agent_context.get("agent_id", "unknown"),
+                            tool_name,
+                            success,
+                            tool_result,
+                            None,  # No agent name
+                        )
+
+                    # Store tool result
+                    tool_msg = {
+                        "role": "tool",
+                        "tool_call_id": tool_call.get("id"),
+                        "name": tool_call["function"]["name"],  # Add the tool name
+                        "content": json.dumps(tool_result),
+                    }
+                    logger.debug(
+                        f"Storing tool result message: {json.dumps(tool_msg)[:200]}..."
+                    )
+                    context_provider.store_message(tool_msg)
+                    messages.append(tool_msg)
+                    logger.debug(f"Messages after tool result: {len(messages)} total")
+
+                # Add empty user message (OpenAI protocol)
+                logger.debug("Adding empty user message for continuation")
+                empty_msg = {"role": "user", "content": ""}
+                context_provider.store_message(empty_msg)  # Store it!
+
+                # IMPORTANT: Get fresh messages from context to ensure consistency
+                messages = context_provider.retrieve_messages()
+                logger.debug(
+                    f"Retrieved fresh messages from context: {len(messages)} total"
+                )
+
+                # Check for tool state overrides
+                tools_executed = [
+                    tc["function"]["name"] for tc in response["tool_calls"]
+                ]
+                override_state = None
+                for tool_name in tools_executed:
+                    if tool_name in self.tool_state_overrides:
+                        override_state = self.tool_state_overrides[tool_name]
+                        logger.debug(
+                            f"Tool {tool_name} has state override: {override_state}"
+                        )
+                        break
+
+                # Force CONTINUE state after tools
+                agent_state = override_state or "CONTINUE"
+                logger.debug(f"Set state to {agent_state} after tools")
+
+            else:
+                # Regular message response
+                content = response.get("content", "")
+                logger.debug(f"Got regular message response, length: {len(content)}")
+                logger.debug(f"Response content: {content[:200]}...")
+
+                # Extract state from response
+                content, agent_state = self._extract_state(content)
+                logger.debug(
+                    f"State extraction: found state={agent_state}, cleaned content length={len(content)}"
+                )
+
+                # Store assistant response
+                assistant_msg = {"role": "assistant", "content": content}
+                context_provider.store_message(assistant_msg)
+                messages.append(assistant_msg)
+                logger.debug(
+                    f"Stored assistant message, total messages now: {len(messages)}"
+                )
+
+                final_response = content
+
+                # Log the state for visibility
+                logger.debug(f"Agent state after extraction: {agent_state}")
+                if self.agent_context.get("narrative_logger"):
+                    # Log the actual response first
+                    self.agent_context["narrative_logger"].log_agent_monologue(
+                        self.agent_context.get("agent_id", "unknown"), content
+                    )
+                    # Then log state info using internal method
+                    self.agent_context["narrative_logger"]._write_line(
+                        self.agent_context.get("agent_id", "unknown"),
+                        f"\n🏷️ Agent chose state: {agent_state}",
+                        None,
+                    )
+
+        logger.debug("\n=== SIMPLE AI LOOP COMPLETE ===")
+        logger.debug(f"Final response: {final_response[:100]}...")
+        logger.debug(f"Final state: {agent_state}")
+        logger.debug(f"Total iterations: {iteration}")
+        logger.debug(f"Tokens used: {iteration_tokens}")
+        logger.debug(f"Estimated cost: ${iteration_cost:.4f}")
+        logger.debug("=" * 80)
+
+        return {
+            "response": final_response,
+            "agent_state": agent_state,
+            "iterations": iteration,
+            "finish_reason": "stop",
+            "error": None,
+            "usage": {
+                "total_tokens": iteration_tokens,
+                "estimated_cost": iteration_cost,
+                "session_total_tokens": self.total_tokens_used,
+                "session_total_cost": self.total_cost,
+            },
+        }
+
+    async def _call_ai(
+        self,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Make a single API call and return the response."""
+        try:
+            # Stream the response
+            # Get generation params from config or kwargs
+            temperature = kwargs.get("temperature", 0.7)
+            max_tokens = kwargs.get("max_tokens", None)
+
+            stream = self.ai_service.stream_chat_completion(
+                messages=messages,
+                tools=tools,
+                model=self.config.model_id,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+
+            # Process the stream
+            content = ""
+            tool_calls: list[dict[str, Any]] = []
+            finish_reason = None
+
+            chunk_count = 0
+            async for chunk in stream:
+                chunk_count += 1
+
+                # Handle content
+                if chunk.delta_content:
+                    content += chunk.delta_content
+                    if on_stream_chunk:
+                        on_stream_chunk(chunk.delta_content)
+
+                # Handle tool calls - chunks contain delta_tool_call_part
+                if chunk.delta_tool_call_part:
+                    tc_part = chunk.delta_tool_call_part
+                    logger.debug(f"Chunk {chunk_count}: Got tool call part: {tc_part}")
+
+                    # Handle list of tool calls
+                    if isinstance(tc_part, list):
+                        logger.debug(
+                            f"Tool call part is a list with {len(tc_part)} items"
+                        )
+                        for tc in tc_part:
+                            if isinstance(tc, dict):
+                                index = tc.get("index", 0)
+
+                                # Check if this is a new tool call or an update
+                                if tc.get("id") and tc.get("function", {}).get("name"):
+                                    # New tool call with ID and name
+                                    logger.debug(
+                                        f"Adding new tool call: {tc['function']['name']}"
+                                    )
+                                    tool_calls.append(
+                                        {
+                                            "id": tc.get(
+                                                "id", f"tool_{len(tool_calls)}"
+                                            ),
+                                            "type": tc.get("type", "function"),
+                                            "function": tc["function"],
+                                        }
+                                    )
+                                elif (
+                                    tc.get("function", {}).get("arguments") is not None
+                                ):
+                                    # Update to existing tool call (just arguments)
+                                    if index < len(tool_calls):
+                                        logger.debug(
+                                            f"Updating arguments for tool call {index}"
+                                        )
+                                        tool_calls[index]["function"][
+                                            "arguments"
+                                        ] += tc["function"]["arguments"]
+                                    else:
+                                        logger.warning(
+                                            f"Got arguments update for non-existent tool call {index}"
+                                        )
+                                else:
+                                    logger.debug(
+                                        f"Skipping incomplete tool call item: {tc}"
+                                    )
+                    else:
+                        logger.debug(f"Unknown tool call part type: {type(tc_part)}")
+
+                # Track finish reason
+                if chunk.finish_reason:
+                    finish_reason = chunk.finish_reason
+                    logger.debug(f"Got finish reason: {finish_reason}")
+
+                # Extract usage if available (usually in the last chunk)
+                if chunk.usage:
+                    usage = chunk.usage
+                    logger.debug(f"Token usage: {usage}")
+
+            logger.debug(
+                f"Stream complete. Total chunks: {chunk_count}, tool_calls: {len(tool_calls)}"
+            )
+
+            return {
+                "content": content,
+                "tool_calls": tool_calls if tool_calls else None,
+                "finish_reason": finish_reason,
+                "usage": usage if "usage" in locals() else None,
+            }
+
+        except Exception as e:
+            logger.error(f"AI call failed: {e}")
+            return {"error": str(e)}
+
+    async def _execute_tool(self, tool_call: dict[str, Any]) -> dict[str, Any]:
+        """Execute a single tool call."""
+        try:
+            func_name = tool_call.get("function", {}).get("name")
+            args_str = tool_call.get("function", {}).get("arguments", "{}")
+
+            # Parse arguments
+            try:
+                # Handle empty string arguments
+                if not args_str or args_str == "":
+                    args = {}
+                else:
+                    args = json.loads(args_str)
+            except json.JSONDecodeError:
+                return {
+                    "status": "error",
+                    "error": f"Invalid JSON arguments: {args_str}",
+                }
+
+            # Get tool from registry
+            tool_def = self.tool_registry.get_tool(func_name)
+            if not tool_def:
+                return {"status": "error", "error": f"Unknown tool: {func_name}"}
+
+            # Execute the tool
+            logger.debug(f"Executing tool: {func_name}")
+            execute_fn = tool_def.get("execute_async")
+            if execute_fn:
+                # Convert agent context to tool context
+                tool_context = ToolContext.from_agent_context(self.agent_context)
+                result = await execute_fn(tool_context, **args)
+            else:
+                result = {"status": "error", "error": "Tool has no execute function"}
+
+            return result  # type: ignore[no-any-return]
+
+        except Exception as e:
+            logger.error(f"Tool execution failed: {e}")
+            return {"status": "error", "error": str(e)}
+
+    def _extract_state(self, response: str) -> tuple[str, str]:
+        """Extract agent state from response."""
+        logger.debug(f"Extracting state from response of length {len(response)}")
+
+        if not response:
+            logger.debug("Empty response, defaulting to WAIT_FOR_MAIL")
+            return response, "WAIT_FOR_MAIL"
+
+        # Look for state marker
+        pattern = r"~~__\s*AGENT_STATE:\s*(CONTINUE|WAIT_FOR_MAIL)\s*__~~"
+        match = re.search(pattern, response, re.IGNORECASE)
+
+        if match:
+            state = match.group(1).upper()
+            logger.debug(f"Found state marker: {state}")
+            # Remove the marker from response
+            cleaned = re.sub(pattern, "", response, flags=re.IGNORECASE).rstrip()
+            return cleaned, state
+
+        # Default to WAIT_FOR_MAIL if no marker found
+        logger.debug("No state marker found, defaulting to WAIT_FOR_MAIL")
+        return response, "WAIT_FOR_MAIL"
+
+    def _estimate_context_tokens(
+        self, messages: list[dict[str, Any]], tools: list[dict[str, Any]]
+    ) -> int:
+        """Estimate token count for messages and tools."""
+        # Simple estimation: ~4 characters per token
+        total_chars = 0
+
+        # Count message content
+        for msg in messages:
+            content = msg.get("content", "")
+            total_chars += len(str(content))
+
+            # Add extra for role and tool calls
+            total_chars += 20  # role overhead
+            if msg.get("tool_calls"):
+                total_chars += len(json.dumps(msg["tool_calls"]))
+
+        # Count tool definitions
+        if tools:
+            total_chars += len(json.dumps(tools))
+
+        # Rough estimate: 4 characters per token
+        return total_chars // 4
+
+    def _estimate_cost(self, usage: dict[str, Any], model: str) -> float:
+        """Estimate cost based on token usage and model."""
+        # Rough pricing estimates ($ per 1M tokens)
+        model_pricing = {
+            "gemini-2.0-flash": {"input": 0.075, "output": 0.3},
+            "gemini-2.5-flash": {"input": 0.125, "output": 0.5},
+            "gemini-1.5-flash": {"input": 0.075, "output": 0.3},
+            "claude-3-haiku": {"input": 0.25, "output": 1.25},
+            "claude-3-5-haiku": {"input": 1.0, "output": 5.0},
+            "gpt-4o-mini": {"input": 0.15, "output": 0.6},
+        }
+
+        # Default pricing if model not found
+        default_pricing = {"input": 0.5, "output": 1.5}
+
+        # Find pricing for model
+        pricing = default_pricing
+        for model_key in model_pricing:
+            if model_key in model.lower():
+                pricing = model_pricing[model_key]
+                break
+
+        # Calculate cost
+        input_tokens = usage.get("prompt_tokens", 0)
+        output_tokens = usage.get("completion_tokens", 0)
+
+        input_cost = (input_tokens / 1_000_000) * pricing["input"]
+        output_cost = (output_tokens / 1_000_000) * pricing["output"]
+
+        return input_cost + output_cost  # type: ignore[no-any-return]
