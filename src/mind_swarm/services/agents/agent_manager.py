@@ -447,6 +447,13 @@ class AgentManager:
                 "error_count": session.error_count,
             }
 
+            # Add template_vars if available (needed for resurrection)
+            if (
+                hasattr(session.context, "template_vars")
+                and session.context.template_vars
+            ):
+                agent_data["template_vars"] = session.context.template_vars
+
             # Update the project registry
             project_service.update_agent_registry(
                 session.project_id, agent_type, agent_data

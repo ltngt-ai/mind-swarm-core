@@ -129,6 +129,10 @@ async def sync_agent_state(session: AgentSession) -> None:
         if assigned_tasks:
             agent_data["assigned_tasks"] = assigned_tasks
 
+        # Add template_vars if available (needed for resurrection)
+        if hasattr(session.context, "template_vars") and session.context.template_vars:
+            agent_data["template_vars"] = session.context.template_vars
+
         # Add context metadata (e.g., task_id for task managers)
         # This ensures important context like task_id survives resurrection
         if hasattr(session.context, "_metadata") and session.context._metadata:
