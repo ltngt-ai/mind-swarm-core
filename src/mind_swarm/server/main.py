@@ -411,7 +411,37 @@ class Mind_SwarmServer:
         async def startup_event() -> None:
             """Handle server startup."""
             logger.info("Starting Mind-Swarm Core server...")
-            # Initialize services here if needed
+
+            # Create the ROOT agent if it doesn't exist
+            from mind_swarm.services.agents.agent_manager import get_agent_manager
+
+            agent_manager = get_agent_manager()
+            if agent_manager:
+                try:
+                    # Check if ROOT agent exists
+                    root_email = "root@system.mind-swarm.ai"
+                    all_agents = agent_manager.get_agent_states()
+
+                    if root_email not in all_agents:
+                        logger.info("Creating system ROOT agent...")
+                        await agent_manager.create_agent(
+                            project_id="system",
+                            agent_type="root",
+                            agent_id="root",
+                            template_vars={
+                                "name": "System ROOT Agent",
+                                "project_id": "system",
+                                "project_name": "System",
+                            },
+                        )
+                        logger.info("System ROOT agent created successfully")
+                    else:
+                        logger.info("System ROOT agent already exists")
+
+                except Exception as e:
+                    logger.error(f"Failed to create ROOT agent: {e}")
+                    # Don't fail startup if ROOT can't be created
+
             logger.info("Mind-Swarm Core server started")
 
         @self.app.on_event("shutdown")  # type: ignore[misc]
