@@ -442,9 +442,27 @@ class Mind_SwarmServer:
                     else:
                         logger.info("System ROOT agent already exists")
 
+                    # Check if context_manager agent exists
+                    context_manager_email = "context_manager@system.mind-swarm.ai"
+                    if context_manager_email not in all_agents:
+                        logger.info("Creating system context_manager agent...")
+                        await agent_manager.create_agent(
+                            project_id=ProjectService.SYSTEM_PROJECT_ID,
+                            agent_type="context_manager",
+                            agent_id="context_manager",
+                            template_vars={
+                                "name": "Context Manager Agent",
+                                "project_id": ProjectService.SYSTEM_PROJECT_ID,
+                                "project_name": "System",
+                            },
+                        )
+                        logger.info("System context_manager agent created successfully")
+                    else:
+                        logger.info("System context_manager agent already exists")
+
                 except Exception:
-                    logger.exception("Failed to create ROOT agent")
-                    # Don't fail startup if ROOT can't be created
+                    logger.exception("Failed to create system agents")
+                    # Don't fail startup if system agents can't be created
 
             logger.info("Mind-Swarm Core server started")
 
