@@ -202,7 +202,7 @@ class TestComponentReloadManager:
             "agent_type": "test",
             "static_template": "static/agents/test.j2",
         }
-        mock_loader.load_agents.return_value = {"test-agent": mock_agent_comp}
+        mock_loader.load_agent_types.return_value = {"test-agent": mock_agent_comp}
 
         # Create change
         change = ComponentChange(
@@ -216,8 +216,8 @@ class TestComponentReloadManager:
         # Test reload
         manager.reload_component(change)
 
-        # Should have called load_agents
-        mock_loader.load_agents.assert_called_once()
+        # Should have called load_agent_types
+        mock_loader.load_agent_types.assert_called_once()
 
     def test_reload_tool(self, mock_loader):
         """Test tool reloading."""
