@@ -357,24 +357,25 @@ class ComponentReloadManager:
         logger.info(f"Reloading agent: {agent_id}")
 
         # Remove from loaded components if it exists
-        component_key = f"agent:{agent_id}"
+        component_key = f"agent_type:{agent_id}"
         if component_key in self.runtime_loader.loaded_components:
             del self.runtime_loader.loaded_components[component_key]
-            logger.debug(f"Removed cached agent: {agent_id}")
+            logger.debug(f"Removed cached agent type: {agent_id}")
 
         # Reload just this agent
         try:
-            agents = self.runtime_loader.load_agents()
-            if agent_id in agents:
-                logger.info(f"Successfully reloaded agent: {agent_id}")
+            # Load agent types (not agents)
+            agent_types = self.runtime_loader.load_agent_types()
+            if agent_id in agent_types:
+                logger.info(f"Successfully reloaded agent type: {agent_id}")
 
-                # Log agent details
-                agent_comp = agents[agent_id]
+                # Log agent type details
+                agent_comp = agent_types[agent_id]
                 agent_data = agent_comp.data
                 logger.info(
-                    f"Agent {agent_id} details:",
-                    display_name=agent_data.get("display_name"),
-                    agent_type=agent_data.get("agent_type"),
+                    f"Agent type {agent_id} details:",
+                    description=agent_data.get("description"),
+                    ai_config=agent_data.get("ai_config"),
                     template=agent_data.get("static_template"),
                 )
             else:
