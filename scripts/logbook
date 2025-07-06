@@ -28,7 +28,7 @@ def format_timestamp(iso_timestamp: str) -> str:
     try:
         dt = datetime.fromisoformat(iso_timestamp.replace('Z', '+00:00'))
         return dt.strftime("%Y-%m-%d %H:%M:%S")
-    except:
+    except (ValueError, TypeError):
         return iso_timestamp
 
 
@@ -189,8 +189,12 @@ def main():
     if args.since:
         try:
             since_dt = datetime.fromisoformat(args.since.replace('Z', '+00:00'))
-            entries = [e for e in entries if e.get('timestamp', '') >= since_dt.isoformat()]
-        except ValueError:
+            entries = [
+                e for e in entries
+                if 'timestamp' in e and
+                datetime.fromisoformat(e['timestamp'].replace('Z', '+00:00')) >= since_dt
+            ]
+        except (ValueError, KeyError):
             print(f"Error: Invalid date format '{args.since}'. Use ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)", file=sys.stderr)
             sys.exit(1)
 
