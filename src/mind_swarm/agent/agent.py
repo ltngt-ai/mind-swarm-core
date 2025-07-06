@@ -23,7 +23,6 @@ Related:
 """
 
 from collections.abc import Callable
-from datetime import datetime
 from pathlib import Path
 from typing import Any, TypedDict
 
@@ -32,7 +31,7 @@ from mind_swarm.agent.config import AgentConfig
 from mind_swarm.agent.memory.agent_context import AgentContext
 from mind_swarm.agent.registry import AgentTypeInfo
 from mind_swarm.agent.template_engine import PromptContext, TemplateEngine
-from mind_swarm.communication.mailbox import MailboxSystem, get_mailbox
+from mind_swarm.communication.mailbox import MailboxSystem
 from mind_swarm.core.logging import get_logger
 
 
@@ -395,12 +394,12 @@ class Agent:
         Returns:
             List of message dictionaries
         """
-        return self.context.retrieve_messages()
+        return await self.context.retrieve_messages()
 
     async def clear_context(self) -> None:
         """Clear the conversation history."""
         # Clear by retrieving and not storing
-        messages = self.context.retrieve_messages()
+        messages = await self.context.retrieve_messages()
 
         # Keep only system message if present
         system_messages = [msg for msg in messages if msg.get("role") == "system"]
@@ -485,288 +484,15 @@ class Agent:
 
     async def _generate_dynamic_prompt(self) -> str | None:
         """
-        Generate dynamic prompt using the unified template system.
+        Generate dynamic prompt using the tag-based template system.
 
-        This uses rich Jinja2 templates that can include contacts,
-        context usage, and other dynamic information.
+        This replacement uses tags from agent type definitions to select
+        appropriate dynamic prompt templates, avoiding hard-coded mappings.
         """
-        # Check if template system was initialized properly
-        if not self.prompt_context or not self.template_engine:
-            logger.debug(
-                "Template system not initialized, falling back to simple prompt"
-            )
-            # Simple fallback
-            unread_count = 0
-            try:
-                if self._mailbox_service:
-                    mailbox = get_mailbox()
-                    unread_count = mailbox.get_unread_count(self.agent_id)
-            except Exception:
-                pass
-            return f"[Status] Time: {datetime.now().strftime('%H:%M')} | Unread: {unread_count}"
+        # Import the tag-based implementation
+        from mind_swarm.agent.agent_dynamic_prompt import generate_dynamic_prompt
 
-        try:
-            # Check if agent has a dynamic template configured
-            dynamic_template = None
-            if hasattr(self, "agent_registry_info") and self.agent_registry_info:
-                dynamic_template = getattr(
-                    self.agent_registry_info, "dynamic_template", None
-                )
-
-            # If no dynamic template is configured, return None
-            if not dynamic_template:
-                logger.debug(
-                    f"No dynamic template configured for agent {self.agent_id}"
-                )
-                return None
-
-            # Get unread message count
-            unread_count = 0
-            agent_email = self.prompt_context.static_context.get("agent_email")
-            if self._mailbox_service and agent_email:
-                try:
-                    mailbox = get_mailbox()
-                    unread_count = mailbox.get_unread_count(agent_email)
-                except Exception as e:
-                    logger.debug(f"Failed to get unread count: {e}")
-
-            # Build universal context that all agents have access to
-            # Templates decide what to display
-
-            # Project manager email (all agents in a project have one)
-            project_manager_email = None
-            if hasattr(self.context, "project_id") and self.context.project_id:
-                project_manager_email = (
-                    f"project_manager@{self.context.project_id}.local.mind_swarm.ai"
-                )
-                logger.debug(
-                    f"Set project_manager_email for {self.agent_id} in project {self.context.project_id}: {project_manager_email}"
-                )
-
-            # User email (if this agent is interacting with a user)
-            user_email = None
-            if hasattr(self.context, "get_metadata"):
-                user_email = self.context.get_metadata("user_email")
-                if user_email:
-                    logger.debug(f"Found user_email in metadata: {user_email}")
-
-            # Task manager email (if this agent is part of a team)
-            task_manager_email = None
-            if hasattr(self.context, "get_metadata"):
-                task_manager_id = self.context.get_metadata("task_manager_id")
-                if task_manager_id and hasattr(self.context, "project_id"):
-                    task_manager_email = f"{task_manager_id}@{self.context.project_id}.local.mind_swarm.ai"
-                    logger.debug(
-                        f"Found task_manager_id in metadata: {task_manager_id}"
-                    )
-
-            # Team members - load from task if agent has task_id
-            team_members = []
-
-            # Available contacts in project - from mailbox registry
-            available_contacts = []
-            try:
-                mailbox = get_mailbox()
-                registry = mailbox.get_registry()
-                if hasattr(self.context, "project_id") and self.context.project_id:
-                    project_emails = registry.list_project_mailboxes(
-                        self.context.project_id
-                    )
-                    # Convert to simpler format for templates
-                    for email in project_emails:
-                        # Skip self
-                        if email == agent_email:
-                            continue
-                        info = registry.get_mailbox_info(email)
-                        if info:
-                            contact = {
-                                "email": email,
-                                "agent_id": info.agent_id,
-                                "agent_type": (
-                                    info.metadata.get("agent_type", "unknown")
-                                    if info.metadata
-                                    else "unknown"
-                                ),
-                            }
-                            available_contacts.append(contact)
-                    logger.debug(
-                        f"Agent {self.agent_id} has {len(available_contacts)} available contacts in project"
-                    )
-            except Exception as e:
-                logger.debug(f"Failed to get available contacts: {e}")
-
-            # Check if this agent has a task_id (Task Manager or team member)
-            if hasattr(self.context, "get_metadata"):
-                # Template vars are stored directly in metadata, not under 'template_vars'
-                task_id = self.context.get_metadata("task_id")
-                logger.debug(
-                    f"Agent {self.agent_id} checking for task_id in metadata: {task_id}"
-                )
-
-                if task_id:
-                    # This agent is part of a task - load team from task
-                    team_members = await self._get_task_team_members()
-                    logger.debug(
-                        f"Agent {self.agent_id} _get_task_team_members returned {len(team_members)} members"
-                    )
-                    if team_members:
-                        agent_type = (
-                            self.agent_registry_info.agent_type
-                            if self.agent_registry_info
-                            and hasattr(self.agent_registry_info, "agent_type")
-                            else "unknown"
-                        )
-                        logger.debug(
-                            f"{agent_type} {self.agent_id} loaded {len(team_members)} team members from task {task_id}"
-                        )
-                    else:
-                        logger.debug(
-                            f"Agent {self.agent_id} has task_id {task_id} but no team members found"
-                        )
-                else:
-                    logger.debug(f"Agent {self.agent_id} has no task_id in metadata")
-
-            # Debug: Log all metadata keys
-            if hasattr(self.context, "_metadata"):
-                logger.debug(
-                    f"All metadata keys for {self.agent_id}: {list(self.context._metadata.keys())}"
-                )
-
-            # Get task info if we have task_id
-            task_info = None
-            if hasattr(self.context, "get_metadata"):
-                task_id = self.context.get_metadata("task_id")
-                if task_id:
-                    task_metadata = await self._get_task_metadata()
-                    if task_metadata:
-                        # Extract key task info for display
-                        # Get task name from cached task object or metadata
-                        task_name = self.context.get_metadata("task_name")
-                        if not task_name and hasattr(self, "_cached_task"):
-                            task_name = self._cached_task.name
-                        if not task_name:
-                            task_name = "Unknown Task"
-
-                        task_description = ""
-                        if hasattr(self, "_cached_task"):
-                            task_description = self._cached_task.description
-
-                        task_info = {
-                            "id": task_id,
-                            "name": task_name,
-                            "status": task_metadata.get("status", "unknown"),
-                            "description": task_description,
-                        }
-                        logger.debug(
-                            f"Agent {self.agent_id} loaded task info: {task_info['name']} (status: {task_info['status']})"
-                        )
-
-            # Update dynamic context with universal variables
-            # Templates will decide what to show
-            logger.debug(
-                f"Dynamic context for {self.agent_id}: project_manager_email={project_manager_email}, user_email={user_email}"
-            )
-
-            # Debug agent_id
-            logger.debug(
-                f"Agent registry info: {self.agent_registry_info}, agent_id for template: {self.agent_id}"
-            )
-
-            self.prompt_context.update_dynamic(
-                agent_id=self.agent_id,  # Add agent_id for template comparison
-                timestamp=datetime.now().isoformat(),
-                unread_count=unread_count,
-                context_usage=await self._get_context_usage(),
-                active_tasks=self._get_active_tasks(),
-                project_id=(
-                    self.context.project_id
-                    if hasattr(self.context, "project_id")
-                    else None
-                ),
-                agent_type=(
-                    self.agent_registry_info.agent_type
-                    if self.agent_registry_info
-                    and hasattr(self.agent_registry_info, "agent_type")
-                    else None
-                ),
-                agent_email=agent_email,
-                # Universal contacts - templates decide which to display
-                project_manager_email=project_manager_email,
-                user_email=user_email,
-                task_manager_email=task_manager_email,
-                team_members=team_members,
-                available_contacts=available_contacts,  # All available mailboxes in project
-                task_info=task_info,  # Add task info for debugging
-            )
-
-            # Add any agent-specific data methods can be called here
-            # For now, we keep it simple and let templates work with the universal context
-
-            # Render dynamic prompt (we know dynamic_template exists from earlier check)
-            logger.debug(f"Using configured dynamic template: {dynamic_template}")
-            full_context = self.prompt_context.get_full_context()
-            logger.debug(f"Template context keys: {list(full_context.keys())}")
-            try:
-                dynamic_prompt = self.template_engine.render_static_prompt(
-                    template_name=dynamic_template, context=full_context
-                )
-            except Exception as e:
-                logger.warning(
-                    f"Failed to render dynamic template {dynamic_template}: {e}"
-                )
-                # Return None instead of falling back
-                return None
-
-            # Log to narrative logger if available
-            try:
-                narrative_logger = self._narrative_logger
-                # Use the agent_id from context which has the correct instance ID
-                agent_id_for_logging = (
-                    self.context.agent_id
-                    if hasattr(self.context, "agent_id") and self.context.agent_id
-                    else self.agent_id
-                )
-
-                # Get token usage for status display
-                custom_info = {}
-                try:
-                    from mind_swarm.core.token_usage_tracker import get_usage_tracker
-
-                    tracker = get_usage_tracker()
-                    agent_usage = tracker.get_agent_usage(self.agent_id)
-                    if agent_usage and agent_usage.get("usage"):
-                        usage_data = agent_usage["usage"]
-                        total_tokens = usage_data.get("total_tokens", 0)
-                        cost = agent_usage.get("cost", 0.0)
-                        if total_tokens > 0:
-                            custom_info["tokens"] = f"{total_tokens:,}"
-                            if cost > 0:
-                                custom_info["cost"] = f"${cost:.4f}"
-                except Exception as e:
-                    logger.debug(f"Could not get token usage for status: {e}")
-
-                narrative_logger.update_agent_status(
-                    agent_id=agent_id_for_logging,
-                    unread_messages=unread_count,
-                    custom_info=custom_info if custom_info else None,
-                )
-                if dynamic_prompt:
-                    narrative_logger.log_agent_prompt(
-                        agent_id=agent_id_for_logging,
-                        prompt=f"[DYNAMIC STATUS]\n{dynamic_prompt}",
-                    )
-            except Exception as e:
-                logger.debug(f"Failed to log to narrative logger: {e}")
-
-            return dynamic_prompt
-
-        except Exception as e:
-            import traceback
-
-            logger.error(f"Error generating dynamic prompt: {e}")
-            logger.error(f"Full traceback:\n{traceback.format_exc()}")
-            # Return None instead of fallback status
-            return None
+        return await generate_dynamic_prompt(self)
 
     def _get_agent_tools(self) -> list[dict[str, Any]] | None:
         """
@@ -866,7 +592,7 @@ class Agent:
                 return {
                     "tokens_used": token_count,
                     "max_tokens": max_tokens,
-                    "message_count": len(self.context.retrieve_messages()),
+                    "message_count": len(await self.context.retrieve_messages()),
                     "cost": estimated_cost,
                 }
         except Exception as e:

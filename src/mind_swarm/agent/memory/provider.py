@@ -16,7 +16,7 @@ class ContextProvider(ABC):
         pass
 
     @abstractmethod
-    def retrieve_messages(self) -> list[dict[str, Any]]:
+    async def retrieve_messages(self) -> list[dict[str, Any]]:
         """
         Retrieve all messages from the context.
         Returns:

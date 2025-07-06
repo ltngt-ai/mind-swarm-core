@@ -61,7 +61,7 @@ class AILoop:
         )
 
         # Get conversation history
-        messages = context_provider.retrieve_messages()
+        messages = await context_provider.retrieve_messages()
 
         # Add the user message if store_messages is True
         if store_messages and message:
@@ -232,7 +232,7 @@ class AILoop:
                 context_provider.store_message(empty_msg)  # Store it!
 
                 # IMPORTANT: Get fresh messages from context to ensure consistency
-                messages = context_provider.retrieve_messages()
+                messages = await context_provider.retrieve_messages()
                 logger.debug(
                     f"Retrieved fresh messages from context: {len(messages)} total"
                 )
