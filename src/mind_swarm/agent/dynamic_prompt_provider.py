@@ -151,6 +151,7 @@ class TagBasedDynamicPromptProvider:
         data: dict[str, Any] = {
             "project_goals": [],
             "council_members": [],
+            "council_member_emails": [],
             "pending_decisions": [],
         }
 
@@ -158,32 +159,43 @@ class TagBasedDynamicPromptProvider:
             return data
 
         try:
-            # Get council members from mailbox registry
-            mailbox = get_mailbox()
-            registry = mailbox.get_registry()
+            # Get council emails from project settings
+            from mind_swarm.services.project_service import ProjectService
+            from mind_swarm.services.service_registry import get_service_registry
 
-            council_roles = [
-                "project_minister",
-                "project_speaker",
-                "project_scribe",
-                "project_foreman",
-            ]
-            for email in registry.list_project_mailboxes(project_id):
-                info = registry.get_mailbox_info(email)
-                if (
-                    info
-                    and hasattr(info, "metadata")
-                    and info.metadata
-                    and info.metadata.get("agent_type") in council_roles
-                ):
-                    data["council_members"].append(
-                        {
-                            "role": info.metadata.get("agent_type", "")
-                            .replace("project_", "")
-                            .title(),
-                            "email": email,
-                        }
-                    )
+            registry = get_service_registry()
+            project_service = registry.get(ProjectService)
+            if project_service:
+                project = project_service.get_project(project_id)
+                if project:
+                    # Get council emails from settings
+                    if project.settings:
+                        council_emails = project.settings.get("council_emails", [])
+                        data["council_member_emails"] = council_emails
+
+                    # Get project owner email
+                    if project.owner_email:
+                        data["project_owner_email"] = project.owner_email
+
+                    # For backward compatibility, also populate council_members
+                    for email in council_emails:
+                        # Extract role from email format: role_suffix@project.agent
+                        if "@" in email:
+                            agent_part = email.split("@")[0]
+                            if "_" in agent_part:
+                                role = (
+                                    agent_part.split("_")[0]
+                                    .replace("project_", "")
+                                    .title()
+                                )
+                            else:
+                                role = agent_part.replace("project_", "").title()
+                            data["council_members"].append(
+                                {
+                                    "role": role,
+                                    "email": email,
+                                }
+                            )
 
             # TODO: Get project goals from project service
             # TODO: Get pending decisions from consensus service
