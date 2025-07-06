@@ -13,6 +13,8 @@ import yaml
 
 from mind_swarm.communication.mailbox import get_mailbox
 from mind_swarm.core.logging import get_logger
+from mind_swarm.services.project_service import ProjectService
+from mind_swarm.services.service_registry import get_service_registry
 
 logger = get_logger(__name__)
 
@@ -146,6 +148,37 @@ class TagBasedDynamicPromptProvider:
 
         return template_name, context
 
+    def _extract_role_from_email(self, email: str) -> str:
+        """
+        Extract role from council member email format.
+
+        Args:
+            email: Email in format like "project_speaker_123@project.local.mind-swarm.ai"
+
+        Returns:
+            Role name like "Speaker" or "Unknown" if parsing fails
+        """
+        try:
+            if "@" not in email:
+                return "Unknown"
+
+            agent_part = email.split("@")[0]
+
+            # Handle format like "project_speaker_123" or "project_speaker"
+            if "_" in agent_part:
+                parts = agent_part.split("_")
+                # Find the role part (skip "project" prefix and numeric suffix)
+                for part in parts:
+                    if part != "project" and not part.isdigit():
+                        return part.replace("project_", "").title()
+            else:
+                # Handle simple format without underscores
+                return agent_part.replace("project_", "").title()
+
+            return "Unknown"
+        except Exception:
+            return "Unknown"
+
     async def _get_council_data(self, project_id: str | None) -> dict[str, Any]:
         """Get data specific to council members."""
         data: dict[str, Any] = {
@@ -159,43 +192,57 @@ class TagBasedDynamicPromptProvider:
             return data
 
         try:
-            # Get council emails from project settings
-            from mind_swarm.services.project_service import ProjectService
-            from mind_swarm.services.service_registry import get_service_registry
-
             registry = get_service_registry()
             project_service = registry.get(ProjectService)
+            council_emails = []
+
             if project_service:
                 project = project_service.get_project(project_id)
                 if project:
-                    # Get council emails from settings
-                    if project.settings:
-                        council_emails = project.settings.get("council_emails", [])
-                        data["council_member_emails"] = council_emails
-
                     # Get project owner email
                     if project.owner_email:
                         data["project_owner_email"] = project.owner_email
 
-                    # For backward compatibility, also populate council_members
-                    for email in council_emails:
-                        # Extract role from email format: role_suffix@project.agent
-                        if "@" in email:
-                            agent_part = email.split("@")[0]
-                            if "_" in agent_part:
-                                role = (
-                                    agent_part.split("_")[0]
-                                    .replace("project_", "")
-                                    .title()
-                                )
-                            else:
-                                role = agent_part.replace("project_", "").title()
-                            data["council_members"].append(
-                                {
-                                    "role": role,
-                                    "email": email,
-                                }
-                            )
+                    # Get council emails from settings (preferred method)
+                    if project.settings:
+                        council_emails = project.settings.get("council_emails", [])
+
+            # Fallback to mailbox registry if no council emails in settings
+            if not council_emails:
+                logger.debug(
+                    "No council emails in project settings, falling back to mailbox registry"
+                )
+                mailbox = get_mailbox()
+                registry_mb = mailbox.get_registry()
+
+                council_roles = [
+                    "project_minister",
+                    "project_speaker",
+                    "project_scribe",
+                    "project_foreman",
+                    "project_librarian",
+                ]
+
+                for email in registry_mb.list_project_mailboxes(project_id):
+                    info = registry_mb.get_mailbox_info(email)
+                    if (
+                        info
+                        and hasattr(info, "metadata")
+                        and info.metadata
+                        and info.metadata.get("agent_type") in council_roles
+                    ):
+                        council_emails.append(email)
+
+            # Populate council data
+            data["council_member_emails"] = council_emails
+            for email in council_emails:
+                role = self._extract_role_from_email(email)
+                data["council_members"].append(
+                    {
+                        "role": role,
+                        "email": email,
+                    }
+                )
 
             # TODO: Get project goals from project service
             # TODO: Get pending decisions from consensus service
