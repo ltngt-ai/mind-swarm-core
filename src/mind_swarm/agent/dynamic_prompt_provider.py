@@ -167,9 +167,15 @@ class TagBasedDynamicPromptProvider:
             project_service = registry.get(ProjectService)
             if project_service:
                 project = project_service.get_project(project_id)
-                if project and project.settings:
-                    council_emails = project.settings.get("council_emails", [])
-                    data["council_member_emails"] = council_emails
+                if project:
+                    # Get council emails from settings
+                    if project.settings:
+                        council_emails = project.settings.get("council_emails", [])
+                        data["council_member_emails"] = council_emails
+
+                    # Get project owner email
+                    if project.owner_email:
+                        data["project_owner_email"] = project.owner_email
 
                     # For backward compatibility, also populate council_members
                     for email in council_emails:
