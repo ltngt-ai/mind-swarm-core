@@ -210,17 +210,27 @@ async def load_knowledge_packs(
     # ========================================================================
     # Load agent-type specific knowledge (unless disabled)
     if agent_info.agent_type and not template_vars.get("skip_agent_knowledge"):
-        # Add section header for capability-based packs
-        header = "\n" + "#" * 80 + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n" + "#" * 80
-        knowledge_packs.append(header)
-
         # Get packs that provide capabilities for this agent type
         agent_packs = service.get_packs_by_capabilities(
             [agent_info.agent_type, "agents"]
         )
+
+        # Only add header if we have packs to include
+        header_added = False
         for pack in agent_packs:
             pack_content = pack.to_prompt_content()
             if pack_content not in knowledge_packs:
+                # Add header before first pack
+                if not header_added:
+                    header = (
+                        "\n"
+                        + "#" * 80
+                        + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n"
+                        + "#" * 80
+                    )
+                    knowledge_packs.append(header)
+                    header_added = True
+
                 knowledge_packs.append(pack_content)
                 logger.info(
                     f"Loaded agent-specific pack '{pack.id}' for agent type '{agent_info.agent_type}'"

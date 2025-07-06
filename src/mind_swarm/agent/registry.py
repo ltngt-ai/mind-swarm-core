@@ -83,6 +83,9 @@ class AgentTypeInfo:
         None  # Path to static template (e.g., "agent_types/ui.j2")
     )
     dynamic_template: str | None = None  # Path to dynamic template for runtime changes
+    dynamic_prompt_tags: list[
+        str
+    ] | None = None  # Tags for selecting dynamic prompt templates
 
     # Knowledge
     starter_pack: str | None = None  # Default starter pack for this agent type
@@ -136,6 +139,7 @@ class AgentRegistry:
                         ai_config=agent_data.get("ai_config"),
                         static_template=agent_data.get("static_template"),
                         dynamic_template=agent_data.get("dynamic_template"),
+                        dynamic_prompt_tags=agent_data.get("dynamic_prompt_tags"),
                         starter_pack=agent_data.get("starter_pack"),
                         context_management=agent_data.get("context_management"),
                         metadata=agent_data.get("metadata"),
