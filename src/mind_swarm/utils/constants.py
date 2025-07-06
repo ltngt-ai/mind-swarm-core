@@ -18,3 +18,7 @@ TESTS_DIR = MIND_SWARM_ROOT / "tests"
 # Mind-Swarm domain
 MINDSWARM_DOMAIN = "mind-swarm.ai"
 MINDSWARM_LOCAL_DOMAIN = f"local.{MINDSWARM_DOMAIN}"
+
+# System agent emails
+ROOT_AGENT_EMAIL = f"root@system.{MINDSWARM_LOCAL_DOMAIN}"
+CONTEXT_MANAGER_EMAIL = f"context_manager@system.{MINDSWARM_LOCAL_DOMAIN}"

@@ -28,6 +28,7 @@ from mind_swarm.core import get_logger, setup_logging
 from mind_swarm.services.agents.agent_manager import AgentManager, get_agent_manager
 from mind_swarm.services.agents.ui_agent import UIAgent
 from mind_swarm.services.project_service import ProjectService
+from mind_swarm.utils.constants import CONTEXT_MANAGER_EMAIL, ROOT_AGENT_EMAIL
 
 from .auth_middleware import WebSocketAuthMiddleware
 from .auth_routes import router as auth_router
@@ -423,7 +424,7 @@ class Mind_SwarmServer:
 
                     # Check if ROOT agent exists
                     # TODO: Add agent_manager.agent_exists(email) to avoid loading all agents
-                    root_email = "root@system.mind-swarm.ai"
+                    root_email = ROOT_AGENT_EMAIL
                     all_agents = agent_manager.get_agent_states()
 
                     if root_email not in all_agents:
@@ -443,7 +444,7 @@ class Mind_SwarmServer:
                         logger.info("System ROOT agent already exists")
 
                     # Check if context_manager agent exists
-                    context_manager_email = "context_manager@system.mind-swarm.ai"
+                    context_manager_email = CONTEXT_MANAGER_EMAIL
                     if context_manager_email not in all_agents:
                         logger.info("Creating system context_manager agent...")
                         await agent_manager.create_agent(
