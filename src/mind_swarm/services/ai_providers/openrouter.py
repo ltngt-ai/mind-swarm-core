@@ -245,9 +245,13 @@ class OpenRouterAIService(AIService):
     ) -> dict[str, Any]:
         """Build the API payload."""
         model_name = model or self.model
+
+        # Preprocess messages based on model capabilities
+        processed_messages = self._preprocess_messages(messages, model_name)
+
         payload: dict[str, Any] = {
             "model": model_name,
-            "messages": messages,
+            "messages": processed_messages,
         }
 
         # Add base parameters
@@ -294,6 +298,62 @@ class OpenRouterAIService(AIService):
                 logger.info(f"Full payload for Gemini: {json.dumps(payload, indent=2)}")
 
         return payload
+
+    def _preprocess_messages(
+        self, messages: list[dict[str, Any]], model_name: str
+    ) -> list[dict[str, Any]]:
+        """
+        Preprocess messages based on model capabilities.
+        Merges multiple system messages for models that don't support them.
+        """
+        from mind_swarm.ai_models.model_capabilities import get_model_capabilities
+
+        # Get model capabilities
+        capabilities = get_model_capabilities(model_name)
+        supports_multiple_system = capabilities.get("multiple_system_messages", False)
+
+        # If model supports multiple system messages, return as-is
+        if supports_multiple_system:
+            logger.debug(
+                f"Model {model_name} supports multiple system messages, keeping separate"
+            )
+            return messages
+
+        # Otherwise, merge system messages
+        logger.debug(
+            f"Model {model_name} does not support multiple system messages, merging"
+        )
+
+        processed_messages = []
+        system_contents = []
+
+        for msg in messages:
+            if msg.get("role") == "system":
+                # Collect system message contents
+                system_contents.append(msg.get("content", ""))
+            else:
+                # If we have accumulated system messages, merge them first
+                if system_contents:
+                    count = len(system_contents)
+                    combined_system = "\n\n---\n\n".join(system_contents)
+                    processed_messages.append(
+                        {"role": "system", "content": combined_system}
+                    )
+                    logger.info(f"Merged {count} system messages for {model_name}")
+                    system_contents = []  # Reset
+
+                # Add the non-system message
+                processed_messages.append(msg)
+
+        # Handle any remaining system messages at the end
+        if system_contents:
+            combined_system = "\n\n---\n\n".join(system_contents)
+            processed_messages.append({"role": "system", "content": combined_system})
+            logger.info(
+                f"Merged {len(system_contents)} trailing system messages for {model_name}"
+            )
+
+        return processed_messages
 
     def _handle_error_response(self, response: Any) -> None:
         """Handle HTTP error responses."""

@@ -52,7 +52,7 @@ class AgentContext(ContextProvider):
             f"🔍 CONTEXT TRACE [{self.agent_id}]: Total stored messages now: {len(self._messages)}"
         )
 
-    def retrieve_messages(self) -> list[dict[str, Any]]:
+    async def retrieve_messages(self) -> list[dict[str, Any]]:
         """
         Retrieve all messages including the system prompt(s).
 
@@ -68,11 +68,15 @@ class AgentContext(ContextProvider):
         # Get dynamic prompt from callback if registered
         dynamic_prompt = None
         if self._dynamic_prompt_callback:
-            logger.info(
-                f"🔍 CONTEXT TRACE [{self.agent_id}]: Dynamic prompt callback exists but cannot be called synchronously"
-            )
-            # TODO: This needs to be refactored to support async properly
-            # For now, we skip dynamic prompts in synchronous context
+            try:
+                dynamic_prompt = await self._dynamic_prompt_callback()
+                logger.info(
+                    f"🔍 CONTEXT TRACE [{self.agent_id}]: Dynamic prompt generated successfully"
+                )
+            except Exception as e:
+                logger.error(
+                    f"🔍 CONTEXT TRACE [{self.agent_id}]: Error generating dynamic prompt: {e}"
+                )
         else:
             logger.info(
                 f"🔍 CONTEXT TRACE [{self.agent_id}]: No dynamic prompt callback registered"
@@ -90,61 +94,33 @@ class AgentContext(ContextProvider):
             f"🔍 CONTEXT TRACE [{self.agent_id}]: Model info: {self._model_info}"
         )
 
-        # Check if model supports multiple system messages using capabilities
-        supports_multiple_system = False
-        if self._model_info and isinstance(self._model_info, str):
-            from mind_swarm.ai_models import get_ai_model_capabilities
+        # ALWAYS keep static and dynamic prompts separate for better caching
+        # The AI loop or model adapter should handle merging if needed
 
-            capabilities = get_ai_model_capabilities(self._model_info)
-            # Check for capability - we'll need to add this to model_capabilities.py
-            supports_multiple_system = capabilities.get(
-                "multiple_system_messages", False
-            )
+        # Add static system prompt first
+        if system_prompt:
+            if isinstance(system_prompt, str):
+                messages.append({"role": "system", "content": system_prompt})
+            elif isinstance(system_prompt, dict):  # type: ignore[unreachable]
+                if "role" in system_prompt and "content" in system_prompt:
+                    messages.append(system_prompt)
+                else:
+                    content = system_prompt.get("content", str(system_prompt))
+                    messages.append({"role": "system", "content": content})
+            else:
+                messages.append({"role": "system", "content": str(system_prompt)})
+
             logger.info(
-                f"🔍 CONTEXT TRACE [{self.agent_id}]: Model {self._model_info} supports multiple system messages: {supports_multiple_system}"
+                f"🔍 CONTEXT TRACE [{self.agent_id}]: Added static system prompt"
             )
 
-        # Add system prompt(s)
-        if supports_multiple_system:
-            # OpenAI models: Use separate system messages
-            if system_prompt:
-                # Add static system prompt first
-                if isinstance(system_prompt, str):
-                    messages.append({"role": "system", "content": system_prompt})
-                elif isinstance(system_prompt, dict):  # type: ignore[unreachable]
-                    if "role" in system_prompt and "content" in system_prompt:
-                        messages.append(system_prompt)
-                    else:
-                        content = system_prompt.get("content", str(system_prompt))
-                        messages.append({"role": "system", "content": content})
-                else:
-                    messages.append({"role": "system", "content": str(system_prompt)})
-
-            # Add dynamic system prompt as second system message
-            if dynamic_prompt:
-                messages.append({"role": "system", "content": dynamic_prompt})  # type: ignore[unreachable]
-                logger.info(
-                    f"🔍 CONTEXT TRACE [{self.agent_id}]: Added dynamic prompt as separate system message"
-                )
-        else:
-            # Other models: Merge into single system prompt
-            combined_prompt = ""
-            if system_prompt:
-                combined_prompt = str(system_prompt)
-
-            if dynamic_prompt:
-                if combined_prompt:  # type: ignore[unreachable]
-                    # Add separator between static and dynamic
-                    combined_prompt += "\n\n---\n\n" + dynamic_prompt
-                else:
-                    combined_prompt = dynamic_prompt
-
-            if combined_prompt:
-                messages.append({"role": "system", "content": combined_prompt})
-                if dynamic_prompt:
-                    logger.info(  # type: ignore[unreachable]
-                        f"🔍 CONTEXT TRACE [{self.agent_id}]: Merged dynamic prompt into single system message"
-                    )
+        # Add dynamic prompt as separate system message
+        # Model adapters will merge if needed for models that don't support multiple system messages
+        if dynamic_prompt:
+            messages.append({"role": "system", "content": dynamic_prompt})
+            logger.info(
+                f"🔍 CONTEXT TRACE [{self.agent_id}]: Added dynamic prompt as separate system message"
+            )
 
         # Add all stored messages
         messages.extend(self._messages)
