@@ -144,6 +144,12 @@ class ProjectService:
         for project in self._projects.values():
             if project.path == path:
                 logger.warning(f"Project already exists at path: {path}")
+                if not project.owner_email and owner_email:
+                    project.owner_email = owner_email
+                    self._save_projects()
+                    logger.info(
+                        f"Updated owner_email for existing project at path: {path}"
+                    )
                 return project
 
         project = Project(
