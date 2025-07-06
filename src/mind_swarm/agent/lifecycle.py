@@ -611,6 +611,154 @@ async def check_context_policy(session: AgentSession) -> None:
                         should_reset = True
                         reason = f"Max age exceeded ({age} > {max_age})"
 
+    elif strategy == "tokens":
+        max_tokens = params.get("max_tokens")
+        if max_tokens:
+            # Get model info from agent config
+            model_name = None
+            if hasattr(session.agent, "config") and hasattr(
+                session.agent.config, "model_name"
+            ):
+                model_name = session.agent.config.model_name
+
+            if model_name:
+                from mind_swarm.agent.memory.context_size_manager import (
+                    get_context_size_manager,
+                )
+
+                size_manager = get_context_size_manager()
+                # Create a UnifiedContext wrapper for compatibility
+                from mind_swarm.agent.memory.unified_context import (
+                    Message,
+                    UnifiedContext,
+                )
+
+                # Convert messages to proper Message type
+                messages = []
+                for msg in context.get_conversation_history():
+                    messages.append(
+                        Message(
+                            role=msg.get("role", "user"),
+                            content=msg.get("content", ""),
+                            id=msg.get("id"),
+                            metadata=msg.get("metadata"),
+                        )
+                    )
+
+                unified_context = UnifiedContext(
+                    agent_id=session.agent_id,
+                    project_id=getattr(context, "project_id", "unknown"),
+                    messages=messages,
+                )
+
+                size_info = size_manager.get_context_size_info(
+                    unified_context, model_name
+                )
+
+                if size_info.estimated_tokens > max_tokens:
+                    should_reset = True
+                    reason = f"Token limit exceeded ({size_info.estimated_tokens} > {max_tokens})"
+            else:
+                logger.warning(
+                    f"No model name available for agent {session.agent_id}, cannot check token limit"
+                )
+
+    elif strategy == "automatic":
+        # Automatic strategy - request context compaction from context_manager
+        compact_at = params.get("compact_at", 0.8)  # Default 80% threshold
+
+        # Get model info and check usage
+        model_name = None
+        if hasattr(session.agent, "config") and hasattr(
+            session.agent.config, "model_name"
+        ):
+            model_name = session.agent.config.model_name
+
+        if model_name:
+            from mind_swarm.agent.memory.context_size_manager import (
+                get_context_size_manager,
+            )
+            from mind_swarm.agent.memory.unified_context import Message, UnifiedContext
+
+            size_manager = get_context_size_manager()
+
+            # Convert messages for size calculation
+            messages = []
+            for msg in context.get_conversation_history():
+                messages.append(
+                    Message(
+                        role=msg.get("role", "user"),
+                        content=msg.get("content", ""),
+                        id=msg.get("id"),
+                        metadata=msg.get("metadata"),
+                    )
+                )
+
+            unified_context = UnifiedContext(
+                agent_id=session.agent_id,
+                project_id=getattr(context, "project_id", "unknown"),
+                messages=messages,
+            )
+
+            size_info = size_manager.get_context_size_info(unified_context, model_name)
+
+            # Check if we're approaching the threshold
+            if size_info.usage_percentage and size_info.usage_percentage >= (
+                compact_at * 100
+            ):
+                # Send mail to context_manager requesting compaction
+                from mind_swarm.communication.mailbox import get_mailbox
+
+                try:
+                    mailbox = get_mailbox()
+
+                    # Get agent's email for the request
+                    agent_email = f"{session.agent_id}@{getattr(context, 'project_id', 'system')}.local.mind_swarm.ai"
+
+                    # Send request to context manager
+                    from mind_swarm.communication.mailbox import Mail
+
+                    mail = Mail(
+                        from_address=agent_email,
+                        to_address="context_manager@system.local.mind_swarm.ai",
+                        subject="Context compaction needed",
+                        body=f"Agent {session.agent_id} is at {size_info.usage_percentage:.1f}% context capacity ({size_info.estimated_tokens}/{size_info.model_context_limit} tokens). Please compact the context.",
+                        metadata={
+                            "request_type": "context_compaction",
+                            "agent_id": session.agent_id,
+                            "project_id": getattr(context, "project_id", "unknown"),
+                            "usage_percentage": size_info.usage_percentage,
+                            "preserve_recent": params.get("preserve_recent", 10),
+                        },
+                    )
+
+                    mailbox.send_mail(mail)  # send_mail is synchronous
+
+                    logger.info(
+                        f"Sent context compaction request for {session.agent_id} at {size_info.usage_percentage:.1f}% capacity",
+                        extra={
+                            "agent_id": session.agent_id,
+                            "usage_percentage": size_info.usage_percentage,
+                        },
+                    )
+
+                    # Log to narrative
+                    if (
+                        hasattr(session.agent, "_narrative_logger")
+                        and session.agent._narrative_logger
+                    ):
+                        session.agent._narrative_logger.log_agent_thinking(
+                            session.agent_id,
+                            f"Requesting context compaction - currently at {size_info.usage_percentage:.1f}% capacity.",
+                        )
+
+                except Exception as e:
+                    logger.error(f"Failed to send context compaction request: {e}")
+        else:
+            logger.warning(
+                f"No model name available for agent {session.agent_id}, cannot check automatic threshold"
+            )
+
     # Perform reset if needed
     if should_reset:
         logger.info(
@@ -630,8 +778,6 @@ async def check_context_policy(session: AgentSession) -> None:
             session.agent._narrative_logger.log_agent_thinking(
                 session.agent_id,
                 f"Context reset triggered: {strategy} strategy - {reason}.",
-                # No additional parameters needed for log_agent_thinking
-                session.agent_id,  # agent_id is the name
             )
 
         # Clear messages and update metadata
