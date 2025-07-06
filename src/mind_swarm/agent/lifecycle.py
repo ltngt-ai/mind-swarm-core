@@ -452,6 +452,10 @@ async def process_wake_iteration(
                 # Agent has finished processing
                 session.state = AgentState.IDLE
                 await sync_agent_state(session)
+
+                # Check context policy when going idle
+                await check_context_policy(session)
+
                 if (
                     hasattr(session.agent, "_narrative_logger")
                     and session.agent._narrative_logger
@@ -494,6 +498,10 @@ async def process_wake_iteration(
                 # Default to IDLE to avoid infinite loops
                 session.state = AgentState.IDLE
                 await sync_agent_state(session)
+
+                # Check context policy when going idle
+                await check_context_policy(session)
+
                 if (
                     hasattr(session.agent, "_narrative_logger")
                     and session.agent._narrative_logger
@@ -513,6 +521,10 @@ async def process_wake_iteration(
             # No result or not a dict - go idle
             session.state = AgentState.IDLE
             await sync_agent_state(session)
+
+            # Check context policy when going idle
+            await check_context_policy(session)
+
             if (
                 hasattr(session.agent, "_narrative_logger")
                 and session.agent._narrative_logger
@@ -538,6 +550,10 @@ async def process_wake_iteration(
         # On error, return to IDLE
         session.state = AgentState.IDLE
         await sync_agent_state(session)
+
+        # Check context policy when going idle
+        await check_context_policy(session)
+
         if (
             hasattr(session.agent, "_narrative_logger")
             and session.agent._narrative_logger
