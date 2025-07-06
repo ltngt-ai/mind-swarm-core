@@ -118,7 +118,7 @@ class TestTask:
         assert task.name == "Test Task"
         assert task.description == "A test task"
         assert task.created_by == "user123"
-        assert task.status == "pending"
+        assert task.status == "created"
         assert task.created_at
         assert task.updated_at
         assert not task.completed_at
