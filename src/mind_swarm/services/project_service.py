@@ -28,6 +28,7 @@ class Project:
         self.is_system = kwargs.get("is_system", False)
         self.settings = kwargs.get("settings", {})
         self.agents = kwargs.get("agents", {})
+        self.owner_email = kwargs.get("owner_email", "")
 
         # Ensure datetime objects
         if isinstance(self.created_at, str):
@@ -46,6 +47,7 @@ class Project:
             "description": self.description,
             "is_system": self.is_system,
             "settings": self.settings,
+            "owner_email": self.owner_email,
             # NOTE: agents data is NOT persisted in registry - it belongs in project's .mind_swarm folder
         }
 
@@ -134,15 +136,25 @@ class ProjectService:
         """
         return self._projects.get(project_id)
 
-    def create_project(self, name: str, path: str, description: str = "") -> Project:
+    def create_project(
+        self, name: str, path: str, description: str = "", owner_email: str = ""
+    ) -> Project:
         """Create a new project."""
         # Check if project already exists at this path
         for project in self._projects.values():
             if project.path == path:
                 logger.warning(f"Project already exists at path: {path}")
+                if not project.owner_email and owner_email:
+                    project.owner_email = owner_email
+                    self._save_projects()
+                    logger.info(
+                        f"Updated owner_email for existing project at path: {path}"
+                    )
                 return project
 
-        project = Project(name=name, path=path, description=description)
+        project = Project(
+            name=name, path=path, description=description, owner_email=owner_email
+        )
 
         self._projects[project.id] = project
         self._save_projects()
