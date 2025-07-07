@@ -1,0 +1,101 @@
+"""
+Centralized settings management for Mind-Swarm Core.
+
+Uses pydantic for configuration validation and environment variable handling.
+"""
+
+from pathlib import Path
+from typing import Any
+
+from pydantic import Field
+from pydantic_settings import BaseSettings
+
+
+class MindSwarmSettings(BaseSettings):
+    """Core Mind-Swarm settings."""
+
+    # Server Configuration
+    host: str = Field(default="0.0.0.0", description="Server host")
+    port: int = Field(default=8000, description="Server port")
+    log_level: str = Field(default="INFO", description="Logging level")
+
+    # Security
+    jwt_secret: str = Field(
+        default="test-secret-key", description="JWT secret key for authentication"
+    )
+
+    # AI Models
+    openrouter_api_key: str = Field(default="", description="OpenRouter API key")
+    openrouter_base_url: str = Field(
+        default="https://openrouter.ai/api/v1", description="OpenRouter base URL"
+    )
+    default_model: str = Field(
+        default="google/gemini-2.0-flash", description="Default AI model"
+    )
+
+    # DSPy Configuration
+    dspy_mail_model: str = Field(
+        default="openai/gpt-4o-mini", description="Fast model for DSPy mail analysis"
+    )
+    dspy_mail_temperature: float = Field(
+        default=0.0, description="Temperature for DSPy mail analysis"
+    )
+    dspy_optimization_model: str = Field(
+        default="google/gemini-2.0-flash", description="Model for DSPy optimization"
+    )
+
+    # Paths
+    runtime_path: str = Field(
+        default="../mind-swarm-runtime", description="Path to runtime directory"
+    )
+    data_dir: str = Field(default="~/.mind-swarm/data", description="Data directory")
+
+    # Feature Flags
+    enable_dspy_mail_enhancement: bool = Field(
+        default=True, description="Enable DSPy mail enhancement"
+    )
+    enable_hot_reload: bool = Field(default=True, description="Enable hot reload")
+
+    # CORS
+    cors_origins: list[str] = Field(default=["*"], description="CORS origins")
+
+    # GitHub Integration (optional)
+    github_token: str | None = Field(
+        default=None, description="GitHub personal access token"
+    )
+
+    class Config:
+        env_prefix = "MIND_SWARM_"
+        case_sensitive = False
+
+    @property
+    def runtime_paths(self) -> list[Path]:
+        """Get runtime paths as Path objects."""
+        return [Path(self.runtime_path).resolve()]
+
+    def get_config_dict(self) -> dict[str, Any]:
+        """Get configuration as dictionary for backward compatibility."""
+        return {
+            "host": self.host,
+            "port": self.port,
+            "log_level": self.log_level,
+            "data_dir": self.data_dir,
+            "runtime_paths": self.runtime_paths,
+            "cors_origins": self.cors_origins,
+            "openrouter_api_key": self.openrouter_api_key,
+            "default_model": self.default_model,
+            "enable_dspy_mail_enhancement": self.enable_dspy_mail_enhancement,
+            "enable_hot_reload": self.enable_hot_reload,
+        }
+
+
+# Global settings instance
+_settings: MindSwarmSettings | None = None
+
+
+def get_settings() -> MindSwarmSettings:
+    """Get global settings instance."""
+    global _settings
+    if _settings is None:
+        _settings = MindSwarmSettings()
+    return _settings

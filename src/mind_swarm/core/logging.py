@@ -468,13 +468,15 @@ class AgentNarrativeLogger:
     thinking and doing, making it easy to understand agent behavior.
     """
 
-    def __init__(self, log_dir: str | None = None):
+    def __init__(self, agent: Any = None, log_dir: str | None = None):
         """
         Initialize the narrative logger.
 
         Args:
+            agent: The agent instance this logger belongs to (provides access to project_id, email, etc.)
             log_dir: Directory for agent logs. Defaults to logs/agents/
         """
+        self.agent = agent
         if log_dir is None:
             # Check if we have a specific port
             server_port = os.environ.get("MIND_SWARM_PORT", "8000")

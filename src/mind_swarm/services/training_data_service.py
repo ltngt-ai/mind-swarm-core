@@ -81,12 +81,20 @@ class TrainingDataService:
         if project_service:
             project = project_service.get_project(project_id)
             if project and project.path:
-                training_path = Path(project.path) / ".mind_swarm" / "training_data"
+                from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+                training_path = (
+                    Path(project.path) / PROJECT_MARKER_DIR / "training_data"
+                )
                 training_path.mkdir(parents=True, exist_ok=True)
                 return training_path
 
         # Fallback to a default location
-        fallback_path = Path.home() / ".mind_swarm" / "training_data" / project_id
+        from mind_swarm.utils.constants import DEFAULT_DATA_DIR_NAME
+
+        fallback_path = (
+            Path.home() / DEFAULT_DATA_DIR_NAME / "training_data" / project_id
+        )
         fallback_path.mkdir(parents=True, exist_ok=True)
         return fallback_path
 

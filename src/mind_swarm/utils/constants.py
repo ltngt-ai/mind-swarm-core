@@ -15,8 +15,21 @@ MIND_SWARM_ROOT = Path(__file__).parent.parent.parent.parent.resolve()
 CONFIG_DIR = MIND_SWARM_ROOT / "config"
 TESTS_DIR = MIND_SWARM_ROOT / "tests"
 
+# Application name and branding
+APP_NAME = "mind-swarm"
+APP_DISPLAY_NAME = "Mind-Swarm"
+
+# Directory names - IMPORTANT: Use these constants to avoid inconsistency
+DEFAULT_DATA_DIR_NAME = f".{APP_NAME}"  # ~/.mind-swarm
+DEFAULT_DATA_SUBDIR = "data"  # ~/.mind-swarm/data
+DEFAULT_DATA_PATH = f"~/{DEFAULT_DATA_DIR_NAME}/{DEFAULT_DATA_SUBDIR}"
+
+# Project structure
+PROJECT_MARKER_DIR = f".{APP_NAME}"  # .mind-swarm directory in each project
+PROJECT_CONFIG_FILE = "project.json"  # .mind-swarm/project.json
+
 # Mind-Swarm domain
-MINDSWARM_DOMAIN = "mind-swarm.ai"
+MINDSWARM_DOMAIN = f"{APP_NAME}.ai"
 MINDSWARM_LOCAL_DOMAIN = f"local.{MINDSWARM_DOMAIN}"
 
 # System agent emails

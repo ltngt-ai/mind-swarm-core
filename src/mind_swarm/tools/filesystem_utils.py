@@ -38,8 +38,10 @@ def get_project_path(context: Any) -> str | None:
     # Try current working directory as last resort
     try:
         cwd = Path.cwd()
-        # Check if it looks like a project (has .mind_swarm directory)
-        if (cwd / ".mind_swarm").exists():
+        # Check if it looks like a project (has .mind-swarm directory)
+        from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+        if (cwd / PROJECT_MARKER_DIR).exists():
             return str(cwd)
     except Exception as e:
         logger.debug(f"Could not get current working directory: {e}")

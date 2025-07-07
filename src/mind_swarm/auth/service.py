@@ -78,8 +78,8 @@ class AuthService:
         )
 
         # Generate system email address for Mind-Swarm mailbox
-        # Use user_id to ensure uniqueness
-        user.system_email = f"user-{user.user_id}@external.local.mind_swarm.ai"
+        # Use first 8 chars of user_id to keep email shorter (avoids AI model confusion)
+        user.system_email = f"user-{user.user_id[:8]}@external.local.mind_swarm.ai"
 
         if self.user_storage.create_user(user):
             # Register mailbox for the system_email

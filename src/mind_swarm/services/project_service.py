@@ -58,8 +58,12 @@ class ProjectService:
     # System project ID - well-known constant
     SYSTEM_PROJECT_ID = "00000000-0000-0000-0000-000000000000"
 
-    def __init__(self, data_dir: str = "~/.mind_swarm/data"):
+    def __init__(self, data_dir: str | None = None):
         """Initialize project service with data directory."""
+        from mind_swarm.utils.constants import DEFAULT_DATA_PATH
+
+        if data_dir is None:
+            data_dir = DEFAULT_DATA_PATH
         self.data_dir = Path(data_dir).expanduser()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.projects_file = self.data_dir / "projects.json"
@@ -95,8 +99,10 @@ class ProjectService:
     def _ensure_system_project(self) -> None:
         """Ensure the system project exists for infrastructure agents."""
         if self.SYSTEM_PROJECT_ID not in self._projects:
-            # System project lives at ~/.mind_swarm (not in data subfolder)
-            system_path = Path.home() / ".mind_swarm"
+            # System project lives at ~/.mind-swarm (not in data subfolder)
+            from mind_swarm.utils.constants import DEFAULT_DATA_DIR_NAME
+
+            system_path = Path.home() / DEFAULT_DATA_DIR_NAME
             system_project = Project(
                 id=self.SYSTEM_PROJECT_ID,
                 name="System",
@@ -174,11 +180,15 @@ class ProjectService:
         Returns:
             Project if successful, None if failed
         """
+        from mind_swarm.utils.constants import PROJECT_CONFIG_FILE, PROJECT_MARKER_DIR
+
         project_path = Path(path).expanduser().resolve()
-        project_json_path = project_path / ".mind_swarm" / "project.json"
+        project_json_path = project_path / PROJECT_MARKER_DIR / PROJECT_CONFIG_FILE
 
         if not project_json_path.exists():
-            logger.error(f"No .mind_swarm/project.json found at {path}")
+            logger.error(
+                f"No {PROJECT_MARKER_DIR}/{PROJECT_CONFIG_FILE} found at {path}"
+            )
             return None
 
         try:
@@ -289,10 +299,12 @@ class ProjectService:
             )
             return
 
-        # Store agent data in the PROJECT'S .mind_swarm folder, not server registry
+        # Store agent data in the PROJECT'S .mind-swarm folder, not server registry
         try:
+            from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
             project_path = Path(project.path)
-            mindswarm_dir = project_path / ".mind_swarm"
+            mindswarm_dir = project_path / PROJECT_MARKER_DIR
             mindswarm_dir.mkdir(parents=True, exist_ok=True)
 
             agents_file = mindswarm_dir / "agents.json"
@@ -343,10 +355,12 @@ class ProjectService:
         if not project:
             return {}
 
-        # Read agents data from PROJECT'S .mind_swarm/agents.json
+        # Read agents data from PROJECT'S .mind-swarm/agents.json
         try:
+            from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
             project_path = Path(project.path)
-            agents_file = project_path / ".mind_swarm" / "agents.json"
+            agents_file = project_path / PROJECT_MARKER_DIR / "agents.json"
 
             if agents_file.exists():
                 with open(agents_file) as f:
@@ -359,12 +373,14 @@ class ProjectService:
             return {}
 
     def _initialize_project_directory(self, project: Project) -> None:
-        """Initialize .mind_swarm directory structure for a project."""
+        """Initialize .mind-swarm directory structure for a project."""
+        from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
         project_path = Path(project.path)
         # Ensure the project directory itself exists
         project_path.mkdir(parents=True, exist_ok=True)
 
-        mindswarm_dir = project_path / ".mind_swarm"
+        mindswarm_dir = project_path / PROJECT_MARKER_DIR
         mindswarm_dir.mkdir(parents=True, exist_ok=True)
 
         # Write project.json
@@ -372,14 +388,16 @@ class ProjectService:
 
     def _update_project_json(self, project: Project) -> None:
         """Update the project.json file in the project directory."""
-        project_json_path = Path(project.path) / ".mind_swarm" / "project.json"
+        from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+        project_json_path = Path(project.path) / PROJECT_MARKER_DIR / "project.json"
 
         try:
             project_data = {
                 "id": project.id,
                 "name": project.name,
                 "path": project.path,
-                "mindswarm_path": str(Path(project.path) / ".mind_swarm"),
+                "mindswarm_path": str(Path(project.path) / PROJECT_MARKER_DIR),
                 "created_at": project.created_at.isoformat(),
                 "last_accessed_at": project.last_accessed_at.isoformat(),
                 "description": project.description,

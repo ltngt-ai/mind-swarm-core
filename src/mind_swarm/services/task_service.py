@@ -27,7 +27,9 @@ class TaskService:
             project_path: Path to the project directory
         """
         self.project_path = Path(project_path)
-        self.tasks_dir = self.project_path / ".mind_swarm" / "tasks"
+        from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+        self.tasks_dir = self.project_path / PROJECT_MARKER_DIR / "tasks"
         self.tasks_dir.mkdir(parents=True, exist_ok=True)
 
         # Task index for quick lookups

@@ -235,6 +235,36 @@ def create_agent_session(
         "tool_sets": tool_sets,
     }
 
+    # Load enhancement if specified in agent_info
+    enhancement = None
+    logger.info(
+        f"Checking for enhancement in agent_info for {agent_id}: {hasattr(agent_info, 'enhancement')}"
+    )
+    if hasattr(agent_info, "enhancement"):
+        logger.info(
+            f"Enhancement field value: {getattr(agent_info, 'enhancement', None)}"
+        )
+    if hasattr(agent_info, "enhancement") and agent_info.enhancement:
+        try:
+            # Parse the enhancement path (e.g., "agent_enhancements.ui.UiEnhancement")
+            parts = agent_info.enhancement.split(".")
+            module_path = ".".join(parts[:-1])
+            class_name = parts[-1]
+
+            # Import the module
+            import importlib
+
+            module = importlib.import_module(module_path)
+            enhancement_class = getattr(module, class_name)
+
+            # Create enhancement instance
+            enhancement = enhancement_class(agent_info.agent_type)
+            logger.info(
+                f"Loaded enhancement {agent_info.enhancement} for agent {agent_id}"
+            )
+        except Exception as e:
+            logger.warning(f"Failed to load enhancement {agent_info.enhancement}: {e}")
+
     return AgentSession(
         agent_id=agent_id,
         agent_type=agent_info.agent_type,
@@ -244,6 +274,7 @@ def create_agent_session(
         context=context,
         state=AgentState.IDLE,  # ALWAYS IDLE - wake via mail only
         metadata=metadata,
+        enhancement=enhancement,
     )
 
 
