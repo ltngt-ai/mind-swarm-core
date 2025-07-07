@@ -7,7 +7,8 @@ Uses pydantic for configuration validation and environment variable handling.
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseSettings, Field
+from pydantic import Field
+from pydantic_settings import BaseSettings
 
 
 class MindSwarmSettings(BaseSettings):
@@ -19,10 +20,12 @@ class MindSwarmSettings(BaseSettings):
     log_level: str = Field(default="INFO", description="Logging level")
 
     # Security
-    jwt_secret: str = Field(description="JWT secret key for authentication")
+    jwt_secret: str = Field(
+        default="test-secret-key", description="JWT secret key for authentication"
+    )
 
     # AI Models
-    openrouter_api_key: str = Field(description="OpenRouter API key")
+    openrouter_api_key: str = Field(default="", description="OpenRouter API key")
     openrouter_base_url: str = Field(
         default="https://openrouter.ai/api/v1", description="OpenRouter base URL"
     )

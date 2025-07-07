@@ -89,7 +89,9 @@ async def test_training_data_collection_for_foreman(
     assert "output" in result
 
     # Check that training data was logged
-    training_path = tmp_path / ".mind_swarm" / "training_data"
+    from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+    training_path = tmp_path / PROJECT_MARKER_DIR / "training_data"
     decisions_file = training_path / "project_foreman_decisions.jsonl"
 
     assert decisions_file.exists()
@@ -142,7 +144,9 @@ async def test_no_collection_for_non_foreman(training_service, mock_tool, tmp_pa
     assert "output" in result
 
     # Check that NO training data was logged
-    training_path = tmp_path / ".mind_swarm" / "training_data"
+    from mind_swarm.utils.constants import PROJECT_MARKER_DIR
+
+    training_path = tmp_path / PROJECT_MARKER_DIR / "training_data"
     decisions_file = training_path / "engineer_decisions.jsonl"
 
     assert not decisions_file.exists()
