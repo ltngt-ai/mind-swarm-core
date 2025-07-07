@@ -63,7 +63,7 @@ class DSPyModuleCache:
             self._file_paths[name] = file_path
 
             logger.info(f"Loaded DSPy module: {name} from {file_path}")
-            return module
+            return module  # type: ignore[no-any-return]
 
         except Exception as e:
             logger.error(f"Failed to load module {name} from {file_path}: {e}")
@@ -264,12 +264,12 @@ class DSPyHotReloadManager:
         """
         return self.cache.list_modules()
 
-    def __enter__(self):
+    def __enter__(self) -> "DSPyHotReloadManager":
         """Context manager entry."""
         self.start()
         return self
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         """Context manager exit."""
         self.stop()
 

@@ -8,7 +8,7 @@ try:
     from ..agent.prompts.dynamic import TagBasedDynamicPromptProvider
 except ImportError:
     # For testing without full Mind-Swarm installation
-    class TagBasedDynamicPromptProvider:  # type: ignore
+    class TagBasedDynamicPromptProvider:
         """Fallback base class for testing without Mind-Swarm installation."""
         def __init__(self, runtime_path: Path | None = None):
             self.runtime_path = runtime_path
@@ -66,7 +66,7 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
             dspy_prompt = self._try_dspy_optimization(agent, agent_type)
             if dspy_prompt:
                 logger.debug(f"Using DSPy-optimized prompt for {agent_type}")
-                return dspy_prompt
+                return dspy_prompt  # type: ignore[no-any-return]
 
         # Fall back to traditional template approach
         logger.debug(f"Using template-based prompt for {agent_type}")
@@ -123,7 +123,7 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
                 )
             elif hasattr(module, "generate_foreman_prompt"):
                 # Project foreman specific
-                return module.generate_foreman_prompt(
+                return module.generate_foreman_prompt(  # type: ignore[no-any-return]
                     project_context=context, task={"description": task_description}
                 )
 
@@ -155,6 +155,8 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
             )
 
             # Generate prompt
+            if self._prompt_engine is None:
+                return None
             prompt_dict = self._prompt_engine.generate_prompt(
                 agent_type=agent_type,
                 tags=tags,
@@ -222,7 +224,7 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
         Returns:
             List of tags
         """
-        tags = []
+        tags: list[str] = []
 
         # Get from registry info
         if hasattr(agent, "agent_registry_info"):

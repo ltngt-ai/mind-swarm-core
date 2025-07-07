@@ -161,7 +161,7 @@ class AgentOptimizer:
         Returns:
             Dictionary with evaluation results
         """
-        results = {
+        results: dict[str, Any] = {
             "original_scores": [],
             "optimized_scores": [],
             "detailed_metrics": [],

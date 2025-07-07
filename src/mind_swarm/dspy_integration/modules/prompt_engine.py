@@ -32,7 +32,7 @@ class MindSwarmPromptEngine(DSPyModule):
     def __init__(self) -> None:
         """Initialize the prompt engine."""
         super().__init__(PromptEngineSignature())
-        self._tag_handlers = {}
+        self._tag_handlers: dict[str, Any] = {}
 
     def build_module(self) -> dspy.Module:
         """Build the DSPy module for prompt generation."""
