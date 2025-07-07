@@ -86,7 +86,7 @@ class TrainingDataService:
                 return training_path
 
         # Fallback to a default location
-        fallback_path = Path.home() / ".mindswarm" / "training_data" / project_id
+        fallback_path = Path.home() / ".mind_swarm" / "training_data" / project_id
         fallback_path.mkdir(parents=True, exist_ok=True)
         return fallback_path
 
