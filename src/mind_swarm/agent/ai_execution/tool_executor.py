@@ -285,21 +285,38 @@ class ToolExecutor:
 
         Looks for reasoning in various places in the context.
         """
-        # Check for explicit reasoning in context
-        if "reasoning" in context:
-            return str(context["reasoning"])
-
-        # Check for last monologue entry
-        if "last_monologue" in context:
-            return str(context["last_monologue"])
-
-        # Check conversation context for recent reasoning
-        if "conversation" in context and isinstance(context["conversation"], list):
-            # Look for recent assistant messages with reasoning
-            for msg in reversed(context["conversation"][-5:]):  # Check last 5 messages
-                if isinstance(msg, dict) and msg.get("role") == "assistant":
-                    content = msg.get("content", "")
-                    if "because" in content.lower() or "reasoning:" in content.lower():
-                        return str(content)
+        # Handle both dict and object contexts
+        if hasattr(context, "__dict__"):
+            # Object context - check attributes
+            if hasattr(context, "reasoning"):
+                return str(context.reasoning)
+            if hasattr(context, "last_monologue"):
+                return str(context.last_monologue)
+            if hasattr(context, "conversation") and isinstance(
+                context.conversation, list
+            ):
+                for msg in reversed(context.conversation[-5:]):
+                    if isinstance(msg, dict) and msg.get("role") == "assistant":
+                        content = msg.get("content", "")
+                        if (
+                            "because" in content.lower()
+                            or "reasoning:" in content.lower()
+                        ):
+                            return str(content)
+        else:
+            # Dictionary context
+            if "reasoning" in context:
+                return str(context["reasoning"])
+            if "last_monologue" in context:
+                return str(context["last_monologue"])
+            if "conversation" in context and isinstance(context["conversation"], list):
+                for msg in reversed(context["conversation"][-5:]):
+                    if isinstance(msg, dict) and msg.get("role") == "assistant":
+                        content = msg.get("content", "")
+                        if (
+                            "because" in content.lower()
+                            or "reasoning:" in content.lower()
+                        ):
+                            return str(content)
 
         return None

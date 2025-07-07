@@ -292,8 +292,13 @@ class TrainingDataService:
         """
 
         async def wrapped(context: dict[str, Any], **kwargs: Any) -> Any:
-            project_id = context.get("project_id")
-            agent_id = context.get("agent_id")
+            # Handle both dict and object contexts
+            if hasattr(context, "project_id"):
+                project_id = context.project_id
+                agent_id = getattr(context, "agent_id", None)
+            else:
+                project_id = context.get("project_id")
+                agent_id = context.get("agent_id")
 
             # Skip if no project context or collection disabled
             if not project_id or not self.is_enabled_for_project(project_id):
@@ -318,8 +323,18 @@ class TrainingDataService:
                 reasoning=reasoning,
                 context={
                     k: v
-                    for k, v in context.items()
-                    if k not in ["ai_loop", "narrative_logger", "session"]
+                    for k, v in (
+                        context.items()
+                        if hasattr(context, "items")
+                        else vars(context).items()
+                    )
+                    if k
+                    not in [
+                        "ai_loop",
+                        "narrative_logger",
+                        "session",
+                        "_service_registry",
+                    ]
                 },
             )
 
