@@ -67,6 +67,9 @@ dependencies = [
 
     # Encryption
     "cryptography>=41.0.0",
+
+    # AI and optimization
+    "dspy-ai>=2.4.0",
 ]
 
 [project.optional-dependencies]
