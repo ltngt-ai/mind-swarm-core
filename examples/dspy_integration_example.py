@@ -15,9 +15,13 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
 import dspy  # noqa: E402
-from mind_swarm.dspy_integration.adapters.openrouter import OpenRouterAdapter  # noqa: E402
+from mind_swarm.dspy_integration.adapters.openrouter import (  # noqa: E402
+    OpenRouterAdapter,
+)
 from mind_swarm.dspy_integration.core.metrics import MindSwarmMetric  # noqa: E402
-from mind_swarm.dspy_integration.modules.project_foreman import ProjectForemanModule  # noqa: E402
+from mind_swarm.dspy_integration.modules.project_foreman import (  # noqa: E402
+    ProjectForemanModule,
+)
 
 # from mind_swarm.dspy_integration.optimizers.agent_optimizer import AgentOptimizer  # noqa: E501
 

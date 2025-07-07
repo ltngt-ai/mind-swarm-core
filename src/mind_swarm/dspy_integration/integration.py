@@ -8,10 +8,17 @@ try:
     from ..agent.prompts.dynamic import TagBasedDynamicPromptProvider
 except ImportError:
     # For testing without full Mind-Swarm installation
-    class TagBasedDynamicPromptProvider:
+    class TagBasedDynamicPromptProvider:  # type: ignore[no-redef]
         """Fallback base class for testing without Mind-Swarm installation."""
+
         def __init__(self, runtime_path: Path | None = None):
             self.runtime_path = runtime_path
+
+        async def generate_dynamic_prompt(self, agent: Any) -> str | None:
+            """Fallback method for testing."""
+            return None
+
+
 from .core.config import DSPyConfig
 from .modules.prompt_engine import MindSwarmPromptEngine
 from .utils.hot_reload import get_optimized_module
@@ -66,11 +73,12 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
             dspy_prompt = self._try_dspy_optimization(agent, agent_type)
             if dspy_prompt:
                 logger.debug(f"Using DSPy-optimized prompt for {agent_type}")
-                return dspy_prompt  # type: ignore[no-any-return]
+                return dspy_prompt
 
         # Fall back to traditional template approach
         logger.debug(f"Using template-based prompt for {agent_type}")
-        return await super().generate_dynamic_prompt(agent)
+        result = await super().generate_dynamic_prompt(agent)
+        return result if isinstance(result, str) or result is None else str(result)
 
     def _try_dspy_optimization(self, agent: Any, agent_type: str) -> str | None:
         """Attempt to generate prompt using DSPy optimization.
@@ -118,14 +126,16 @@ class DSPyEnhancedPromptProvider(TagBasedDynamicPromptProvider):
 
             # Use module to generate optimized prompt
             if hasattr(module, "get_optimized_prompt"):
-                return module.get_optimized_prompt(
+                result = module.get_optimized_prompt(
                     task_description=task_description, context=context
                 )
+                return str(result) if result is not None else None
             elif hasattr(module, "generate_foreman_prompt"):
                 # Project foreman specific
-                return module.generate_foreman_prompt(  # type: ignore[no-any-return]
+                result = module.generate_foreman_prompt(
                     project_context=context, task={"description": task_description}
                 )
+                return str(result) if result is not None else None
 
         except Exception as e:
             logger.error(f"Failed to use optimized module: {e}")
