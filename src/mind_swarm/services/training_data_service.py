@@ -256,6 +256,7 @@ class TrainingDataService:
                         # Format for DSPy
                         example = {
                             "context": decision["input_context"],
+                            "decision_type": decision.get("decision_type", "unknown"),
                             "reasoning": decision["reasoning"],
                             "action": {
                                 "tool": decision["tool_used"],

@@ -48,7 +48,7 @@ def export_foreman_training_data(
     # Print summary statistics
     decision_types: dict[str, int] = {}
     for example in examples:
-        decision_type = example.get("context", {}).get("decision_type", "unknown")
+        decision_type = example.get("decision_type", "unknown")
         decision_types[decision_type] = decision_types.get(decision_type, 0) + 1
 
     print("\nDecision type breakdown:")
