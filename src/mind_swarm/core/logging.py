@@ -505,9 +505,21 @@ class AgentNarrativeLogger:
         if agent_id in self.agent_files:
             return self.agent_files[agent_id]
 
+        # Extract project_id from agent if available
+        project_id = None
+        if self.agent and hasattr(self.agent, "project_id"):
+            project_id = self.agent.project_id
+
         # Create log file name
         filename = f"agent_{agent_id}_{self.session_timestamp}.narrative.log"
-        filepath = self.log_dir / filename
+
+        # Use project-specific subdirectory if we have a project_id
+        if project_id:
+            filepath = self.log_dir / project_id / filename
+            # Ensure project directory exists
+            (self.log_dir / project_id).mkdir(parents=True, exist_ok=True)
+        else:
+            filepath = self.log_dir / filename
 
         # Open file for writing
         file_handle = open(filepath, "w", encoding="utf-8")
