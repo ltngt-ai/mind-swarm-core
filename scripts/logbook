@@ -19,26 +19,24 @@ import json
 import sys
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional
-import os
 
 
 def format_timestamp(iso_timestamp: str) -> str:
     """Format ISO timestamp to readable format."""
     try:
-        dt = datetime.fromisoformat(iso_timestamp.replace('Z', '+00:00'))
+        dt = datetime.fromisoformat(iso_timestamp.replace("Z", "+00:00"))
         return dt.strftime("%Y-%m-%d %H:%M:%S")
     except (ValueError, TypeError):
         return iso_timestamp
 
 
-def load_logbook(logbook_path: Path) -> List[Dict]:
+def load_logbook(logbook_path: Path) -> list[dict]:
     """Load entries from JSONL logbook file."""
-    entries = []
+    entries: list[dict] = []
     if not logbook_path.exists():
         return entries
 
-    with open(logbook_path, 'r', encoding='utf-8') as f:
+    with open(logbook_path, encoding="utf-8") as f:
         for line in f:
             line = line.strip()
             if line:
@@ -49,10 +47,10 @@ def load_logbook(logbook_path: Path) -> List[Dict]:
     return entries
 
 
-def print_timeline_format(entries: List[Dict], limit: int):
+def print_timeline_format(entries: list[dict], limit: int) -> None:
     """Print entries in chronological timeline format."""
     # Sort by timestamp (newest first)
-    sorted_entries = sorted(entries, key=lambda x: x.get('timestamp', ''), reverse=True)
+    sorted_entries = sorted(entries, key=lambda x: x.get("timestamp", ""), reverse=True)
 
     if limit:
         sorted_entries = sorted_entries[:limit]
@@ -61,10 +59,10 @@ def print_timeline_format(entries: List[Dict], limit: int):
     print("=" * 80)
 
     for entry in sorted_entries:
-        timestamp = format_timestamp(entry.get('timestamp', 'Unknown'))
-        agent_id = entry.get('agent_id', 'Unknown')
-        section = entry.get('section', 'general')
-        content = entry.get('content', '')
+        timestamp = format_timestamp(entry.get("timestamp", "Unknown"))
+        agent_id = entry.get("agent_id", "Unknown")
+        section = entry.get("section", "general")
+        content = entry.get("content", "")
 
         print(f"\n⏰ {timestamp}")
         print(f"👤 {agent_id} | 📁 {section}")
@@ -72,12 +70,12 @@ def print_timeline_format(entries: List[Dict], limit: int):
         print(content)
 
 
-def print_sections_format(entries: List[Dict], limit: int):
+def print_sections_format(entries: list[dict], limit: int) -> None:
     """Print entries grouped by section."""
     # Group by section
-    sections = {}
+    sections: dict[str, list[dict]] = {}
     for entry in entries:
-        section = entry.get('section', 'general')
+        section = entry.get("section", "general")
         if section not in sections:
             sections[section] = []
         sections[section].append(entry)
@@ -90,24 +88,26 @@ def print_sections_format(entries: List[Dict], limit: int):
         print("-" * 60)
 
         # Sort section entries by timestamp (newest first)
-        sorted_entries = sorted(section_entries, key=lambda x: x.get('timestamp', ''), reverse=True)
+        sorted_entries = sorted(
+            section_entries, key=lambda x: x.get("timestamp", ""), reverse=True
+        )
 
         if limit:
             sorted_entries = sorted_entries[:limit]
 
         for entry in sorted_entries:
-            timestamp = format_timestamp(entry.get('timestamp', 'Unknown'))
-            agent_id = entry.get('agent_id', 'Unknown')
-            content = entry.get('content', '')
+            timestamp = format_timestamp(entry.get("timestamp", "Unknown"))
+            agent_id = entry.get("agent_id", "Unknown")
+            content = entry.get("content", "")
 
             print(f"\n  ⏰ {timestamp} | 👤 {agent_id}")
             print(f"  {content}")
 
 
-def print_full_format(entries: List[Dict], limit: int):
+def print_full_format(entries: list[dict], limit: int) -> None:
     """Print entries with full details."""
     # Sort by timestamp (newest first)
-    sorted_entries = sorted(entries, key=lambda x: x.get('timestamp', ''), reverse=True)
+    sorted_entries = sorted(entries, key=lambda x: x.get("timestamp", ""), reverse=True)
 
     if limit:
         sorted_entries = sorted_entries[:limit]
@@ -122,23 +122,35 @@ def print_full_format(entries: List[Dict], limit: int):
 
         # Print all fields
         for key, value in entry.items():
-            if key == 'timestamp':
+            if key == "timestamp":
                 value = format_timestamp(value)
             print(f"{key}: {value}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description='View Mind-Swarm logbook entries')
-    parser.add_argument('project_path', nargs='?', default='.',
-                        help='Path to project (default: current directory)')
-    parser.add_argument('--type', choices=['project', 'personal'], default='project',
-                        help='Logbook type (default: project)')
-    parser.add_argument('--format', choices=['timeline', 'sections', 'full'], default='timeline',
-                        help='Display format (default: timeline)')
-    parser.add_argument('--section', help='Filter by section name')
-    parser.add_argument('--limit', type=int, default=50, help='Maximum entries to show')
-    parser.add_argument('--since', help='Show entries after this date (ISO format)')
-    parser.add_argument('--agent', help='Agent ID for personal logbook')
+def main() -> None:
+    parser = argparse.ArgumentParser(description="View Mind-Swarm logbook entries")
+    parser.add_argument(
+        "project_path",
+        nargs="?",
+        default=".",
+        help="Path to project (default: current directory)",
+    )
+    parser.add_argument(
+        "--type",
+        choices=["project", "personal"],
+        default="project",
+        help="Logbook type (default: project)",
+    )
+    parser.add_argument(
+        "--format",
+        choices=["timeline", "sections", "full"],
+        default="timeline",
+        help="Display format (default: timeline)",
+    )
+    parser.add_argument("--section", help="Filter by section name")
+    parser.add_argument("--limit", type=int, default=50, help="Maximum entries to show")
+    parser.add_argument("--since", help="Show entries after this date (ISO format)")
+    parser.add_argument("--agent", help="Agent ID for personal logbook")
 
     args = parser.parse_args()
 
@@ -149,27 +161,32 @@ def main():
     mind_swarm_path = None
     current = project_path
     while current != current.parent:
-        if (current / '.mind_swarm').exists():
-            mind_swarm_path = current / '.mind_swarm'
+        if (current / ".mind_swarm").exists():
+            mind_swarm_path = current / ".mind_swarm"
             break
         current = current.parent
 
     if not mind_swarm_path:
         # Check if we're already in .mind_swarm
-        if project_path.name == '.mind_swarm':
+        if project_path.name == ".mind_swarm":
             mind_swarm_path = project_path
         else:
-            print(f"Error: No .mind_swarm directory found in {project_path} or its parents", file=sys.stderr)
+            print(
+                f"Error: No .mind_swarm directory found in {project_path} or its parents",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
     # Determine logbook path
-    if args.type == 'project':
-        logbook_path = mind_swarm_path / 'logbooks' / 'project.jsonl'
+    if args.type == "project":
+        logbook_path = mind_swarm_path / "logbooks" / "project.jsonl"
     else:
         if not args.agent:
             print("Error: --agent required for personal logbooks", file=sys.stderr)
             sys.exit(1)
-        logbook_path = Path(f"/tmp/mindswarm/agent_logbooks/{args.agent}/personal.jsonl")
+        logbook_path = Path(
+            f"/tmp/mindswarm/agent_logbooks/{args.agent}/personal.jsonl"
+        )
 
     # Load entries
     entries = load_logbook(logbook_path)
@@ -180,7 +197,9 @@ def main():
 
     # Filter by section if specified
     if args.section:
-        entries = [e for e in entries if e.get('section', '').lower() == args.section.lower()]
+        entries = [
+            e for e in entries if e.get("section", "").lower() == args.section.lower()
+        ]
         if not entries:
             print(f"No entries found in section '{args.section}'")
             return
@@ -188,27 +207,32 @@ def main():
     # Filter by date if specified
     if args.since:
         try:
-            since_dt = datetime.fromisoformat(args.since.replace('Z', '+00:00'))
+            since_dt = datetime.fromisoformat(args.since.replace("Z", "+00:00"))
             entries = [
-                e for e in entries
-                if 'timestamp' in e and
-                datetime.fromisoformat(e['timestamp'].replace('Z', '+00:00')) >= since_dt
+                e
+                for e in entries
+                if "timestamp" in e
+                and datetime.fromisoformat(e["timestamp"].replace("Z", "+00:00"))
+                >= since_dt
             ]
         except (ValueError, KeyError):
-            print(f"Error: Invalid date format '{args.since}'. Use ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)", file=sys.stderr)
+            print(
+                f"Error: Invalid date format '{args.since}'. Use ISO format (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS)",
+                file=sys.stderr,
+            )
             sys.exit(1)
 
     # Print in requested format
-    if args.format == 'timeline':
+    if args.format == "timeline":
         print_timeline_format(entries, args.limit)
-    elif args.format == 'sections':
+    elif args.format == "sections":
         print_sections_format(entries, args.limit)
-    elif args.format == 'full':
+    elif args.format == "full":
         print_full_format(entries, args.limit)
 
     print(f"\n\nTotal entries: {len(entries)}")
     print(f"Logbook: {logbook_path}")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()
