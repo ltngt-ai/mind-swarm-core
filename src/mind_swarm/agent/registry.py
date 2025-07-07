@@ -100,6 +100,11 @@ class AgentTypeInfo:
         str, Any
     ] | None = None  # Additional metadata (version, author, etc.)
 
+    # Runtime Enhancement
+    enhancement: str | None = (
+        None  # Path to enhancement class (e.g., "agent_enhancements.ui.UiEnhancement")
+    )
+
 
 class AgentRegistry:
     """Manages available agent types and their configurations"""
@@ -143,6 +148,7 @@ class AgentRegistry:
                         starter_pack=agent_data.get("starter_pack"),
                         context_management=agent_data.get("context_management"),
                         metadata=agent_data.get("metadata"),
+                        enhancement=agent_data.get("enhancement"),
                     )
                     # Store by agent_type, not by generated agent_id
                     agents[agent_type_id] = agent_info

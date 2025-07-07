@@ -98,6 +98,10 @@ async def create_agent_context(
             },
         )
 
+    # Store agent type for training data collection
+    if agent_info and hasattr(agent_info, "agent_type"):
+        context.set_metadata("agent_type", agent_info.agent_type)
+
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))
 
@@ -134,6 +138,10 @@ def create_minimal_agent_context(
     # Apply context management configuration from agent info
     if agent_info and agent_info.context_management:
         context.set_metadata("context_management", agent_info.context_management)
+
+    # Store agent type for training data collection
+    if agent_info and hasattr(agent_info, "agent_type"):
+        context.set_metadata("agent_type", agent_info.agent_type)
 
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))
@@ -227,6 +235,36 @@ def create_agent_session(
         "tool_sets": tool_sets,
     }
 
+    # Load enhancement if specified in agent_info
+    enhancement = None
+    logger.info(
+        f"Checking for enhancement in agent_info for {agent_id}: {hasattr(agent_info, 'enhancement')}"
+    )
+    if hasattr(agent_info, "enhancement"):
+        logger.info(
+            f"Enhancement field value: {getattr(agent_info, 'enhancement', None)}"
+        )
+    if hasattr(agent_info, "enhancement") and agent_info.enhancement:
+        try:
+            # Parse the enhancement path (e.g., "agent_enhancements.ui.UiEnhancement")
+            parts = agent_info.enhancement.split(".")
+            module_path = ".".join(parts[:-1])
+            class_name = parts[-1]
+
+            # Import the module
+            import importlib
+
+            module = importlib.import_module(module_path)
+            enhancement_class = getattr(module, class_name)
+
+            # Create enhancement instance
+            enhancement = enhancement_class(agent_info.agent_type)
+            logger.info(
+                f"Loaded enhancement {agent_info.enhancement} for agent {agent_id}"
+            )
+        except Exception as e:
+            logger.warning(f"Failed to load enhancement {agent_info.enhancement}: {e}")
+
     return AgentSession(
         agent_id=agent_id,
         agent_type=agent_info.agent_type,
@@ -236,6 +274,7 @@ def create_agent_session(
         context=context,
         state=AgentState.IDLE,  # ALWAYS IDLE - wake via mail only
         metadata=metadata,
+        enhancement=enhancement,
     )
 
 

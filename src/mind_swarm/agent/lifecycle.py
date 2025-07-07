@@ -369,6 +369,10 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
             logger.warning(f"Wake called but no unread mail for {email_address}")
             return "You have mail (but mailbox appears empty)", continuation_prompt
 
+        # Use enhancement from session if available
+        enhancement = session.enhancement
+        logger.info(f"Wake prompt enhancement available: {enhancement is not None}")
+
         # Format the mail results like check_mail tool would
         formatted_messages = []
         for mail in messages[:10]:  # Limit to 10 like check_mail default
@@ -384,14 +388,27 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
                 "reply_to": mail.reply_to,
                 "in_reply_to": mail.in_reply_to,
             }
+
+            # Enhance individual messages if enhancement available
+            if enhancement:
+                message_info = enhancement.enhance_mail_message(message_info)
+
             formatted_messages.append(message_info)
 
         # Create wake prompt with mail results
-        wake_prompt = f"""You have mail - here are your unread messages:
+        base_wake_prompt = f"""You have mail - here are your unread messages:
 
 {json.dumps(formatted_messages, indent=2)}
 
 Total unread messages: {len(messages)}"""
+
+        # Let enhancement modify the wake prompt if available
+        if enhancement:
+            wake_prompt = enhancement.enhance_wake_prompt(
+                formatted_messages, base_wake_prompt
+            )
+        else:
+            wake_prompt = base_wake_prompt
 
         logger.info(
             f"Wake prompt includes {len(formatted_messages)} messages for {email_address}"

@@ -49,3 +49,4 @@ class AgentSession:
     metadata: dict[str, Any] = field(default_factory=dict)
     is_complete: bool = False  # Agent has completed its purpose
     completion_reason: str | None = None  # Why the agent completed
+    enhancement: Any | None = None  # Runtime enhancement instance

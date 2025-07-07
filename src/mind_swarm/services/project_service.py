@@ -58,8 +58,12 @@ class ProjectService:
     # System project ID - well-known constant
     SYSTEM_PROJECT_ID = "00000000-0000-0000-0000-000000000000"
 
-    def __init__(self, data_dir: str = "~/.mind_swarm/data"):
+    def __init__(self, data_dir: str | None = None):
         """Initialize project service with data directory."""
+        from mind_swarm.utils.constants import DEFAULT_DATA_PATH
+
+        if data_dir is None:
+            data_dir = DEFAULT_DATA_PATH
         self.data_dir = Path(data_dir).expanduser()
         self.data_dir.mkdir(parents=True, exist_ok=True)
         self.projects_file = self.data_dir / "projects.json"
@@ -95,8 +99,10 @@ class ProjectService:
     def _ensure_system_project(self) -> None:
         """Ensure the system project exists for infrastructure agents."""
         if self.SYSTEM_PROJECT_ID not in self._projects:
-            # System project lives at ~/.mind_swarm (not in data subfolder)
-            system_path = Path.home() / ".mind_swarm"
+            # System project lives at ~/.mind-swarm (not in data subfolder)
+            from mind_swarm.utils.constants import DEFAULT_DATA_DIR_NAME
+
+            system_path = Path.home() / DEFAULT_DATA_DIR_NAME
             system_project = Project(
                 id=self.SYSTEM_PROJECT_ID,
                 name="System",
@@ -174,11 +180,15 @@ class ProjectService:
         Returns:
             Project if successful, None if failed
         """
+        from mind_swarm.utils.constants import PROJECT_CONFIG_FILE, PROJECT_MARKER_DIR
+
         project_path = Path(path).expanduser().resolve()
-        project_json_path = project_path / ".mind_swarm" / "project.json"
+        project_json_path = project_path / PROJECT_MARKER_DIR / PROJECT_CONFIG_FILE
 
         if not project_json_path.exists():
-            logger.error(f"No .mind_swarm/project.json found at {path}")
+            logger.error(
+                f"No {PROJECT_MARKER_DIR}/{PROJECT_CONFIG_FILE} found at {path}"
+            )
             return None
 
         try:

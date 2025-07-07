@@ -12,7 +12,6 @@ This provides the complete server infrastructure for Mind-Swarm:
 """
 
 import json
-import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -40,18 +39,23 @@ class Mind_SwarmServer:
     """Core Mind-Swarm server infrastructure."""
 
     def __init__(self, config: dict[str, Any] | None = None):
-        self.config = config or {}
+        from mind_swarm.core.settings import get_settings
 
-        # Set up runtime path - default to ../mind-swarm-runtime
-        runtime_path_str = os.environ.get(
-            "MIND_SWARM_RUNTIME_PATH", "../mind-swarm-runtime"
-        )
-        runtime_path = Path(runtime_path_str).resolve()
+        # Get settings
+        settings = get_settings()
 
-        # Add runtime paths to config for AgentManager
-        self.config["runtime_paths"] = [runtime_path]
+        # Use provided config or create from settings
+        if config is None:
+            self.config = settings.get_config_dict()
+        else:
+            self.config = config
 
-        logger.info(f"Using runtime path: {runtime_path}")
+        # Ensure runtime paths are set
+        if "runtime_paths" not in self.config:
+            self.config["runtime_paths"] = settings.runtime_paths
+
+        runtime_paths = self.config["runtime_paths"]
+        logger.info(f"Using runtime paths: {[str(p) for p in runtime_paths]}")
 
         self.app = FastAPI(
             title="Mind-Swarm Core Server",
@@ -64,9 +68,7 @@ class Mind_SwarmServer:
         self.email_to_connection: dict[str, str] = {}  # email -> connection_id mapping
 
         # Initialize UI Agent service
-        agent_config = self.config.copy()
-        agent_config["runtime_paths"] = [runtime_path]
-        self.agent_manager = AgentManager(config=agent_config)
+        self.agent_manager = AgentManager(config=self.config)
         self.ui_agent_service = UIAgent(self.agent_manager)
 
         # Set the global agent manager instance for backward compatibility
@@ -76,7 +78,9 @@ class Mind_SwarmServer:
         set_agent_manager(self.agent_manager)
 
         # Initialize core services like in LEGACY
-        data_dir = self.config.get("data_dir", "~/.mindswarm/data")
+        from mind_swarm.utils.constants import DEFAULT_DATA_PATH
+
+        data_dir = self.config.get("data_dir", DEFAULT_DATA_PATH)
         # Expand tilde to home directory
         data_dir = Path(data_dir).expanduser()
 
@@ -93,12 +97,21 @@ class Mind_SwarmServer:
 
         # Register services with ServiceRegistry like in LEGACY
         from mind_swarm.services.service_registry import get_service_registry
+        from mind_swarm.services.training_data_service import (
+            TrainingDataService,
+            get_training_data_service,
+        )
 
         registry = get_service_registry()
         registry.register(ProjectService, self.project_service)
         registry.register(AgentManager, self.agent_manager)
         registry.register(UIAgent, self.ui_agent_service)
         registry.register(StorageService, self.storage_service)
+
+        # Initialize and register training data service
+        training_service = get_training_data_service()
+        registry.register(TrainingDataService, training_service)
+
         logger.info("Registered core services with ServiceRegistry")
 
         # Setup
@@ -509,18 +522,21 @@ def create_app(config: dict[str, Any] | None = None) -> FastAPI:
 
 def main() -> None:
     """Main entry point."""
-    import os
+    from mind_swarm.core.settings import get_settings
+
+    # Get settings
+    settings = get_settings()
 
     # Setup logging
-    log_level = os.environ.get("LOG_LEVEL", "INFO")
-    setup_logging(level=log_level)
+    setup_logging(level=settings.log_level)
 
     # Get configuration
-    host = os.environ.get("MIND_SWARM_HOST", "0.0.0.0")
-    port = int(os.environ.get("MIND_SWARM_PORT", "8000"))
+    host = settings.host
+    port = settings.port
 
-    # Create and run server
-    server = Mind_SwarmServer()
+    # Create and run server with settings config
+    config = settings.get_config_dict()
+    server = Mind_SwarmServer(config=config)
     logger.info(f"Starting Mind-Swarm server on {host}:{port}")
     server.run(host=host, port=port)
 

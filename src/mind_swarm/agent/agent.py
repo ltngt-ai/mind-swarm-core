@@ -143,7 +143,7 @@ class Agent:
         # Initialize agent's own narrative logger FIRST
         from mind_swarm.core.logging import AgentNarrativeLogger
 
-        self._narrative_logger = AgentNarrativeLogger()
+        self._narrative_logger = AgentNarrativeLogger(agent=self)
 
         # Update AI loop's agent context to include our narrative logger
         if hasattr(self.ai_loop, "agent_context"):

@@ -32,6 +32,7 @@ class ToolContext:
     # Agent information (optional)
     agent_name: str | None = None
     agent_email: str | None = None
+    agent_type: str | None = None
     project_id: str | None = None
 
     # User context (for UI agents)
@@ -129,6 +130,7 @@ class ToolContext:
         # Extract values with proper type handling
         agent_id = agent_context.get("agent_id", "unknown")
         agent_email = agent_context.get("agent_email")
+        agent_type = agent_context.get("agent_type")
         project_id = agent_context.get("project_id")
         user_email = agent_context.get("user_email") or template_vars.get("user_email")
         user_id = agent_context.get("user_id") or template_vars.get("user_id")
@@ -137,6 +139,7 @@ class ToolContext:
             agent_id=agent_id if isinstance(agent_id, str) else "unknown",
             agent_name=None,  # agent_name not in AgentContext
             agent_email=agent_email if isinstance(agent_email, str) else None,
+            agent_type=agent_type if isinstance(agent_type, str) else None,
             project_id=project_id if isinstance(project_id, str) else None,
             project_path=Path(project_path)
             if project_path and isinstance(project_path, str | Path)
@@ -159,6 +162,7 @@ class ToolContext:
             "agent_id": self.agent_id,
             "agent_name": self.agent_name,
             "agent_email": self.agent_email,
+            "agent_type": self.agent_type,
             "project_id": self.project_id,
             "user_email": self.user_email,
             "user_id": self.user_id,
