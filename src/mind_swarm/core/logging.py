@@ -505,9 +505,34 @@ class AgentNarrativeLogger:
         if agent_id in self.agent_files:
             return self.agent_files[agent_id]
 
+        # Extract project_id from agent if available
+        project_id = None
+        if self.agent:
+            # Try different ways to get project_id
+            if hasattr(self.agent, "context") and hasattr(
+                self.agent.context, "project_id"
+            ):
+                project_id = self.agent.context.project_id
+                # Debug logging
+                import logging
+
+                logging.getLogger(__name__).debug(
+                    f"AgentNarrativeLogger: Found project_id '{project_id}' from agent.context for {agent_id}"
+                )
+            elif hasattr(self.agent, "project_id"):
+                project_id = self.agent.project_id
+
         # Create log file name
         filename = f"agent_{agent_id}_{self.session_timestamp}.narrative.log"
-        filepath = self.log_dir / filename
+
+        # Use project-specific subdirectory if we have a project_id
+        if project_id and project_id != "None":  # Check for string "None" too
+            filepath = self.log_dir / str(project_id) / filename
+            # Ensure project directory exists
+            (self.log_dir / str(project_id)).mkdir(parents=True, exist_ok=True)
+        else:
+            # No project_id available - use flat structure
+            filepath = self.log_dir / filename
 
         # Open file for writing
         file_handle = open(filepath, "w", encoding="utf-8")
