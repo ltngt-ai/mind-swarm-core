@@ -92,7 +92,9 @@ class TrainingDataService:
         # Fallback to a default location
         from mind_swarm.utils.constants import DEFAULT_DATA_DIR_NAME
 
-        fallback_path = Path.home() / DEFAULT_DATA_DIR_NAME / "training_data"
+        fallback_path = (
+            Path.home() / DEFAULT_DATA_DIR_NAME / "training_data" / project_id
+        )
         fallback_path.mkdir(parents=True, exist_ok=True)
         return fallback_path
 
