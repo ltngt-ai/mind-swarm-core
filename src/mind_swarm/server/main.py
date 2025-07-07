@@ -93,12 +93,21 @@ class Mind_SwarmServer:
 
         # Register services with ServiceRegistry like in LEGACY
         from mind_swarm.services.service_registry import get_service_registry
+        from mind_swarm.services.training_data_service import (
+            TrainingDataService,
+            get_training_data_service,
+        )
 
         registry = get_service_registry()
         registry.register(ProjectService, self.project_service)
         registry.register(AgentManager, self.agent_manager)
         registry.register(UIAgent, self.ui_agent_service)
         registry.register(StorageService, self.storage_service)
+
+        # Initialize and register training data service
+        training_service = get_training_data_service()
+        registry.register(TrainingDataService, training_service)
+
         logger.info("Registered core services with ServiceRegistry")
 
         # Setup
