@@ -8,7 +8,10 @@ try:
     from ..agent.prompts.dynamic import TagBasedDynamicPromptProvider
 except ImportError:
     # For testing without full Mind-Swarm installation
-    TagBasedDynamicPromptProvider = object  # type: ignore
+    class TagBasedDynamicPromptProvider:  # type: ignore
+        """Fallback base class for testing without Mind-Swarm installation."""
+        def __init__(self, runtime_path: Path | None = None):
+            self.runtime_path = runtime_path
 from .core.config import DSPyConfig
 from .modules.prompt_engine import MindSwarmPromptEngine
 from .utils.hot_reload import get_optimized_module
