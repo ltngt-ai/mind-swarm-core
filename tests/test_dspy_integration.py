@@ -209,6 +209,10 @@ class TestMetrics:
         example = Mock()
         example.expected_outputs = ["output"]
         example.output_format = "str"
+        example.context = []  # Add missing attributes
+        example.relevant_topics = []  # Add missing attributes
+        example.expected_handoffs = []
+        example.agent_capabilities = {}
 
         prediction = "output"
 
@@ -243,16 +247,16 @@ class TestOpenRouterAdapter:
         """Test adapter configuration."""
         adapter = OpenRouterAdapter()
 
-        with patch("dspy.OpenAI") as mock_openai:
+        with patch("dspy.LM") as mock_lm_class:
             mock_lm = Mock()
-            mock_openai.return_value = mock_lm
+            mock_lm_class.return_value = mock_lm
 
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 adapter.configure()
 
                 assert adapter._configured
                 assert adapter._lm is not None
-                mock_openai.assert_called_once()
+                mock_lm_class.assert_called_once()
 
     def test_adapter_configuration_no_key(self):
         """Test that configuration fails without API key."""
@@ -277,7 +281,7 @@ class TestOpenRouterAdapter:
         """Test creating an optimizer."""
         adapter = OpenRouterAdapter()
 
-        with patch("dspy.settings.configure"):
+        with patch("dspy.configure"):
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 # Mock the optimizer classes
                 with patch("dspy.teleprompt.MIPROv2") as mock_mipro:
@@ -293,7 +297,7 @@ class TestOpenRouterAdapter:
         """Test creating an optimizer with invalid type."""
         adapter = OpenRouterAdapter()
 
-        with patch("dspy.settings.configure"):
+        with patch("dspy.configure"):
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 with pytest.raises(ValueError, match="Unknown optimizer type"):
                     adapter.create_optimizer("InvalidOptimizer")
@@ -315,10 +319,10 @@ class TestOpenRouterAdapter:
         """Test connection testing."""
         adapter = OpenRouterAdapter()
 
-        with patch("dspy.OpenAI") as mock_openai:
+        with patch("dspy.LM") as mock_lm_class:
             mock_lm = Mock()
             mock_lm.return_value = "OK, connection successful"
-            mock_openai.return_value = mock_lm
+            mock_lm_class.return_value = mock_lm
 
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 result = adapter.test_connection()
@@ -335,7 +339,7 @@ class TestOpenRouterAdapter:
         assert info["configured"] is False
 
         # After configuration
-        with patch("dspy.OpenAI"):
+        with patch("dspy.LM"):
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 adapter.configure()
                 info = adapter.get_model_info()
@@ -353,7 +357,7 @@ class TestIntegration:
         # 1. Create adapter and configure
         adapter = OpenRouterAdapter()
 
-        with patch("dspy.OpenAI"):
+        with patch("dspy.LM"):
             with patch.dict(os.environ, {"OPENROUTER_API_KEY": "test-key"}):
                 adapter.configure()
 
@@ -390,12 +394,17 @@ class TestIntegration:
         # 6. Save and load module
         save_path = tmp_path / "optimized_module.pkl"
         module._compiled = True  # Mark as compiled for test
-        module._dspy_module = Mock()  # Mock module for pickling
+        # Use a simple dict instead of Mock for pickling
+        module._dspy_module = {
+            "type": "compiled_test_module",
+            "trainset": len(trainset),
+        }
 
         module.save(str(save_path))
         loaded_module = TestModule.load(str(save_path))
 
         assert loaded_module.is_compiled
+        assert loaded_module._dspy_module["type"] == "compiled_test_module"
 
 
 if __name__ == "__main__":

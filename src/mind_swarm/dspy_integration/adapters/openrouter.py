@@ -39,17 +39,23 @@ class OpenRouterAdapter:
         if not api_key:
             raise ValueError("OpenRouter API key not found in config or environment")
 
-        # Create OpenAI-compatible client for OpenRouter
-        self._lm = dspy.OpenAI(
+        # Create LM client for OpenRouter
+        # OpenRouter uses OpenAI-compatible endpoints, so we use the openai/ prefix
+        model_name = kwargs.get("model", self.config.model_name)
+        # Ensure model name has openai/ prefix for OpenRouter
+        if not model_name.startswith("openai/") and "/" not in model_name:
+            model_name = f"openai/{model_name}"
+
+        self._lm = dspy.LM(
+            model=model_name,
             api_base=kwargs.get("api_base", self.config.api_base),
             api_key=api_key,
-            model=kwargs.get("model", self.config.model_name),
             max_tokens=kwargs.get("max_tokens", 4096),
             temperature=kwargs.get("temperature", 0.7),
         )
 
         # Configure DSPy settings
-        dspy.settings.configure(
+        dspy.configure(
             lm=self._lm,
             trace=kwargs.get("trace", self.config.trace_enabled),
             cache=kwargs.get("cache", True),
