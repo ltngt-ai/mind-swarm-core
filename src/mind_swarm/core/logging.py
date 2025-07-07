@@ -513,6 +513,12 @@ class AgentNarrativeLogger:
                 self.agent.context, "project_id"
             ):
                 project_id = self.agent.context.project_id
+                # Debug logging
+                import logging
+
+                logging.getLogger(__name__).debug(
+                    f"AgentNarrativeLogger: Found project_id '{project_id}' from agent.context for {agent_id}"
+                )
             elif hasattr(self.agent, "project_id"):
                 project_id = self.agent.project_id
 
