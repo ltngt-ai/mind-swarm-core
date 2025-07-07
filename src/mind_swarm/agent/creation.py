@@ -98,6 +98,10 @@ async def create_agent_context(
             },
         )
 
+    # Store agent type for training data collection
+    if agent_info and hasattr(agent_info, "agent_type"):
+        context.set_metadata("agent_type", agent_info.agent_type)
+
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))
 
@@ -134,6 +138,10 @@ def create_minimal_agent_context(
     # Apply context management configuration from agent info
     if agent_info and agent_info.context_management:
         context.set_metadata("context_management", agent_info.context_management)
+
+    # Store agent type for training data collection
+    if agent_info and hasattr(agent_info, "agent_type"):
+        context.set_metadata("agent_type", agent_info.agent_type)
 
     # Set created_at timestamp for context policy tracking
     context.set_metadata("created_at", datetime.now(timezone.utc))

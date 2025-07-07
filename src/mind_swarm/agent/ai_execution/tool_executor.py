@@ -10,6 +10,8 @@ from typing import Any
 
 from mind_swarm.agent.ai_execution.ai_config import AgentContext
 from mind_swarm.core.logging import get_logger
+from mind_swarm.services.service_registry import get_service_registry
+from mind_swarm.services.training_data_service import TrainingDataService
 from mind_swarm.tools.tool_context import ToolContext
 from mind_swarm.tools.tool_registry import get_tool_registry
 
@@ -27,6 +29,10 @@ class ToolExecutor:
         """
         self.agent_context = agent_context
         self.tool_registry = get_tool_registry()
+
+        # Get training data service if available
+        service_registry = get_service_registry()
+        self.training_service = service_registry.get(TrainingDataService)
 
     async def execute_tool_calls(
         self,
@@ -211,6 +217,20 @@ class ToolExecutor:
             if not execute_async:
                 raise ValueError(f"Tool '{tool_name}' has no execute_async function")
 
+            # Check if we should wrap with training data collection
+            if (
+                self.training_service
+                and self.agent_context.get("agent_type") == "project_foreman"
+                and self.agent_context.get("project_id")
+            ):
+                # Wrap the tool for training data collection
+                execute_async = self.training_service.create_tool_wrapper(
+                    execute_async,
+                    tool_name=tool_name,
+                    agent_type="project_foreman",
+                    extract_reasoning=self._extract_reasoning_from_context,
+                )
+
             # Execute with timeout - pass context as first parameter
             result = await asyncio.wait_for(
                 execute_async(tool_context, **arguments), timeout=timeout
@@ -259,3 +279,27 @@ class ToolExecutor:
                 )
 
             return {"tool_call_id": tool_id, "error": str(e)}
+
+    def _extract_reasoning_from_context(self, context: dict[str, Any]) -> str | None:
+        """Extract reasoning from the agent context.
+
+        Looks for reasoning in various places in the context.
+        """
+        # Check for explicit reasoning in context
+        if "reasoning" in context:
+            return str(context["reasoning"])
+
+        # Check for last monologue entry
+        if "last_monologue" in context:
+            return str(context["last_monologue"])
+
+        # Check conversation context for recent reasoning
+        if "conversation" in context and isinstance(context["conversation"], list):
+            # Look for recent assistant messages with reasoning
+            for msg in reversed(context["conversation"][-5:]):  # Check last 5 messages
+                if isinstance(msg, dict) and msg.get("role") == "assistant":
+                    content = msg.get("content", "")
+                    if "because" in content.lower() or "reasoning:" in content.lower():
+                        return str(content)
+
+        return None
