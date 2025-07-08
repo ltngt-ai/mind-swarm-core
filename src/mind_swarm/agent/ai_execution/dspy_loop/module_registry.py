@@ -7,7 +7,7 @@ enabling agent-specific behavior extensions.
 import importlib.util
 import sys
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import dspy
 
@@ -25,8 +25,8 @@ class DSPyModuleInfo:
         module_class: type[dspy.Module],
         agent_types: list[str],
         priority: int = 0,
-        source_path: Optional[Path] = None,
-        metadata: Optional[dict[str, Any]] = None,
+        source_path: Path | None = None,
+        metadata: dict[str, Any] | None = None,
     ):
         self.module_id = module_id
         self.module_class = module_class
@@ -34,7 +34,7 @@ class DSPyModuleInfo:
         self.priority = priority
         self.source_path = source_path
         self.metadata = metadata or {}
-        self._instance: Optional[dspy.Module] = None
+        self._instance: dspy.Module | None = None
 
     def get_instance(self) -> dspy.Module:
         """Get or create module instance."""
@@ -192,7 +192,7 @@ class DSPyModuleRegistry:
 
         return modules
 
-    def get_module(self, module_id: str) -> Optional[DSPyModuleInfo]:
+    def get_module(self, module_id: str) -> DSPyModuleInfo | None:
         """Get a specific module by ID."""
         return self._modules.get(module_id)
 
@@ -221,7 +221,7 @@ class DSPyModuleRegistry:
 
 
 # Global registry instance
-_registry: Optional[DSPyModuleRegistry] = None
+_registry: DSPyModuleRegistry | None = None
 
 
 def get_dspy_module_registry() -> DSPyModuleRegistry:

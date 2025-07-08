@@ -5,7 +5,7 @@ DSPy modules should implement or extend.
 """
 
 from abc import abstractmethod
-from typing import Any, Optional
+from typing import Any
 
 import dspy
 
@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 
 class AgentTaskCompletionModule(dspy.Module):
     """Base module for determining task completion based on agent type.
-    
+
     Note: We use dspy.Module as the base class instead of ABC to avoid
     metaclass conflicts. Subclasses should still implement the abstract methods.
     """
@@ -27,8 +27,8 @@ class AgentTaskCompletionModule(dspy.Module):
         agent_type: str,
         current_task: str,
         action_taken: str,
-        tool_results: Optional[str] = None,
-        context: Optional[dict[str, Any]] = None,
+        tool_results: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> bool:
         """Determine if the current task is complete for this agent type.
 
@@ -47,7 +47,7 @@ class AgentTaskCompletionModule(dspy.Module):
 
 class AgentStateTransitionModule(dspy.Module):
     """Base module for agent-specific state transitions.
-    
+
     Note: We use dspy.Module as the base class instead of ABC to avoid
     metaclass conflicts. Subclasses should still implement the abstract methods.
     """
@@ -59,7 +59,7 @@ class AgentStateTransitionModule(dspy.Module):
         current_task: str,
         task_complete: bool,
         messages_sent: list[dict[str, Any]],
-        context: Optional[dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> str:
         """Determine next agent state based on agent type and context.
 
@@ -78,7 +78,7 @@ class AgentStateTransitionModule(dspy.Module):
 
 class AgentResponseEnhancerModule(dspy.Module):
     """Base module for enhancing agent responses.
-    
+
     Note: We use dspy.Module as the base class instead of ABC to avoid
     metaclass conflicts. Subclasses should still implement the abstract methods.
     """
@@ -88,7 +88,7 @@ class AgentResponseEnhancerModule(dspy.Module):
         self,
         agent_type: str,
         base_response: str,
-        context: Optional[dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> str:
         """Enhance or modify agent response based on type.
 
@@ -118,8 +118,8 @@ class DefaultTaskCompletionModule(AgentTaskCompletionModule):
         agent_type: str,
         current_task: str,
         action_taken: str,
-        tool_results: Optional[str] = None,
-        context: Optional[dict[str, Any]] = None,
+        tool_results: str | None = None,
+        context: dict[str, Any] | None = None,
     ) -> bool:
         """Default task completion logic."""
         # For now, use simple heuristics
@@ -146,7 +146,7 @@ class DefaultStateTransitionModule(AgentStateTransitionModule):
         current_task: str,
         task_complete: bool,
         messages_sent: list[dict[str, Any]],
-        context: Optional[dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ) -> str:
         """Default state transition logic."""
         # If task is not complete, continue
@@ -162,9 +162,9 @@ class ComposableReActModule(dspy.Module):
 
     def __init__(
         self,
-        task_completion_module: Optional[AgentTaskCompletionModule] = None,
-        state_transition_module: Optional[AgentStateTransitionModule] = None,
-        response_enhancer_module: Optional[AgentResponseEnhancerModule] = None,
+        task_completion_module: AgentTaskCompletionModule | None = None,
+        state_transition_module: AgentStateTransitionModule | None = None,
+        response_enhancer_module: AgentResponseEnhancerModule | None = None,
     ):
         super().__init__()
 
