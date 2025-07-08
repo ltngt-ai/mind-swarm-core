@@ -1,6 +1,7 @@
 """DSPy modules for AI loop operations."""
 
 import json
+import re
 from typing import Any
 
 import dspy
@@ -190,17 +191,29 @@ class MindSwarmReActModule(dspy.Module):
                 tool_results=self._extract_tool_results(messages),
             )
 
-            # Determine state
-            state = self.state_manager(
-                current_task=current_context,
-                action_taken="response_generated",
-                task_complete=response_result.requires_followup.lower() != "yes",
-                pending_work=response_result.requires_followup,
+            # Check if response already contains state marker
+            state_match = re.search(
+                r"~~__ AGENT_STATE: (\w+) __~~", response_result.response
             )
+            if state_match:
+                # Extract state from response and remove the marker
+                state = state_match.group(1)
+                clean_response = re.sub(
+                    r"\n*~~__ AGENT_STATE: \w+ __~~\s*$", "", response_result.response
+                )
+            else:
+                # Determine state using state manager
+                state = self.state_manager(
+                    current_task=current_context,
+                    action_taken="response_generated",
+                    task_complete=response_result.requires_followup.lower() != "yes",
+                    pending_work=response_result.requires_followup,
+                )
+                clean_response = response_result.response
 
             return {
                 "type": "response",
-                "content": response_result.response,
+                "content": clean_response,
                 "state": state,
                 "reasoning": reasoning_result.reasoning,
             }
