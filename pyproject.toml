@@ -69,7 +69,6 @@ dependencies = [
     "cryptography>=41.0.0",
 
     # AI and optimization
-    "dspy-ai>=2.4.0",
 
     # Web scraping and parsing
     "aiohttp>=3.9.0",

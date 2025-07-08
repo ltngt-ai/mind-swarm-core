@@ -33,17 +33,6 @@ class MindSwarmSettings(BaseSettings):
         default="google/gemini-2.0-flash", description="Default AI model"
     )
 
-    # DSPy Configuration
-    dspy_mail_model: str = Field(
-        default="openai/gpt-4o-mini", description="Fast model for DSPy mail analysis"
-    )
-    dspy_mail_temperature: float = Field(
-        default=0.0, description="Temperature for DSPy mail analysis"
-    )
-    dspy_optimization_model: str = Field(
-        default="google/gemini-2.0-flash", description="Model for DSPy optimization"
-    )
-
     # Paths
     runtime_path: str = Field(
         default="../mind-swarm-runtime", description="Path to runtime directory"
@@ -51,9 +40,6 @@ class MindSwarmSettings(BaseSettings):
     data_dir: str = Field(default="~/.mind-swarm/data", description="Data directory")
 
     # Feature Flags
-    enable_dspy_mail_enhancement: bool = Field(
-        default=True, description="Enable DSPy mail enhancement"
-    )
     enable_hot_reload: bool = Field(default=True, description="Enable hot reload")
 
     # CORS
@@ -84,7 +70,6 @@ class MindSwarmSettings(BaseSettings):
             "cors_origins": self.cors_origins,
             "openrouter_api_key": self.openrouter_api_key,
             "default_model": self.default_model,
-            "enable_dspy_mail_enhancement": self.enable_dspy_mail_enhancement,
             "enable_hot_reload": self.enable_hot_reload,
         }
 

@@ -8,7 +8,9 @@ class AgentReasoningSignature(dspy.Signature):
 
     # Inputs
     agent_role = dspy.InputField(desc="The agent's role and responsibilities")
-    conversation_history = dspy.InputField(desc="Recent conversation messages")
+    conversation_history = dspy.InputField(
+        desc="Recent conversation messages including tool results"
+    )
     available_tools = dspy.InputField(
         desc="List of available tools and their descriptions"
     )

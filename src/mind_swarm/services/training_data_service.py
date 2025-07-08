@@ -1,5 +1,5 @@
 """
-Training data collection service for DSPy optimization.
+Training data collection service for agent optimization.
 
 This service collects decision-making data from agents (particularly Project Foreman)
 to enable future optimization and improvement of agent behaviors.

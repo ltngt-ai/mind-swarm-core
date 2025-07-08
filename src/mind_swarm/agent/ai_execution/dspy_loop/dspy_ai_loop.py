@@ -30,6 +30,7 @@ class DSPyAILoop(AILoop):
 
         # Extract agent role from context
         self.agent_role = self._extract_agent_role(agent_context)
+        self.agent_type = agent_context.get("agent_type", "unknown")
 
         logger.info("Initialized DSPy AI loop")
 
@@ -176,6 +177,7 @@ class DSPyAILoop(AILoop):
                     messages=messages,
                     tools=tools,
                     current_context=current_context,
+                    agent_type=self.agent_type,
                 )
 
                 logger.debug(f"DSPy result type: {result.get('type')}")

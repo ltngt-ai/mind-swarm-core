@@ -77,13 +77,12 @@ class AgentTypeInfo:
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
-    use_dspy_loop: bool = False  # Whether to use DSPy-based AI loop instead of standard
+    use_dspy_loop: bool = False  # Whether to use DSPy AI loop instead of standard
 
     # Templates
     static_template: str | None = (
         None  # Path to static template (e.g., "agent_types/ui.j2")
     )
-    dspy_static_prompt: dict[str, Any] | None = None  # DSPy static prompt configuration
     dynamic_template: str | None = None  # Path to dynamic template for runtime changes
     dynamic_prompt_tags: list[
         str
@@ -146,7 +145,6 @@ class AgentRegistry:
                         ai_config=agent_data.get("ai_config"),
                         use_dspy_loop=agent_data.get("use_dspy_loop", False),
                         static_template=agent_data.get("static_template"),
-                        dspy_static_prompt=agent_data.get("dspy_static_prompt"),
                         dynamic_template=agent_data.get("dynamic_template"),
                         dynamic_prompt_tags=agent_data.get("dynamic_prompt_tags"),
                         starter_pack=agent_data.get("starter_pack"),
