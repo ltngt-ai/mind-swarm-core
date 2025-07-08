@@ -10,6 +10,8 @@ import dspy
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.core.logging import get_logger
 
+from .base_modules import ComposableReActModule
+from .module_registry import get_dspy_module_registry
 from .modules import MindSwarmReActModule
 
 logger = get_logger(__name__)
@@ -25,14 +27,18 @@ class DSPyAILoop(AILoop):
         # Initialize DSPy if not already configured
         self._ensure_dspy_configured()
 
-        # Create ReAct module
-        self.react_module = MindSwarmReActModule()
-
-        # Extract agent role from context
+        # Extract agent info
         self.agent_role = self._extract_agent_role(agent_context)
         self.agent_type = agent_context.get("agent_type", "unknown")
 
-        logger.info("Initialized DSPy AI loop")
+        # Get module registry and load agent-specific modules
+        self.module_registry = get_dspy_module_registry()
+        self._load_agent_modules()
+
+        # Create ReAct module (composable or standard)
+        self.react_module = self._create_react_module()
+
+        logger.info(f"Initialized DSPy AI loop for {self.agent_type} agent")
 
     def _ensure_dspy_configured(self) -> None:
         """Ensure DSPy is configured with appropriate LM."""
@@ -88,6 +94,70 @@ class DSPyAILoop(AILoop):
 
         # Default role description
         return f"You are a {agent_type} agent in the Mind-Swarm system"
+
+    def _load_agent_modules(self) -> None:
+        """Load agent-specific modules from registry."""
+        # Get runtime paths from settings
+        try:
+            from mind_swarm.core.settings import get_settings
+
+            settings = get_settings()
+            for path in settings.runtime_paths:
+                self.module_registry.add_runtime_path(path)
+        except Exception as e:
+            logger.warning(f"Could not load runtime paths from settings: {e}")
+
+        # Load modules from runtime
+        self.module_registry.load_modules_from_runtime()
+
+    def _create_react_module(self) -> Any:
+        """Create ReAct module with agent-specific components."""
+        # Get modules for this agent type
+        modules = self.module_registry.get_modules_for_agent(self.agent_type)
+
+        if not modules:
+            # Use standard module if no agent-specific modules
+            logger.debug(
+                f"No specific modules for {self.agent_type}, using standard ReAct"
+            )
+            return MindSwarmReActModule()
+
+        # Build composable module
+        logger.info(
+            f"Building composable ReAct with {len(modules)} modules for {self.agent_type}"
+        )
+
+        task_completion_module = None
+        state_transition_module = None
+        response_enhancer_module = None
+
+        # Find specialized modules
+        for module_info in modules:
+            instance = module_info.get_instance()
+
+            # Check module type
+            from .base_modules import (
+                AgentResponseEnhancerModule,
+                AgentStateTransitionModule,
+                AgentTaskCompletionModule,
+            )
+
+            if isinstance(instance, AgentTaskCompletionModule):
+                task_completion_module = instance
+                logger.debug(f"Using task completion module: {module_info.module_id}")
+            elif isinstance(instance, AgentStateTransitionModule):
+                state_transition_module = instance
+                logger.debug(f"Using state transition module: {module_info.module_id}")
+            elif isinstance(instance, AgentResponseEnhancerModule):
+                response_enhancer_module = instance
+                logger.debug(f"Using response enhancer module: {module_info.module_id}")
+
+        # Create composable module
+        return ComposableReActModule(
+            task_completion_module=task_completion_module,
+            state_transition_module=state_transition_module,
+            response_enhancer_module=response_enhancer_module,
+        )
 
     async def process_with_context(
         self,
@@ -384,3 +454,12 @@ class DSPyAILoop(AILoop):
                 "session_total_cost": self.total_cost,
             },
         }
+
+    def _check_module_updates(self) -> None:
+        """Check for module updates and reload if necessary."""
+        updated = self.module_registry.check_for_updates()
+        if updated:
+            logger.info(f"DSPy modules updated: {updated}")
+            # Recreate the ReAct module with updated components
+            self.react_module = self._create_react_module()
+            logger.info(f"Reloaded ReAct module for {self.agent_type} with updates")
