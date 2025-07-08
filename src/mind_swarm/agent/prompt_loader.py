@@ -5,7 +5,9 @@ This module contains functions for loading agent prompts, knowledge packs,
 template variables, and building tool context for agents.
 """
 
+import importlib.util
 import pathlib
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -14,6 +16,115 @@ from mind_swarm.communication.mailbox import make_email_address
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+# Cache for DSPy static prompt generators
+_dspy_prompt_cache: dict[str, tuple[Any, str]] = {}
+
+
+def clear_dspy_prompt_cache(module_path: str | None = None) -> None:
+    """Clear DSPy prompt cache, optionally for a specific module.
+
+    Args:
+        module_path: If provided, only clear cache for this module.
+                    If None, clear entire cache.
+    """
+    global _dspy_prompt_cache
+
+    if module_path:
+        # Clear specific module entries
+        keys_to_remove = [
+            k for k in _dspy_prompt_cache.keys() if k.startswith(f"{module_path}:")
+        ]
+        for key in keys_to_remove:
+            _dspy_prompt_cache.pop(key)
+            logger.info(f"Cleared DSPy cache for {key}")
+    else:
+        # Clear entire cache
+        _dspy_prompt_cache.clear()
+        logger.info("Cleared entire DSPy prompt cache")
+
+
+def load_dspy_static_prompt_generator(
+    module_path: str,
+    config: dict[str, Any] | None = None,
+    runtime_paths: list[Path] | None = None,
+) -> Any:
+    """Load a DSPy static prompt generator module.
+
+    Args:
+        module_path: Python module path (e.g., 'static_prompts.ui.UiStaticPrompt')
+        config: Configuration to pass to the generator
+        runtime_paths: Runtime paths to add to sys.path for module discovery
+
+    Returns:
+        Instance of the DSPy static prompt generator
+
+    Raises:
+        ImportError: If module cannot be loaded
+        AttributeError: If class not found in module
+    """
+    # Ensure DSPy is configured before loading generators
+    try:
+        # Check if DSPy is already configured
+        import dspy
+
+        from mind_swarm.dspy_integration.adapters.openrouter import OpenRouterAdapter
+        from mind_swarm.dspy_integration.core.config import DSPyConfig
+
+        try:
+            if dspy.settings.lm is None:
+                # Configure DSPy using Mind-Swarm's system
+                dspy_config = DSPyConfig()
+                adapter = OpenRouterAdapter(dspy_config)
+                adapter.configure()
+                logger.info("Configured DSPy for static prompt generation")
+        except Exception:
+            # Configure DSPy using Mind-Swarm's system
+            dspy_config = DSPyConfig()
+            adapter = OpenRouterAdapter(dspy_config)
+            adapter.configure()
+            logger.info("Configured DSPy for static prompt generation")
+    except Exception as e:
+        logger.error(f"Failed to configure DSPy: {e}")
+        raise RuntimeError(
+            f"DSPy must be configured before using DSPy static prompts: {e}"
+        ) from e
+
+    # Add runtime paths to sys.path if provided
+    if runtime_paths:
+        for path in runtime_paths:
+            path_str = str(path.resolve())
+            if path_str not in sys.path:
+                sys.path.insert(0, path_str)
+                logger.debug(f"Added {path_str} to sys.path for DSPy module loading")
+
+    # Parse module path
+    parts = module_path.split(".")
+    module_name = ".".join(parts[:-1])
+    class_name = parts[-1]
+
+    try:
+        # Import the module
+        module = importlib.import_module(module_name)
+
+        # Get the class
+        generator_class = getattr(module, class_name)
+
+        # Instantiate with config
+        generator = generator_class(config)
+
+        logger.info(f"Successfully loaded DSPy prompt generator: {module_path}")
+        return generator
+
+    except ImportError as e:
+        logger.error(f"Failed to import DSPy module {module_name}: {e}")
+        raise
+    except AttributeError as e:
+        logger.error(f"Class {class_name} not found in module {module_name}: {e}")
+        raise
+    except Exception as e:
+        logger.error(f"Error instantiating DSPy generator {module_path}: {e}")
+        raise
 
 
 def prepare_template_vars(
@@ -406,11 +517,131 @@ async def load_agent_prompt(
     complete_vars["project_rules"] = project_rules
     complete_vars["task_rules"] = task_rules
 
-    # Check if agent has static_template defined
+    # Check if agent should use DSPy static prompt generation
+    logger.debug(
+        f"Checking for DSPy config in agent_info: {hasattr(agent_info, 'dspy_static_prompt')}"
+    )
+    if hasattr(agent_info, "dspy_static_prompt"):
+        logger.debug(f"dspy_static_prompt value: {agent_info.dspy_static_prompt}")
+
+    if hasattr(agent_info, "dspy_static_prompt") and agent_info.dspy_static_prompt:
+        logger.info(f"Using DSPy static prompt for agent type {agent_info.agent_type}")
+
+        dspy_config = agent_info.dspy_static_prompt
+        module_path = dspy_config.get("module")
+        version = dspy_config.get("version", "1.0")
+        generator_config = dspy_config.get("config", {})
+
+        if not module_path:
+            raise ValueError("dspy_static_prompt.module is required")
+
+        # Check cache
+        cache_key = f"{module_path}:{version}"
+        if cache_key in _dspy_prompt_cache:
+            generator, cached_version = _dspy_prompt_cache[cache_key]
+            if cached_version == version:
+                logger.debug(f"Using cached DSPy generator for {module_path}")
+            else:
+                # Version changed, reload
+                logger.info(f"DSPy generator version changed, reloading {module_path}")
+                _dspy_prompt_cache.pop(cache_key)
+                generator = None
+        else:
+            generator = None
+
+        # Load generator if not cached
+        if generator is None:
+            runtime_paths = config.get("runtime_paths", []) if config else []
+            runtime_paths = [
+                Path(p) if isinstance(p, str) else p for p in runtime_paths
+            ]
+
+            generator = load_dspy_static_prompt_generator(
+                module_path, generator_config, runtime_paths
+            )
+            _dspy_prompt_cache[cache_key] = (generator, version)
+
+        # Build tools array from tool_sets first (needed for DSPy generation)
+        tools, tool_instructions, tool_knowledge_pack_ids = build_tool_context(
+            agent_info, tool_registry
+        )
+        complete_vars["tools"] = tools
+        complete_vars["tool_instructions"] = tool_instructions
+
+        # Load tool knowledge packs (same as below)
+        if tool_knowledge_pack_ids:
+            try:
+                from mind_swarm.services.knowledge_pack_service import (
+                    get_knowledge_pack_service,
+                )
+
+                service = get_knowledge_pack_service()
+
+                # Add section header for tool knowledge
+                header = "\n" + "#" * 80 + "\n# TOOL KNOWLEDGE\n" + "#" * 80
+                knowledge_packs.append(header)
+
+                missing_packs = []
+                for pack_info in tool_knowledge_pack_ids:
+                    pack_id, tool_name = pack_info
+
+                    try:
+                        pack = service.load_pack(pack_id)
+                        if pack:
+                            knowledge_packs.append(pack.to_prompt_content())
+                            logger.info(
+                                f"Loaded tool knowledge pack '{pack_id}' for agent {agent_id}"
+                            )
+                        else:
+                            missing_packs.append((pack_id, tool_name))
+                    except Exception as e:
+                        logger.error(
+                            f"❌ Failed to load tool knowledge pack '{pack_id}' for tool '{tool_name}': {e}"
+                        )
+
+                # Report all missing packs at once
+                if missing_packs:
+                    logger.error(
+                        f"❌ Missing knowledge packs for {len(missing_packs)} tools:"
+                    )
+                    for pack_id, tool_name in missing_packs:
+                        logger.error(
+                            f"   - Tool '{tool_name}' references non-existent pack '{pack_id}'"
+                        )
+                    logger.error(
+                        "   Check tool YAML files and ensure knowledge_pack references are correct"
+                    )
+            except Exception as e:
+                logger.warning(f"Could not load tool knowledge packs: {e}")
+
+        # Add knowledge packs to complete_vars for DSPy generator
+        complete_vars["knowledge_packs"] = knowledge_packs
+
+        # Generate the static prompt using DSPy
+        try:
+            prompt = generator.generate_static_prompt(agent_info, complete_vars)
+            logger.info(f"Generated DSPy static prompt for {agent_info.agent_type}")
+            return str(prompt)
+        except Exception as e:
+            import traceback
+
+            logger.error(f"Failed to generate DSPy static prompt: {e}")
+            logger.error(f"Traceback: {traceback.format_exc()}")
+            # Fall back to static template if available
+            if hasattr(agent_info, "static_template") and agent_info.static_template:
+                logger.warning(
+                    f"Falling back to static template for {agent_info.agent_type}"
+                )
+            else:
+                raise RuntimeError(
+                    f"Failed to generate prompt with DSPy and no fallback template: {e}"
+                ) from e
+
+    # Check if agent has static_template defined (original flow)
     if not hasattr(agent_info, "static_template") or not agent_info.static_template:
         # This shouldn't happen in normal operation
         logger.warning(
-            f"Agent type {agent_info.agent_type} has no static_template defined"
+            f"Agent type {agent_info.agent_type} has no static_template or dspy_static_prompt defined"
         )
         return ""
 
@@ -503,7 +734,7 @@ async def load_agent_prompt(
             template_name=template_name,
             context=complete_vars,
         )
-        return prompt
+        return str(prompt)
     except Exception as e:
         logger.error(f"Failed to render template {agent_info.static_template}: {e}")
         raise RuntimeError(

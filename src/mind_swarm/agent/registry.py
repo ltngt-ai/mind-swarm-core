@@ -82,6 +82,7 @@ class AgentTypeInfo:
     static_template: str | None = (
         None  # Path to static template (e.g., "agent_types/ui.j2")
     )
+    dspy_static_prompt: dict[str, Any] | None = None  # DSPy static prompt configuration
     dynamic_template: str | None = None  # Path to dynamic template for runtime changes
     dynamic_prompt_tags: list[
         str
@@ -143,6 +144,7 @@ class AgentRegistry:
                         deny_tags=agent_data.get("deny_tags", []),
                         ai_config=agent_data.get("ai_config"),
                         static_template=agent_data.get("static_template"),
+                        dspy_static_prompt=agent_data.get("dspy_static_prompt"),
                         dynamic_template=agent_data.get("dynamic_template"),
                         dynamic_prompt_tags=agent_data.get("dynamic_prompt_tags"),
                         starter_pack=agent_data.get("starter_pack"),

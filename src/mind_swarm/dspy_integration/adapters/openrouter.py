@@ -54,12 +54,8 @@ class OpenRouterAdapter:
             temperature=kwargs.get("temperature", 0.7),
         )
 
-        # Configure DSPy settings
-        dspy.configure(
-            lm=self._lm,
-            trace=kwargs.get("trace", self.config.trace_enabled),
-            cache=kwargs.get("cache", True),
-        )
+        # Configure DSPy settings - just pass the LM
+        dspy.configure(lm=self._lm)
 
         self._configured = True
         logger.info(f"Configured DSPy with OpenRouter model: {self.config.model_name}")

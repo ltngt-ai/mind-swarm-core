@@ -16,7 +16,7 @@ class DSPyConfig(BaseSettings):
     )
 
     model_name: str = Field(
-        default="google/gemini-2.0-flash-001",
+        default="openai/gpt-4o-mini",
         description="Model name to use for DSPy operations",
     )
 
