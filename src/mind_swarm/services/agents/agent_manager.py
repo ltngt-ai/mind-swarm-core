@@ -203,6 +203,10 @@ class AgentManager:
         # Create AI loop with template_vars for context
         # Pass use_dspy_loop flag and agent_type in template_vars
         logger.info(f"Agent {agent_id} use_dspy_loop: {agent_info.use_dspy_loop}")
+        logger.info(f"Agent {agent_id} use_mbrain: {agent_info.use_mbrain}")
+        logger.info(
+            f"Agent {agent_id} has mbrain_config: {agent_info.mbrain_config is not None}"
+        )
         if template_vars is None:
             template_vars = {}
         template_vars["agent_type"] = agent_type
@@ -222,15 +226,148 @@ class AgentManager:
         system_prompt = context.get_system_prompt() or ""
         agent_config = create_agent_config(agent_info, system_prompt, ai_loop)
 
-        # Create the agent
+        # Create the agent (M-Brain or regular)
         runtime_paths = self.config.get("runtime_paths", [])
-        agent = Agent(
-            config=agent_config,
-            context=context,
-            ai_loop=ai_loop,
-            agent_registry_info=agent_info,
-            runtime_paths=runtime_paths,
-        )
+
+        if agent_info.use_mbrain and agent_info.mbrain_config:
+            # Create M-Brain agent
+            try:
+                from mind_swarm.agent.mbrain import (
+                    BrainDSPyAILoop,
+                    BrainRole,
+                    MBrainAgent,
+                    MBrainConfig,
+                    create_brain_pipeline_from_config,
+                )
+            except ImportError as e:
+                logger.error(f"Failed to import M-Brain modules: {e}")
+                logger.error(f"Import error details: {e.__class__.__name__}: {str(e)}")
+                import traceback
+
+                logger.error(f"Traceback: {traceback.format_exc()}")
+                raise
+
+            # Parse M-Brain config
+            logger.info(f"Parsing mbrain_config: {agent_info.mbrain_config}")
+
+            # First create brain configs
+            brain_configs = {}
+            brain_ai_loops = {}
+
+            for brain_name, brain_cfg in agent_info.mbrain_config.get(
+                "brains", {}
+            ).items():
+                # Create brain config
+                from mind_swarm.agent.mbrain import BrainConfig
+
+                brain_config = BrainConfig(
+                    role=BrainRole(brain_cfg["role"]),
+                    model_id=brain_cfg.get(
+                        "model_id", agent_info.ai_config.get("model", "gpt-3.5-turbo")
+                    ),
+                    temperature=brain_cfg.get("temperature", 0.7),
+                    max_context_tokens=brain_cfg.get("max_context_tokens", 32000),
+                    pipeline_type=brain_cfg.get("pipeline_type", "standard"),
+                    wake_priority=brain_cfg.get("wake_priority", 50),
+                    shares_monologue=brain_cfg.get("shares_monologue", False),
+                    can_wake_others=brain_cfg.get("can_wake_others", False),
+                )
+                brain_configs[brain_config.role] = brain_config
+
+                # Create pipeline for this brain
+                if "pipeline" in brain_cfg:
+                    pipeline_config = {
+                        "role": brain_cfg["role"],
+                        "modules": brain_cfg["pipeline"].get("modules", []),
+                        "include_standard": brain_cfg["pipeline"].get(
+                            "include_standard", []
+                        ),
+                    }
+                    pipeline = create_brain_pipeline_from_config(pipeline_config)
+                else:
+                    # Use default pipeline for role
+                    from mind_swarm.agent.mbrain import create_brain_pipeline
+
+                    pipeline = create_brain_pipeline(brain_config.role)
+
+                # Create AI config for this brain
+                import os
+
+                from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
+
+                # Get API key based on provider
+                provider = brain_cfg.get("provider", "openai")
+                if provider == "openai":
+                    api_key = os.environ.get("OPENAI_API_KEY", "")
+                elif provider == "anthropic":
+                    api_key = os.environ.get("ANTHROPIC_API_KEY", "")
+                elif provider == "google":
+                    api_key = os.environ.get(
+                        "GOOGLE_API_KEY", os.environ.get("OPENROUTER_API_KEY", "")
+                    )
+                else:
+                    api_key = os.environ.get("OPENROUTER_API_KEY", "")
+
+                brain_ai_config = AIExecutionConfig(
+                    provider=provider,
+                    model_id=brain_config.model_id,
+                    temperature=brain_config.temperature,
+                    max_tokens=brain_cfg.get("max_tokens", 2000),
+                    api_key=api_key,
+                )
+
+                # Create AI loop for this brain
+                brain_context = {
+                    "agent_id": agent_id,
+                    "brain_role": brain_config.role.value,
+                    "project_id": project_id,
+                    "agent_type": agent_type,
+                }
+                # Add template vars to brain context
+                if template_vars:
+                    brain_context.update(template_vars)
+
+                brain_ai_loop = BrainDSPyAILoop(
+                    config=brain_ai_config,
+                    ai_service=None,  # Will be set by the AI loop internally
+                    agent_context=brain_context,
+                    pipeline=pipeline,
+                )
+                brain_ai_loops[brain_config.role] = brain_ai_loop
+
+            # Now create MBrainConfig with all brain configs
+            mbrain_config = MBrainConfig(
+                brains=brain_configs,
+                max_feedback_loops=agent_info.mbrain_config.get(
+                    "max_feedback_loops", 3
+                ),
+                share_narrative_log=agent_info.mbrain_config.get(
+                    "share_narrative_log", True
+                ),
+                memory_size_limit=agent_info.mbrain_config.get("memory_size_limit", 10),
+            )
+
+            # Create M-Brain agent
+            agent = MBrainAgent(
+                config=agent_config,
+                context=context,
+                mbrain_config=mbrain_config,
+                brain_ai_loops=brain_ai_loops,
+                agent_registry_info=agent_info,
+                runtime_paths=runtime_paths,
+            )
+            logger.info(
+                f"Created M-Brain agent {agent_id} with {len(brain_ai_loops)} brains"
+            )
+        else:
+            # Create regular agent
+            agent = Agent(
+                config=agent_config,
+                context=context,
+                ai_loop=ai_loop,
+                agent_registry_info=agent_info,
+                runtime_paths=runtime_paths,
+            )
 
         # Set mailbox service for dynamic prompt updates
         agent.set_mailbox_service(self.mailbox)

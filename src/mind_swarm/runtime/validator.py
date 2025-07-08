@@ -229,22 +229,39 @@ class ComponentValidator:
         self, agent_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform agent-specific validation."""
-        # Check system prompt length
-        system_prompt = agent_data.get("system_prompt", "")
-        if len(system_prompt) < 50:
-            warnings.append(
-                "System prompt is very short, agent may not function properly"
-            )
+        # For agent_types, check that all fields can be loaded into AgentTypeInfo
+        # This helps catch schema/dataclass mismatches
 
-        # Check tool references
-        tools = agent_data.get("tools", [])
-        if len(tools) == 0:
-            warnings.append("Agent has no tools configured")
+        from mind_swarm.agent.registry import AgentTypeInfo
 
-        # Check for required metadata
-        metadata = agent_data.get("metadata", {})
-        if "author" not in metadata:
-            warnings.append("Agent metadata missing 'author' field")
+        # Get all field names from AgentTypeInfo
+        agent_type_fields = {
+            field.name for field in AgentTypeInfo.__dataclass_fields__.values()
+        }
+
+        # Add special fields that are allowed in YAML but not in dataclass
+        allowed_extra_fields = {
+            "_source_path",
+            "_component_type",
+            "template_vars",
+            "deny_tags",
+            "name",
+            "knowledge_packs",
+            "wake_interval",
+            "priority",
+            "protected",
+        }
+        all_allowed_fields = agent_type_fields | allowed_extra_fields
+
+        # Check for unknown fields
+        for field in agent_data.keys():
+            if field not in all_allowed_fields:
+                errors.append(
+                    f"Unknown field '{field}' - not defined in AgentTypeInfo dataclass. "
+                    f"If this is a new field, update both AgentTypeInfo and the schema."
+                )
+                logger.error(f"Unknown field in agent type: {field}")
+                logger.error(f"Allowed fields: {sorted(all_allowed_fields)}")
 
     def _validate_tool(
         self, tool_data: dict[str, Any], errors: list[str], warnings: list[str]
