@@ -135,9 +135,7 @@ class AILoopFactory:
         context_dict = dict(agent_context)
 
         # Check if we should use DSPy AI loop
-        use_dspy = (
-            additional_context and additional_context.get("use_dspy_loop") == "true"
-        )
+        use_dspy = bool(additional_context and additional_context.get("use_dspy_loop"))
         logger.info(f"AILoopFactory - additional_context: {additional_context}")
         logger.info(f"AILoopFactory - use_dspy: {use_dspy}")
 
