@@ -39,6 +39,11 @@ class ComposableDSPyAILoop(AILoop):
         self.agent_role = self._extract_agent_role(agent_context)
         self.agent_type = agent_context.get("agent_type", "unknown")
         logger.info(f"ComposableDSPyAILoop initialized for {self.agent_type} agent")
+        logger.debug(
+            f"Agent role: {self.agent_role[:200]}..."
+            if len(self.agent_role) > 200
+            else f"Agent role: {self.agent_role}"
+        )
 
         # Initialize pipeline
         self.pipeline = self._create_pipeline()
@@ -242,6 +247,7 @@ class ComposableDSPyAILoop(AILoop):
                     "current_task", "Process user request"
                 ),
                 "agent_role": self.agent_role,
+                "system_prompt": self.agent_context.get("system_prompt", ""),
             },
         )
 
@@ -299,6 +305,12 @@ class ComposableDSPyAILoop(AILoop):
 
             # If no progress was made, stop
             logger.warning("No progress made in pipeline iteration")
+            logger.debug(f"State after iteration {iteration}:")
+            logger.debug(f"  - has_response: {state.has_response()}")
+            logger.debug(f"  - has_selected_tools: {state.has_selected_tools()}")
+            logger.debug(f"  - extracted_info: {state.extracted_info}")
+            logger.debug(f"  - reasoning_context: {state.reasoning_context}")
+            logger.debug(f"  - tool_selection_hints: {state.tool_selection_hints}")
             break
 
         # Handle case where no response was generated
