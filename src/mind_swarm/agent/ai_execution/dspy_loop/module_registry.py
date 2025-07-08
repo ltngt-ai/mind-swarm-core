@@ -7,13 +7,16 @@ enabling agent-specific behavior extensions.
 import importlib.util
 import sys
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 import dspy
 
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
+
+if TYPE_CHECKING:
+    pass
 
 
 class DSPyModuleInfo:
@@ -80,6 +83,7 @@ class DSPyModuleRegistry:
             sys_path_added = True
 
         try:
+            # Load modules from root directory
             for module_file in directory.glob("*.py"):
                 if module_file.name.startswith("_"):
                     continue  # Skip private files
@@ -88,6 +92,21 @@ class DSPyModuleRegistry:
                     self._load_module_file(module_file)
                 except Exception as e:
                     logger.error(f"Failed to load module {module_file}: {e}")
+
+            # Load composable modules from subdirectory
+            composable_dir = directory / "composable"
+            if composable_dir.exists() and composable_dir.is_dir():
+                logger.info(f"Loading composable modules from {composable_dir}")
+                for module_file in composable_dir.glob("*.py"):
+                    if module_file.name.startswith("_"):
+                        continue
+
+                    try:
+                        self._load_composable_module_file(module_file)
+                    except Exception as e:
+                        logger.error(
+                            f"Failed to load composable module {module_file}: {e}"
+                        )
 
         finally:
             # Clean up sys.path
@@ -206,7 +225,11 @@ class DSPyModuleRegistry:
                 if current_mtime > last_mtime:
                     logger.info(f"Detected change in {file_path}, reloading...")
                     try:
-                        self._load_module_file(file_path)
+                        # Check if it's a composable module
+                        if "composable" in str(file_path):
+                            self._load_composable_module_file(file_path)
+                        else:
+                            self._load_module_file(file_path)
                         self._file_watchers[file_path] = current_mtime
                         updated_modules.append(file_path.stem)
                     except Exception as e:
@@ -218,6 +241,58 @@ class DSPyModuleRegistry:
                 # TODO: Remove module from registry
 
         return updated_modules
+
+    def _load_composable_module_file(self, file_path: Path) -> None:
+        """Load a composable module file."""
+        module_name = file_path.stem
+        spec = importlib.util.spec_from_file_location(
+            f"dspy_modules.composable.{module_name}", file_path
+        )
+        if spec and spec.loader:
+            module = importlib.util.module_from_spec(spec)
+            sys.modules[f"dspy_modules.composable.{module_name}"] = module
+            spec.loader.exec_module(module)
+
+            # Look for classes that inherit from ComposableModule
+            import inspect
+
+            for name, obj in inspect.getmembers(module, inspect.isclass):
+                # Skip imported classes
+                if obj.__module__ != module.__name__:
+                    continue
+
+                # Check if it's a ComposableModule subclass
+                try:
+                    from .composable_module import ComposableModule
+
+                    if issubclass(obj, ComposableModule) and obj != ComposableModule:
+                        # Create module info from class attributes
+                        module_id = getattr(obj, "module_id", name.lower())
+                        agent_types = getattr(obj, "agent_types", [])
+                        priority = getattr(obj, "priority", 0)
+
+                        module_info = DSPyModuleInfo(
+                            module_id=module_id,
+                            module_class=obj,
+                            agent_types=agent_types,
+                            priority=priority,
+                            source_path=file_path,
+                            metadata={
+                                "module_type": getattr(obj, "module_type", "unknown"),
+                                "description": getattr(obj, "module_description", ""),
+                                "composable": True,
+                            },
+                        )
+
+                        self.register_module(module_info)
+                        logger.info(
+                            f"Loaded composable module '{module_id}' for agents: {agent_types}"
+                        )
+                except ImportError:
+                    pass  # ComposableModule not available
+
+            # Track file for hot reload
+            self._file_watchers[file_path] = file_path.stat().st_mtime
 
 
 # Global registry instance
