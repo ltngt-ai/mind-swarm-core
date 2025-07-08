@@ -377,18 +377,16 @@ class DSPyAILoop(AILoop):
                     context_provider.store_message(assistant_msg)
                     messages.append(assistant_msg)
 
-                    # Log to narrative
+                    # Log to narrative (content already logged by DSPy response generation)
                     if self.agent_context.get("narrative_logger"):
-                        self.agent_context["narrative_logger"].log_agent_monologue(
-                            self.agent_context.get("agent_id", "unknown"), content
-                        )
+                        # Only log the state choice, not the content again
                         self.agent_context["narrative_logger"]._write_line(
                             self.agent_context.get("agent_id", "unknown"),
                             f"\n🏷️ Agent chose state: {state}",
                             None,
                         )
 
-                    final_response = content
+                    final_response = content_with_state  # Return full response with state
                     agent_state = state
 
                 elif result["type"] == "continue":
