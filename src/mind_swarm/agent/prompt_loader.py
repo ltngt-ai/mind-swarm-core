@@ -503,7 +503,7 @@ async def load_agent_prompt(
             template_name=template_name,
             context=complete_vars,
         )
-        return prompt
+        return str(prompt)
     except Exception as e:
         logger.error(f"Failed to render template {agent_info.static_template}: {e}")
         raise RuntimeError(

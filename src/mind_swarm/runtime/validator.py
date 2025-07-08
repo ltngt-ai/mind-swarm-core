@@ -100,6 +100,7 @@ class ComponentValidator:
                 "static_template": {"type": "string"},
                 "dynamic_template": {"type": "string"},
                 "starter_pack": {"type": "string"},
+                "use_dspy_loop": {"type": "boolean", "default": False},
                 "context_management": {"type": "object"},
                 "metadata": {"type": "object"},
             },

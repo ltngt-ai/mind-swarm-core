@@ -77,6 +77,7 @@ class AgentTypeInfo:
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
+    use_dspy_loop: bool = False  # Whether to use DSPy AI loop instead of standard
 
     # Templates
     static_template: str | None = (
@@ -142,6 +143,7 @@ class AgentRegistry:
                         tags=agent_data.get("tags"),
                         deny_tags=agent_data.get("deny_tags", []),
                         ai_config=agent_data.get("ai_config"),
+                        use_dspy_loop=agent_data.get("use_dspy_loop", False),
                         static_template=agent_data.get("static_template"),
                         dynamic_template=agent_data.get("dynamic_template"),
                         dynamic_prompt_tags=agent_data.get("dynamic_prompt_tags"),
