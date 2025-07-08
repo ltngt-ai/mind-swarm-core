@@ -133,10 +133,26 @@ class DSPyAILoop(AILoop):
 
         # Log available tools to narrative (only once)
         if self.agent_context.get("narrative_logger"):
-            tool_names = [t.get("name", "unknown") for t in tools]
+            # Debug: log first tool structure
+            if tools and len(tools) > 0:
+                logger.debug(f"First tool structure: {tools[0]}")
+
+            # Tools might be in OpenAI format with function.name or have id field
+            tool_names = []
+            for t in tools:
+                if isinstance(t, dict):
+                    if "function" in t and "name" in t["function"]:
+                        tool_names.append(t["function"]["name"])
+                    elif "id" in t:
+                        tool_names.append(t["id"])
+                    elif "name" in t:
+                        tool_names.append(t["name"])
+                    else:
+                        tool_names.append("unknown")
+
             self.agent_context["narrative_logger"]._write_line(
                 self.agent_context.get("agent_id", "unknown"),
-                f"🔨 Available tools: {', '.join(tool_names)}",
+                f"🔨 Available tools ({len(tools)}): {', '.join(tool_names)}",
                 None,
             )
 

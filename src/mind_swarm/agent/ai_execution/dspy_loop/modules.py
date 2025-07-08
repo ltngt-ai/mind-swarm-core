@@ -242,7 +242,8 @@ class MindSwarmReActModule(dspy.Module):
         """Format tools for DSPy processing."""
         formatted = []
         for tool in tools:
-            name = tool.get("name", "unknown")
+            # Tools use 'id' field, not 'name'
+            name = tool.get("id", tool.get("name", "unknown"))
             desc = tool.get("description", "No description")
             params = tool.get("parameters", {})
 
