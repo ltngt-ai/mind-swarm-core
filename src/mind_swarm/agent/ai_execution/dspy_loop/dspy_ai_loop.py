@@ -104,6 +104,9 @@ class DSPyAILoop(AILoop):
             f"DSPy AI Loop: Processing message: {message[:100] if message else '(empty)'}..."
         )
 
+        # Always ensure DSPy is configured with the agent's model before processing
+        self._ensure_dspy_configured()
+
         # Get conversation history
         messages = await context_provider.retrieve_messages()
 
