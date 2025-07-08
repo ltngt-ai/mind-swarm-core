@@ -63,14 +63,15 @@ class ComposableDSPyAILoop(AILoop):
         logger.info(f"Configuring DSPy with model: {provider}/{model_id}")
 
         # DSPy uses LiteLLM under the hood, so we need to format the model string
-        # as "provider/model" for most providers
-        if provider == "openai":
+        # according to LiteLLM's expectations
+        if provider == "openrouter":
+            # For OpenRouter, we need to prefix with "openrouter/"
+            # even though the model_id already has provider/model format
+            model_string = f"openrouter/{model_id}"
+        elif provider == "openai":
             model_string = f"openai/{model_id}"
         elif provider == "anthropic":
             model_string = f"anthropic/{model_id}"
-        elif provider == "openrouter":
-            # OpenRouter models are already prefixed
-            model_string = model_id
         else:
             # For other providers, assume they follow the provider/model format
             model_string = f"{provider}/{model_id}"
