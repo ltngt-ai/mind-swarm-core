@@ -275,22 +275,27 @@ def setup_dspy_integration() -> None:
     This function should be called during Mind-Swarm initialization
     to enable DSPy optimizations.
     """
-    from .adapters.openrouter import OpenRouterAdapter
+    import traceback
+
+    logger.info("setup_dspy_integration called from:")
+    logger.info("".join(traceback.format_stack()))
+
     from .utils.hot_reload import get_hot_reload_manager
 
     try:
         # Configure DSPy
         config = DSPyConfig()
         if config.agent_optimization_enabled:
-            adapter = OpenRouterAdapter(config)
-            adapter.configure()
+            # Don't configure globally - let each agent configure with its own model
+            # Previously: adapter = OpenRouterAdapter(config); adapter.configure()
+            logger.info(
+                "DSPy integration initialized (global configuration skipped, agents will configure individually)"
+            )
 
             # Start hot-reload if enabled
             if config.enable_hot_reload:
                 get_hot_reload_manager()  # Initialize the manager
                 logger.info("DSPy hot-reload manager started")
-
-            logger.info("DSPy integration initialized successfully")
 
     except Exception as e:
         logger.error(f"Failed to initialize DSPy integration: {e}")

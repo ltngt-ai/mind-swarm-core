@@ -30,6 +30,11 @@ class OpenRouterAdapter:
         Args:
             **kwargs: Override configuration parameters
         """
+        import traceback
+
+        logger.info("OpenRouterAdapter.configure called from:")
+        logger.info("".join(traceback.format_stack()))
+
         # Get API key from config or environment
         api_key = (
             kwargs.get("api_key")
@@ -40,11 +45,12 @@ class OpenRouterAdapter:
             raise ValueError("OpenRouter API key not found in config or environment")
 
         # Create LM client for OpenRouter
-        # OpenRouter uses OpenAI-compatible endpoints, so we use the openai/ prefix
         model_name = kwargs.get("model", self.config.model_name)
-        # Ensure model name has openai/ prefix for OpenRouter
-        if not model_name.startswith("openai/") and "/" not in model_name:
-            model_name = f"openai/{model_name}"
+        # OpenRouter models already have provider prefixes (e.g., google/, anthropic/, openai/)
+        # Don't add any prefix - use the model name as-is
+        logger.info(
+            f"OpenRouterAdapter using model: {model_name} (from kwargs: {kwargs.get('model')}, config default: {self.config.model_name})"
+        )
 
         self._lm = dspy.LM(
             model=model_name,
@@ -58,7 +64,7 @@ class OpenRouterAdapter:
         dspy.configure(lm=self._lm)
 
         self._configured = True
-        logger.info(f"Configured DSPy with OpenRouter model: {self.config.model_name}")
+        logger.info(f"Configured DSPy with OpenRouter model: {model_name}")
 
     def get_language_model(self) -> Any:
         """Get the configured language model instance.
