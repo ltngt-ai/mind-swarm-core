@@ -131,6 +131,15 @@ class DSPyAILoop(AILoop):
 
         logger.debug("Starting DSPy ReAct loop...")
 
+        # Log available tools to narrative (only once)
+        if self.agent_context.get("narrative_logger"):
+            tool_names = [t.get("name", "unknown") for t in tools]
+            self.agent_context["narrative_logger"]._write_line(
+                self.agent_context.get("agent_id", "unknown"),
+                f"🔨 Available tools: {', '.join(tool_names)}",
+                None,
+            )
+
         while agent_state != "WAIT_FOR_MAIL" and iteration < max_iterations:
             iteration += 1
             logger.debug(f"\n--- DSPy ITERATION {iteration} ---")
@@ -156,6 +165,16 @@ class DSPyAILoop(AILoop):
                 logger.debug(f"DSPy result type: {result.get('type')}")
                 logger.debug(f"DSPy reasoning: {result.get('reasoning', '')[:200]}...")
 
+                # Log detailed DSPy reasoning to narrative
+                if self.agent_context.get("narrative_logger") and result.get(
+                    "reasoning"
+                ):
+                    self.agent_context["narrative_logger"]._write_line(
+                        self.agent_context.get("agent_id", "unknown"),
+                        f"\n🤔 DSPy Reasoning:\n{result.get('reasoning', 'No reasoning provided')}",
+                        None,
+                    )
+
                 # Track approximate token usage (rough estimate)
                 reasoning_tokens = len(result.get("reasoning", "")) // 4
                 iteration_tokens += reasoning_tokens
@@ -166,6 +185,22 @@ class DSPyAILoop(AILoop):
                     # Execute tool calls
                     tool_calls = result["tool_calls"]
                     logger.debug(f"Got {len(tool_calls)} tool calls from DSPy")
+
+                    # Log tool selection to narrative
+                    if self.agent_context.get("narrative_logger") and tool_calls:
+                        for tc in tool_calls:
+                            tool_name = tc.get("function", {}).get("name", "unknown")
+                            tool_args = tc.get("function", {}).get("arguments", "{}")
+                            self.agent_context["narrative_logger"]._write_line(
+                                self.agent_context.get("agent_id", "unknown"),
+                                f"🔧 DSPy selected tool: {tool_name}",
+                                None,
+                            )
+                            self.agent_context["narrative_logger"]._write_line(
+                                self.agent_context.get("agent_id", "unknown"),
+                                f"   Arguments: {tool_args}",
+                                None,
+                            )
 
                     # Store assistant message with tool calls
                     assistant_msg = {"role": "assistant", "tool_calls": tool_calls}
@@ -235,6 +270,14 @@ class DSPyAILoop(AILoop):
                     logger.debug(f"Got response from DSPy, length: {len(content)}")
                     logger.debug(f"State from DSPy: {state}")
 
+                    # Log response generation to narrative
+                    if self.agent_context.get("narrative_logger"):
+                        self.agent_context["narrative_logger"]._write_line(
+                            self.agent_context.get("agent_id", "unknown"),
+                            f"📝 DSPy generated response (state: {state})",
+                            None,
+                        )
+
                     # Add state marker to response
                     content_with_state = f"{content}\n\n~~__ AGENT_STATE: {state} __~~"
 
@@ -261,6 +304,14 @@ class DSPyAILoop(AILoop):
                     # Need more processing
                     logger.debug("DSPy requests continuation")
                     agent_state = "CONTINUE"
+
+                    # Log continuation to narrative
+                    if self.agent_context.get("narrative_logger"):
+                        self.agent_context["narrative_logger"]._write_line(
+                            self.agent_context.get("agent_id", "unknown"),
+                            "🔄 DSPy requests continuation (needs more information)",
+                            None,
+                        )
 
                     # Add a system message to provide guidance
                     system_msg = {
