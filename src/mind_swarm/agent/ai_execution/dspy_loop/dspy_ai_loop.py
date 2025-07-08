@@ -1,0 +1,289 @@
+"""DSPy-based AI loop implementation."""
+
+import json
+import re
+from collections.abc import Callable
+from typing import Any
+
+import dspy
+
+from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.core.logging import get_logger
+from mind_swarm.dspy_integration.adapters.openrouter import OpenRouterAdapter
+from mind_swarm.dspy_integration.core.config import DSPyConfig
+
+from .modules import MindSwarmReActModule
+
+logger = get_logger(__name__)
+
+
+class DSPyAILoop(AILoop):
+    """AI loop implementation using DSPy ReAct modules."""
+
+    def __init__(self, config: Any, ai_service: Any, agent_context: dict[str, Any]):
+        """Initialize DSPy AI loop."""
+        super().__init__(config, ai_service, agent_context)
+
+        # Initialize DSPy if not already configured
+        self._ensure_dspy_configured()
+
+        # Create ReAct module
+        self.react_module = MindSwarmReActModule()
+
+        # Extract agent role from context
+        self.agent_role = self._extract_agent_role(agent_context)
+
+        logger.info("Initialized DSPy AI loop")
+
+    def _ensure_dspy_configured(self) -> None:
+        """Ensure DSPy is configured with appropriate LM."""
+        try:
+            if dspy.settings.lm is None:
+                dspy_config = DSPyConfig()
+                adapter = OpenRouterAdapter(dspy_config)
+                adapter.configure()
+                logger.info("Configured DSPy for AI loop")
+        except Exception as e:
+            logger.error(f"Failed to configure DSPy: {e}")
+            raise RuntimeError(f"DSPy must be configured for DSPyAILoop: {e}") from e
+
+    def _extract_agent_role(self, agent_context: dict[str, Any]) -> str:
+        """Extract agent role description from context."""
+        # Try to get from system prompt or agent type
+        system_prompt = agent_context.get("system_prompt", "")
+        agent_type = agent_context.get("agent_type", "agent")
+
+        # Extract role section from system prompt if available
+        role_match = re.search(
+            r"## YOUR ROLE.*?\n(.*?)(?=##|\Z)", system_prompt, re.DOTALL
+        )
+        if role_match:
+            return role_match.group(1).strip()
+
+        # Default role description
+        return f"You are a {agent_type} agent in the Mind-Swarm system"
+
+    async def process_with_context(
+        self,
+        message: str,
+        context_provider: Any,
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        store_messages: bool = True,
+        response_format: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Process a message using DSPy ReAct loop."""
+
+        logger.debug(
+            f"DSPy AI Loop: Processing message: {message[:100] if message else '(empty)'}..."
+        )
+
+        # Get conversation history
+        messages = await context_provider.retrieve_messages()
+
+        # Add the user message if store_messages is True
+        if store_messages and message:
+            context_provider.store_message({"role": "user", "content": message})
+            messages.append({"role": "user", "content": message})
+
+        # Use provided tools or get all tools
+        if tools is None:
+            tools = self.tool_registry.get_all_tool_definitions()
+
+        # Get current context from agent
+        current_context = self.agent_context.get("current_task", "Process user request")
+
+        # Main loop - continue until WAIT_FOR_MAIL
+        agent_state = "CONTINUE"
+        final_response = ""
+        iteration = 0
+        max_iterations = 20  # Lower limit for DSPy to avoid excessive reasoning
+        iteration_tokens = 0
+
+        logger.debug("Starting DSPy ReAct loop...")
+
+        while agent_state != "WAIT_FOR_MAIL" and iteration < max_iterations:
+            iteration += 1
+            logger.debug(f"\n--- DSPy ITERATION {iteration} ---")
+            logger.debug(f"Current state: {agent_state}")
+
+            # Log to narrative
+            if self.agent_context.get("narrative_logger"):
+                self.agent_context["narrative_logger"]._write_line(
+                    self.agent_context.get("agent_id", "unknown"),
+                    f"🧠 DSPy ReAct iteration {iteration}",
+                    None,
+                )
+
+            try:
+                # Execute ReAct module
+                result = self.react_module(
+                    agent_role=self.agent_role,
+                    messages=messages,
+                    tools=tools,
+                    current_context=current_context,
+                )
+
+                logger.debug(f"DSPy result type: {result.get('type')}")
+                logger.debug(f"DSPy reasoning: {result.get('reasoning', '')[:200]}...")
+
+                # Track approximate token usage (rough estimate)
+                reasoning_tokens = len(result.get("reasoning", "")) // 4
+                iteration_tokens += reasoning_tokens
+                self.total_tokens_used += reasoning_tokens
+
+                # Handle result based on type
+                if result["type"] == "tool_calls":
+                    # Execute tool calls
+                    tool_calls = result["tool_calls"]
+                    logger.debug(f"Got {len(tool_calls)} tool calls from DSPy")
+
+                    # Store assistant message with tool calls
+                    assistant_msg = {"role": "assistant", "tool_calls": tool_calls}
+                    context_provider.store_message(assistant_msg)
+                    messages.append(assistant_msg)
+
+                    # Execute each tool
+                    for tool_call in tool_calls:
+                        tool_name = tool_call["function"]["name"]
+                        logger.debug(f"Executing tool: {tool_name}")
+
+                        # Log tool use to narrative
+                        if self.agent_context.get("narrative_logger"):
+                            self.agent_context["narrative_logger"].log_tool_use(
+                                self.agent_context.get("agent_id", "unknown"),
+                                tool_name,
+                                result.get("reasoning", ""),
+                                json.loads(
+                                    tool_call["function"].get("arguments", "{}")
+                                ),
+                                None,
+                            )
+
+                        tool_result = await self._execute_tool(tool_call)
+
+                        # Log tool result to narrative
+                        if self.agent_context.get("narrative_logger"):
+                            success = (
+                                tool_result.get("status") == "success"
+                                if isinstance(tool_result, dict)
+                                else True
+                            )
+                            self.agent_context["narrative_logger"].log_tool_result(
+                                self.agent_context.get("agent_id", "unknown"),
+                                tool_name,
+                                success,
+                                tool_result,
+                                None,
+                            )
+
+                        # Store tool result
+                        tool_msg = {
+                            "role": "tool",
+                            "tool_call_id": tool_call.get("id"),
+                            "name": tool_name,
+                            "content": json.dumps(tool_result),
+                        }
+                        context_provider.store_message(tool_msg)
+                        messages.append(tool_msg)
+
+                    # Force CONTINUE state after tools
+                    agent_state = "CONTINUE"
+
+                    # Update context with tool results for next iteration
+                    tool_results_summary = []
+                    for msg in messages[-len(tool_calls) :]:
+                        if msg.get("role") == "tool":
+                            tool_results_summary.append(msg.get("content", ""))
+
+                    current_context = f"Tool results: {'; '.join(tool_results_summary)}"
+
+                elif result["type"] == "response":
+                    # Got a response
+                    content = result["content"]
+                    state = result.get("state", "WAIT_FOR_MAIL")
+
+                    logger.debug(f"Got response from DSPy, length: {len(content)}")
+                    logger.debug(f"State from DSPy: {state}")
+
+                    # Add state marker to response
+                    content_with_state = f"{content}\n\n~~__ AGENT_STATE: {state} __~~"
+
+                    # Store assistant response
+                    assistant_msg = {"role": "assistant", "content": content_with_state}
+                    context_provider.store_message(assistant_msg)
+                    messages.append(assistant_msg)
+
+                    # Log to narrative
+                    if self.agent_context.get("narrative_logger"):
+                        self.agent_context["narrative_logger"].log_agent_monologue(
+                            self.agent_context.get("agent_id", "unknown"), content
+                        )
+                        self.agent_context["narrative_logger"]._write_line(
+                            self.agent_context.get("agent_id", "unknown"),
+                            f"\n🏷️ Agent chose state: {state}",
+                            None,
+                        )
+
+                    final_response = content
+                    agent_state = state
+
+                elif result["type"] == "continue":
+                    # Need more processing
+                    logger.debug("DSPy requests continuation")
+                    agent_state = "CONTINUE"
+
+                    # Add a system message to provide guidance
+                    system_msg = {
+                        "role": "system",
+                        "content": f"Continue processing. Reasoning: {result.get('reasoning', '')}",
+                    }
+                    messages.append(system_msg)
+
+                # Handle streaming if provided
+                if on_stream_chunk and final_response:
+                    # Simulate streaming for compatibility
+                    chunk_size = 50
+                    for i in range(0, len(final_response), chunk_size):
+                        on_stream_chunk(final_response[i : i + chunk_size])
+
+            except Exception as e:
+                logger.error(f"DSPy iteration failed: {e}")
+                # Fall back to error response
+                error_msg = f"I encountered an error during processing: {str(e)}"
+
+                assistant_msg = {
+                    "role": "assistant",
+                    "content": f"{error_msg}\n\n~~__ AGENT_STATE: WAIT_FOR_MAIL __~~",
+                }
+                context_provider.store_message(assistant_msg)
+
+                return {
+                    "response": error_msg,
+                    "agent_state": "WAIT_FOR_MAIL",
+                    "iterations": iteration,
+                    "error": str(e),
+                }
+
+        # Estimate cost (rough approximation for DSPy)
+        estimated_cost = iteration_tokens * 0.000002  # Rough estimate
+        self.total_cost += estimated_cost
+
+        logger.debug("\n=== DSPy AI LOOP COMPLETE ===")
+        logger.debug(f"Final response: {final_response[:100]}...")
+        logger.debug(f"Final state: {agent_state}")
+        logger.debug(f"Total iterations: {iteration}")
+        logger.debug(f"Estimated tokens: {iteration_tokens}")
+        logger.debug(f"Estimated cost: ${estimated_cost:.4f}")
+
+        return {
+            "response": final_response,
+            "agent_state": agent_state,
+            "iterations": iteration,
+            "usage": {
+                "total_tokens": iteration_tokens,
+                "session_total_tokens": self.total_tokens_used,
+                "session_total_cost": self.total_cost,
+            },
+        }

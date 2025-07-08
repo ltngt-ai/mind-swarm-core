@@ -62,6 +62,14 @@ class DSPyConfig(BaseSettings):
         default=True, description="Enable automatic optimization of agent prompts"
     )
 
+    agent_dspy_static_prompts: bool = Field(
+        default=True, description="Use DSPy for static prompt generation"
+    )
+
+    agent_dspy_ai_loops: bool = Field(
+        default=True, description="Allow agents to use DSPy-based AI loops"
+    )
+
     agent_optimization_schedule: str = Field(
         default="on_demand",
         description="When to optimize agents (on_demand, periodic, continuous)",

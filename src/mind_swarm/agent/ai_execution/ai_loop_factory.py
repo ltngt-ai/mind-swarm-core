@@ -133,14 +133,36 @@ class AILoopFactory:
         # Create and return AI loop
         # Convert AgentContext to dict if needed
         context_dict = dict(agent_context)
-        ai_loop = AILoop(
-            config=effective_config, ai_service=ai_service, agent_context=context_dict
+
+        # Check if we should use DSPy AI loop
+        use_dspy = (
+            additional_context and additional_context.get("use_dspy_loop") == "true"
         )
 
-        logger.info(
-            f"Created AI loop with model={effective_config.model_id}, "
-            f"provider={effective_config.provider}, temperature={effective_config.temperature}"
-        )
+        if use_dspy:
+            # Create DSPy AI loop
+            from mind_swarm.agent.ai_execution.dspy_loop import DSPyAILoop
+
+            ai_loop: AILoop = DSPyAILoop(
+                config=effective_config,
+                ai_service=ai_service,
+                agent_context=context_dict,
+            )
+            logger.info(
+                f"Created DSPy AI loop with model={effective_config.model_id}, "
+                f"provider={effective_config.provider}"
+            )
+        else:
+            # Create regular AI loop
+            ai_loop = AILoop(
+                config=effective_config,
+                ai_service=ai_service,
+                agent_context=context_dict,
+            )
+            logger.info(
+                f"Created AI loop with model={effective_config.model_id}, "
+                f"provider={effective_config.provider}, temperature={effective_config.temperature}"
+            )
 
         return ai_loop
 

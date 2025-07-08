@@ -77,6 +77,7 @@ class AgentTypeInfo:
 
     # AI Configuration
     ai_config: AIConfig | None = None  # AI model configuration
+    use_dspy_loop: bool = False  # Whether to use DSPy-based AI loop instead of standard
 
     # Templates
     static_template: str | None = (

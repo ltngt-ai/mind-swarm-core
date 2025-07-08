@@ -201,6 +201,12 @@ class AgentManager:
         )
 
         # Create AI loop with template_vars for context
+        # Pass use_dspy_loop flag in template_vars
+        if agent_info.use_dspy_loop:
+            if template_vars is None:
+                template_vars = {}
+            template_vars["use_dspy_loop"] = "true"
+
         ai_loop = self.ai_loop_manager.get_or_create_ai_loop(
             agent_id=agent_id,
             agent_config=None,

@@ -50,7 +50,7 @@ class OpenRouterAdapter:
             model=model_name,
             api_base=kwargs.get("api_base", self.config.api_base),
             api_key=api_key,
-            max_tokens=kwargs.get("max_tokens", 4096),
+            max_tokens=kwargs.get("max_tokens", 32000),
             temperature=kwargs.get("temperature", 0.7),
         )
 
