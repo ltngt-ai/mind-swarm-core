@@ -30,6 +30,7 @@ class DSPyAILoop(AILoop):
         # Extract agent info
         self.agent_role = self._extract_agent_role(agent_context)
         self.agent_type = agent_context.get("agent_type", "unknown")
+        logger.info(f"DSPyAILoop initialized with agent_type: {self.agent_type}")
 
         # Get module registry and load agent-specific modules
         self.module_registry = get_dspy_module_registry()
@@ -113,7 +114,9 @@ class DSPyAILoop(AILoop):
     def _create_react_module(self) -> Any:
         """Create ReAct module with agent-specific components."""
         # Get modules for this agent type
+        logger.info(f"Looking for modules for agent type: {self.agent_type}")
         modules = self.module_registry.get_modules_for_agent(self.agent_type)
+        logger.info(f"Found {len(modules)} modules for {self.agent_type}")
 
         if not modules:
             # Use standard module if no agent-specific modules

@@ -161,6 +161,7 @@ class MindSwarmReActModule(dspy.Module):
         messages: list[dict[str, Any]],
         tools: list[dict[str, Any]],
         current_context: str = "",
+        agent_type: str = "",  # Accept but don't use (for compatibility)
     ) -> dict[str, Any]:
         """Execute one iteration of ReAct loop."""
 
