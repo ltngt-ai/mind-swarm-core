@@ -1,6 +1,7 @@
 """DSPy modules for AI loop operations."""
 
 import json
+import logging
 import re
 from typing import Any
 
@@ -12,6 +13,8 @@ from .signatures import (
     StateTransitionSignature,
     ToolSelectionSignature,
 )
+
+logger = logging.getLogger(__name__)
 
 
 class AgentReasoningModule(dspy.Module):
@@ -56,6 +59,8 @@ class ToolSelectionModule(dspy.Module):
 
         # Parse the JSON tool calls
         try:
+            logger.debug(f"DSPy tool selection result: {result.selected_tools}")
+
             tool_calls = json.loads(result.selected_tools)
             if not isinstance(tool_calls, list):
                 tool_calls = [tool_calls]
@@ -63,6 +68,7 @@ class ToolSelectionModule(dspy.Module):
             # Format tool calls for Mind-Swarm
             formatted_calls = []
             for i, call in enumerate(tool_calls):
+                logger.debug(f"Processing tool call {i}: {call}")
                 formatted_calls.append(
                     {
                         "id": f"tool_{i}",
@@ -75,7 +81,13 @@ class ToolSelectionModule(dspy.Module):
                 )
 
             return formatted_calls
-        except (json.JSONDecodeError, KeyError):
+        except (json.JSONDecodeError, KeyError) as e:
+            # Log the error
+            logger.error(f"Failed to parse tool selection: {e}")
+            logger.error(
+                f"Raw result: {result.selected_tools if 'result' in locals() else 'No result'}"
+            )
+
             # Return empty list if parsing fails
             return []
 

@@ -36,7 +36,7 @@ class ToolSelectionSignature(dspy.Signature):
 
     # Outputs
     selected_tools = dspy.OutputField(
-        desc="JSON array of tool calls with names and arguments"
+        desc='JSON array of tool calls, e.g. [{"name": "list_projects", "arguments": {}}] or [{"name": "send_mail", "arguments": {"to": "...", "subject": "...", "body": "..."}}]'
     )
     tool_reasoning = dspy.OutputField(
         desc="Explanation of why these tools were selected"

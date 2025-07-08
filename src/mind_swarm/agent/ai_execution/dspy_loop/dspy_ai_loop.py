@@ -233,7 +233,7 @@ class DSPyAILoop(AILoop):
                             self.agent_context["narrative_logger"].log_tool_use(
                                 self.agent_context.get("agent_id", "unknown"),
                                 tool_name,
-                                result.get("reasoning", ""),
+                                "",  # Don't pass reasoning - already logged above
                                 json.loads(
                                     tool_call["function"].get("arguments", "{}")
                                 ),
