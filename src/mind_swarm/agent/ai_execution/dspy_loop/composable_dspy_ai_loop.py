@@ -69,8 +69,58 @@ class ComposableDSPyAILoop(AILoop):
             StandardResponseGenerator(),
         ]
 
-        # TODO: Load agent-specific modules from registry
-        # For now, just use the standard pipeline
+        # Load agent-specific composable modules from registry
+        from .module_registry import get_dspy_module_registry
+
+        registry = get_dspy_module_registry()
+        agent_modules = registry.get_modules_for_agent(self.agent_type)
+
+        # Filter for composable modules and instantiate them
+        for module_info in agent_modules:
+            if module_info.metadata.get("composable"):
+                try:
+                    module_instance = module_info.get_instance()
+                    modules.append(module_instance)
+                    logger.info(
+                        f"Added composable module '{module_info.module_id}' "
+                        f"to {self.agent_type} pipeline"
+                    )
+                except Exception as e:
+                    logger.error(
+                        f"Failed to instantiate module '{module_info.module_id}': {e}"
+                    )
+
+        # Sort modules by type and priority for optimal execution order
+        from .pipeline_state import ModuleType
+
+        type_order = [
+            ModuleType.ANALYZER,
+            ModuleType.REASONER,
+            ModuleType.PLANNER,
+            ModuleType.TOOL_SELECTOR,
+            ModuleType.EXECUTOR,
+            ModuleType.GENERATOR,
+            ModuleType.VALIDATOR,
+            ModuleType.TRANSFORMER,
+        ]
+
+        def module_sort_key(module: ComposableModule) -> tuple[int, int]:
+            # Get module type order (default to 99 if not in list)
+            type_idx = 99
+            if hasattr(module, "module_type") and module.module_type in type_order:
+                type_idx = type_order.index(module.module_type)
+
+            # Get priority (higher priority = earlier execution within type)
+            priority = getattr(module, "priority", 0)
+
+            return (type_idx, -priority)  # Negative priority for reverse sort
+
+        modules.sort(key=module_sort_key)
+
+        logger.info(
+            f"Created pipeline for {self.agent_type} with {len(modules)} modules: "
+            f"{[m.module_id for m in modules]}"
+        )
 
         return DSPyPipeline(modules)
 
