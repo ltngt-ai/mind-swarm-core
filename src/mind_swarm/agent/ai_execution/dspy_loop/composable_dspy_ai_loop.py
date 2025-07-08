@@ -294,7 +294,25 @@ class ComposableDSPyAILoop(AILoop):
 
                 # Update state for next iteration
                 state.input_message = ""  # No new input
-                state.conversation_history = messages
+                # Convert messages back to Message objects
+                from .pipeline_state import Message
+
+                state.conversation_history = [
+                    Message(
+                        role=msg.get("role") if isinstance(msg, dict) else msg.role,
+                        content=msg.get("content")
+                        if isinstance(msg, dict)
+                        else msg.content,
+                        tool_calls=msg.get("tool_calls")
+                        if isinstance(msg, dict)
+                        else msg.tool_calls,
+                        tool_call_id=msg.get("tool_call_id")
+                        if isinstance(msg, dict)
+                        else msg.tool_call_id,
+                        name=msg.get("name") if isinstance(msg, dict) else msg.name,
+                    )
+                    for msg in messages
+                ]
                 state.extracted_info["action_needed"] = False  # Reset
                 state.extracted_info["response_ready"] = True  # Try to respond now
 
