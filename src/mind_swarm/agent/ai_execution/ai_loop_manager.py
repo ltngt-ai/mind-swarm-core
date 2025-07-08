@@ -120,12 +120,19 @@ class AILoopManager:
         # Add template_vars if provided (for UI agents with user_email, etc.)
         if template_vars:
             agent_context["template_vars"] = template_vars
+            # Check if use_dspy_loop is in template_vars
+            if "use_dspy_loop" in template_vars:
+                agent_context["use_dspy_loop"] = template_vars["use_dspy_loop"]
+                logger.info(
+                    f"Found use_dspy_loop in template_vars: {template_vars['use_dspy_loop']}"
+                )
 
         # Add use_dspy_loop flag if specified in agent config
         if agent_config and hasattr(agent_config, "use_dspy_loop"):
             agent_context["use_dspy_loop"] = agent_config.use_dspy_loop
 
         # Create AI loop with required IDs
+        logger.info(f"Passing agent_context to factory: {agent_context}")
         ai_loop = AILoopFactory.create_ai_loop(
             loop_config, project_id, agent_id, agent_context
         )

@@ -9,8 +9,6 @@ import dspy
 
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.core.logging import get_logger
-from mind_swarm.dspy_integration.adapters.openrouter import OpenRouterAdapter
-from mind_swarm.dspy_integration.core.config import DSPyConfig
 
 from .modules import MindSwarmReActModule
 
@@ -39,10 +37,30 @@ class DSPyAILoop(AILoop):
         """Ensure DSPy is configured with appropriate LM."""
         try:
             if dspy.settings.lm is None:
-                dspy_config = DSPyConfig()
-                adapter = OpenRouterAdapter(dspy_config)
-                adapter.configure()
-                logger.info("Configured DSPy for AI loop")
+                # Use the agent's configured model
+                model_name = self.config.model_id
+
+                # Ensure OpenRouter prefix for OpenRouter models
+                if self.config.provider == "openrouter" and not model_name.startswith(
+                    "openrouter/"
+                ):
+                    model_name = f"openrouter/{model_name}"
+
+                logger.info(f"Configuring DSPy with model: {model_name}")
+
+                # Create DSPy LM directly with the agent's configuration
+                import os
+
+                lm = dspy.LM(
+                    model=model_name,
+                    api_base="https://openrouter.ai/api/v1",
+                    api_key=self.config.api_key or os.getenv("OPENROUTER_API_KEY"),
+                    max_tokens=self.config.max_tokens or 4096,
+                    temperature=self.config.temperature,
+                )
+
+                dspy.configure(lm=lm)
+                logger.info(f"Configured DSPy for AI loop with model: {model_name}")
         except Exception as e:
             logger.error(f"Failed to configure DSPy: {e}")
             raise RuntimeError(f"DSPy must be configured for DSPyAILoop: {e}") from e

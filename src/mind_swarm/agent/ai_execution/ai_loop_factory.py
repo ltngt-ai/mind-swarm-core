@@ -138,6 +138,8 @@ class AILoopFactory:
         use_dspy = (
             additional_context and additional_context.get("use_dspy_loop") == "true"
         )
+        logger.info(f"AILoopFactory - additional_context: {additional_context}")
+        logger.info(f"AILoopFactory - use_dspy: {use_dspy}")
 
         if use_dspy:
             # Create DSPy AI loop
