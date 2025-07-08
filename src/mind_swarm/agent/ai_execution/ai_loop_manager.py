@@ -126,6 +126,12 @@ class AILoopManager:
                 logger.info(
                     f"Found use_dspy_loop in template_vars: {template_vars['use_dspy_loop']}"
                 )
+            # Add agent_type if provided
+            if "agent_type" in template_vars:
+                agent_context["agent_type"] = template_vars["agent_type"]
+                logger.info(
+                    f"Found agent_type in template_vars: {template_vars['agent_type']}"
+                )
 
         # Add use_dspy_loop flag if specified in agent config
         if agent_config and hasattr(agent_config, "use_dspy_loop"):
