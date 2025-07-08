@@ -386,7 +386,9 @@ class DSPyAILoop(AILoop):
                             None,
                         )
 
-                    final_response = content_with_state  # Return full response with state
+                    final_response = (
+                        content_with_state  # Return full response with state
+                    )
                     agent_state = state
 
                 elif result["type"] == "continue":
