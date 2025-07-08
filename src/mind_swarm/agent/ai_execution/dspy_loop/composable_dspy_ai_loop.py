@@ -8,6 +8,8 @@ import json
 from collections.abc import Callable
 from typing import Any
 
+import dspy
+
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.core.logging import get_logger
 
@@ -30,6 +32,9 @@ class ComposableDSPyAILoop(AILoop):
         """Initialize composable DSPy AI loop."""
         super().__init__(config, ai_service, agent_context)
 
+        # Configure DSPy with the language model
+        self._configure_dspy()
+
         # Extract agent info
         self.agent_role = self._extract_agent_role(agent_context)
         self.agent_type = agent_context.get("agent_type", "unknown")
@@ -41,6 +46,50 @@ class ComposableDSPyAILoop(AILoop):
         # Add debugging hooks if in debug mode
         if logger.isEnabledFor(10):  # DEBUG level
             self._add_debug_hooks()
+
+    def _configure_dspy(self) -> None:
+        """Configure DSPy with the appropriate language model."""
+        # Get model configuration
+        model_id = self.config.model_id
+        provider = self.config.provider
+        temperature = self.config.temperature
+        max_tokens = self.config.max_tokens
+
+        logger.info(f"Configuring DSPy with model: {provider}/{model_id}")
+
+        # Configure based on provider
+        if provider == "openai" or provider == "azure_openai":
+            lm = dspy.OpenAI(
+                model=model_id,
+                api_key=self.config.api_key,
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+        elif provider == "anthropic":
+            # DSPy might not have direct Anthropic support
+            # Fall back to OpenAI-compatible interface if available
+            lm = dspy.OpenAI(
+                model=model_id,
+                api_key=self.config.api_key,
+                api_base=self.config.provider_settings.get("api_base"),
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+        else:
+            # For other providers, try OpenAI-compatible interface
+            lm = dspy.OpenAI(
+                model=model_id,
+                api_key=self.config.api_key,
+                api_base=self.config.provider_settings.get(
+                    "api_base", "https://openrouter.ai/api/v1"
+                ),
+                temperature=temperature,
+                max_tokens=max_tokens,
+            )
+
+        # Configure DSPy
+        dspy.configure(lm=lm)
+        logger.info(f"Configured DSPy with {provider} provider and model {model_id}")
 
     def _extract_agent_role(self, agent_context: dict[str, Any]) -> str:
         """Extract agent role from context."""
@@ -73,6 +122,15 @@ class ComposableDSPyAILoop(AILoop):
         from .module_registry import get_dspy_module_registry
 
         registry = get_dspy_module_registry()
+
+        # Ensure runtime modules are loaded
+        from pathlib import Path
+
+        runtime_path = Path.home() / "projects" / "mind-swarm-runtime"
+        if runtime_path.exists():
+            registry.add_runtime_path(runtime_path)
+            registry.load_modules_from_runtime()
+
         agent_modules = registry.get_modules_for_agent(self.agent_type)
 
         # Filter for composable modules and instantiate them
