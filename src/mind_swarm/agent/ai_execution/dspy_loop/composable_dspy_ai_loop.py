@@ -57,39 +57,46 @@ class ComposableDSPyAILoop(AILoop):
 
         logger.info(f"Configuring DSPy with model: {provider}/{model_id}")
 
-        # Configure based on provider
-        if provider == "openai" or provider == "azure_openai":
-            lm = dspy.OpenAI(
-                model=model_id,
-                api_key=self.config.api_key,
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+        # DSPy uses LiteLLM under the hood, so we need to format the model string
+        # as "provider/model" for most providers
+        if provider == "openai":
+            model_string = f"openai/{model_id}"
         elif provider == "anthropic":
-            # DSPy might not have direct Anthropic support
-            # Fall back to OpenAI-compatible interface if available
-            lm = dspy.OpenAI(
-                model=model_id,
-                api_key=self.config.api_key,
-                api_base=self.config.provider_settings.get("api_base"),
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+            model_string = f"anthropic/{model_id}"
+        elif provider == "openrouter":
+            # OpenRouter models are already prefixed
+            model_string = model_id
         else:
-            # For other providers, try OpenAI-compatible interface
-            lm = dspy.OpenAI(
-                model=model_id,
-                api_key=self.config.api_key,
-                api_base=self.config.provider_settings.get(
-                    "api_base", "https://openrouter.ai/api/v1"
-                ),
-                temperature=temperature,
-                max_tokens=max_tokens,
-            )
+            # For other providers, assume they follow the provider/model format
+            model_string = f"{provider}/{model_id}"
+
+        # Set up environment variables if needed
+        import os
+
+        if self.config.api_key:
+            if provider == "openai":
+                os.environ["OPENAI_API_KEY"] = self.config.api_key
+            elif provider == "anthropic":
+                os.environ["ANTHROPIC_API_KEY"] = self.config.api_key
+            elif provider == "openrouter":
+                os.environ["OPENROUTER_API_KEY"] = self.config.api_key
+            else:
+                # Generic API key environment variable
+                os.environ[f"{provider.upper()}_API_KEY"] = self.config.api_key
+
+        # Create the language model
+        lm = dspy.LM(
+            model=model_string,
+            temperature=temperature,
+            max_tokens=max_tokens,
+            cache=True,  # Enable caching for better performance
+        )
 
         # Configure DSPy
         dspy.configure(lm=lm)
-        logger.info(f"Configured DSPy with {provider} provider and model {model_id}")
+        logger.info(
+            f"Configured DSPy with {provider} provider and model {model_string}"
+        )
 
     def _extract_agent_role(self, agent_context: dict[str, Any]) -> str:
         """Extract agent role from context."""
