@@ -1,0 +1,303 @@
+"""Composable DSPy AI loop implementation.
+
+This module implements a DSPy AI loop using the composable pipeline
+architecture, allowing for modular and extensible agent behavior.
+"""
+
+import json
+from collections.abc import Callable
+from typing import Any
+
+from mind_swarm.agent.ai_execution.ai_loop import AILoop
+from mind_swarm.core.logging import get_logger
+
+from .composable_module import ComposableModule
+from .composable_pipeline import DSPyPipeline
+from .pipeline_state import PipelineState, ToolCall
+from .standard_modules import (
+    CoreReasoningModule,
+    StandardResponseGenerator,
+    StandardToolSelector,
+)
+
+logger = get_logger(__name__)
+
+
+class ComposableDSPyAILoop(AILoop):
+    """AI loop implementation using composable DSPy pipeline."""
+
+    def __init__(self, config: Any, ai_service: Any, agent_context: dict[str, Any]):
+        """Initialize composable DSPy AI loop."""
+        super().__init__(config, ai_service, agent_context)
+
+        # Extract agent info
+        self.agent_role = self._extract_agent_role(agent_context)
+        self.agent_type = agent_context.get("agent_type", "unknown")
+        logger.info(f"ComposableDSPyAILoop initialized for {self.agent_type} agent")
+
+        # Initialize pipeline
+        self.pipeline = self._create_pipeline()
+
+        # Add debugging hooks if in debug mode
+        if logger.isEnabledFor(10):  # DEBUG level
+            self._add_debug_hooks()
+
+    def _extract_agent_role(self, agent_context: dict[str, Any]) -> str:
+        """Extract agent role from context."""
+        # Try system prompt first
+        system_prompt = agent_context.get("system_prompt", "")
+        if system_prompt:
+            # Look for role section
+            import re
+
+            role_match = re.search(
+                r"## YOUR ROLE.*?\n(.*?)(?=##|\Z)", system_prompt, re.DOTALL
+            )
+            if role_match:
+                return role_match.group(1).strip()
+
+        # Fallback to agent type
+        agent_type = agent_context.get("agent_type", "agent")
+        return f"You are a {agent_type} agent in the Mind-Swarm system"
+
+    def _create_pipeline(self) -> DSPyPipeline:
+        """Create the pipeline for this agent."""
+        # Start with standard modules
+        modules = [
+            CoreReasoningModule(),
+            StandardToolSelector(),
+            StandardResponseGenerator(),
+        ]
+
+        # TODO: Load agent-specific modules from registry
+        # For now, just use the standard pipeline
+
+        return DSPyPipeline(modules)
+
+    def _add_debug_hooks(self) -> None:
+        """Add debugging hooks to the pipeline."""
+
+        def before_module(module: ComposableModule, state: PipelineState) -> None:
+            logger.debug(f"\n=== Executing {module.module_id} ===")
+
+        def after_module(module: ComposableModule, state: PipelineState) -> None:
+            logger.debug(f"=== Completed {module.module_id} ===")
+            if module.module_id in state.module_contributions:
+                logger.debug(
+                    f"Contribution: {state.module_contributions[module.module_id]}"
+                )
+
+        self.pipeline.add_before_module_hook(before_module)
+        self.pipeline.add_after_module_hook(after_module)
+
+    async def process_with_context(
+        self,
+        message: str,
+        context_provider: Any,
+        on_stream_chunk: Callable[[str], Any] | None = None,
+        tools: list[dict[str, Any]] | None = None,
+        store_messages: bool = True,
+        response_format: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> dict[str, Any]:
+        """Process a message using the composable DSPy pipeline."""
+
+        logger.debug(f"Processing message: {message[:100]}...")
+
+        # Get conversation history
+        messages = await context_provider.retrieve_messages()
+
+        # Add user message if needed
+        if store_messages and message:
+            context_provider.store_message({"role": "user", "content": message})
+            messages.append({"role": "user", "content": message})
+
+        # Use provided tools or get all
+        if tools is None:
+            tools = self.tool_registry.get_all_tool_definitions()
+
+        # Create initial state
+        state = self.pipeline.create_initial_state(
+            message=message,
+            conversation_history=messages,
+            available_tools=tools,
+            agent_context={
+                **self.agent_context,
+                "current_task": self.agent_context.get(
+                    "current_task", "Process user request"
+                ),
+                "agent_role": self.agent_role,
+            },
+        )
+
+        # Log to narrative
+        if self.agent_context.get("narrative_logger"):
+            self._log_pipeline_start(state)
+
+        # Main processing loop
+        max_iterations = 10
+        iteration = 0
+
+        while iteration < max_iterations:
+            iteration += 1
+            logger.debug(f"\n--- Pipeline Iteration {iteration} ---")
+
+            # Run the pipeline
+            state = self.pipeline.process(state)
+
+            # Check if we should stop
+            if state.should_stop:
+                logger.warning(f"Pipeline stopped: {state.stop_reason}")
+                break
+
+            # Handle tool calls
+            if state.has_selected_tools() and not state.has_response():
+                # Execute tools
+                tool_results = await self._execute_tools(state, context_provider)
+
+                # Add tool results to conversation
+                for tool_call, result in tool_results:
+                    tool_msg = {
+                        "role": "tool",
+                        "tool_call_id": f"call_{id(tool_call)}",
+                        "name": tool_call.tool_name,
+                        "content": json.dumps(result),
+                    }
+                    if store_messages:
+                        context_provider.store_message(tool_msg)
+                    messages.append(tool_msg)
+
+                # Clear selected tools for next iteration
+                state.selected_tools.clear()
+
+                # Update state for next iteration
+                state.input_message = ""  # No new input
+                state.conversation_history = messages
+                state.extracted_info["action_needed"] = False  # Reset
+                state.extracted_info["response_ready"] = True  # Try to respond now
+
+                continue
+
+            # If we have a response, we're done
+            if state.has_response():
+                break
+
+            # If no progress was made, stop
+            logger.warning("No progress made in pipeline iteration")
+            break
+
+        # Handle case where no response was generated
+        if not state.has_response():
+            state.set_response(
+                "I encountered an issue processing your request. Please try again.",
+                "WAIT_FOR_MAIL",
+            )
+
+        # Store final response
+        if store_messages:
+            final_msg = {
+                "role": "assistant",
+                "content": (state.response or "")
+                + f"\n\n~~__ AGENT_STATE: {state.next_state} __~~",
+            }
+            context_provider.store_message(final_msg)
+
+        # Handle streaming
+        if on_stream_chunk and state.response:
+            # Simulate streaming
+            chunk_size = 50
+            for i in range(0, len(state.response), chunk_size):
+                on_stream_chunk(state.response[i : i + chunk_size])
+
+        # Log completion
+        if self.agent_context.get("narrative_logger"):
+            self._log_pipeline_complete(state, iteration)
+
+        # Return result
+        return {
+            "response": state.response,
+            "agent_state": state.next_state,
+            "iterations": iteration,
+            "reasoning": state.final_reasoning,
+            "pipeline_metrics": self.pipeline.get_metrics(),
+        }
+
+    async def _execute_tools(
+        self, state: PipelineState, context_provider: Any
+    ) -> list[tuple[ToolCall, Any]]:
+        """Execute selected tools."""
+        results = []
+
+        # Store tool calls message
+        if state.selected_tools:
+            tool_calls_msg = {
+                "role": "assistant",
+                "tool_calls": [tc.to_openai_format() for tc in state.selected_tools],
+            }
+            context_provider.store_message(tool_calls_msg)
+
+        # Execute each tool
+        for tool_call in state.selected_tools:
+            logger.debug(f"Executing tool: {tool_call.tool_name}")
+
+            # Log to narrative
+            if self.agent_context.get("narrative_logger"):
+                self.agent_context["narrative_logger"].log_tool_use(
+                    self.agent_context.get("agent_id", "unknown"),
+                    tool_call.tool_name,
+                    tool_call.reasoning or "",
+                    tool_call.arguments,
+                    None,
+                )
+
+            # Execute tool (reuse parent class method)
+            openai_format = tool_call.to_openai_format()
+            result = await self._execute_tool(openai_format)
+
+            # Log result
+            if self.agent_context.get("narrative_logger"):
+                self.agent_context["narrative_logger"].log_tool_result(
+                    self.agent_context.get("agent_id", "unknown"),
+                    tool_call.tool_name,
+                    result.get("status") == "success"
+                    if isinstance(result, dict)
+                    else True,
+                    result,
+                    None,
+                )
+
+            results.append((tool_call, result))
+
+        return results
+
+    def _log_pipeline_start(self, state: PipelineState) -> None:
+        """Log pipeline start to narrative."""
+        narrative = self.agent_context["narrative_logger"]
+        agent_id = self.agent_context.get("agent_id", "unknown")
+
+        narrative._write_line(
+            agent_id,
+            f"🔄 Starting composable DSPy pipeline with {len(self.pipeline.modules)} modules",
+            None,
+        )
+
+        # Log available tools
+        tool_names = [t.name for t in state.available_tools]
+        narrative._write_line(
+            agent_id,
+            f"🔨 Available tools ({len(tool_names)}): {', '.join(tool_names)}",
+            None,
+        )
+
+    def _log_pipeline_complete(self, state: PipelineState, iterations: int) -> None:
+        """Log pipeline completion to narrative."""
+        narrative = self.agent_context["narrative_logger"]
+        agent_id = self.agent_context.get("agent_id", "unknown")
+
+        narrative._write_line(
+            agent_id, f"✅ Pipeline complete after {iterations} iteration(s)", None
+        )
+
+        # Log module contributions
+        for module_id, contribution in state.module_contributions.items():
+            narrative._write_line(agent_id, f"  • {module_id}: {contribution}", None)
