@@ -4,7 +4,7 @@ This module defines the base classes and interfaces that agent-specific
 DSPy modules should implement or extend.
 """
 
-from abc import ABC, abstractmethod
+from abc import abstractmethod
 from typing import Any, Optional
 
 import dspy
@@ -14,8 +14,12 @@ from mind_swarm.core.logging import get_logger
 logger = get_logger(__name__)
 
 
-class AgentTaskCompletionModule(dspy.Module, ABC):
-    """Base module for determining task completion based on agent type."""
+class AgentTaskCompletionModule(dspy.Module):
+    """Base module for determining task completion based on agent type.
+    
+    Note: We use dspy.Module as the base class instead of ABC to avoid
+    metaclass conflicts. Subclasses should still implement the abstract methods.
+    """
 
     @abstractmethod
     def is_task_complete(
@@ -38,11 +42,15 @@ class AgentTaskCompletionModule(dspy.Module, ABC):
         Returns:
             True if task is complete, False otherwise
         """
-        pass
+        raise NotImplementedError("Subclasses must implement is_task_complete")
 
 
-class AgentStateTransitionModule(dspy.Module, ABC):
-    """Base module for agent-specific state transitions."""
+class AgentStateTransitionModule(dspy.Module):
+    """Base module for agent-specific state transitions.
+    
+    Note: We use dspy.Module as the base class instead of ABC to avoid
+    metaclass conflicts. Subclasses should still implement the abstract methods.
+    """
 
     @abstractmethod
     def determine_next_state(
@@ -65,11 +73,15 @@ class AgentStateTransitionModule(dspy.Module, ABC):
         Returns:
             Next state: "CONTINUE" or "WAIT_FOR_MAIL"
         """
-        pass
+        raise NotImplementedError("Subclasses must implement determine_next_state")
 
 
-class AgentResponseEnhancerModule(dspy.Module, ABC):
-    """Base module for enhancing agent responses."""
+class AgentResponseEnhancerModule(dspy.Module):
+    """Base module for enhancing agent responses.
+    
+    Note: We use dspy.Module as the base class instead of ABC to avoid
+    metaclass conflicts. Subclasses should still implement the abstract methods.
+    """
 
     @abstractmethod
     def enhance_response(
@@ -88,7 +100,7 @@ class AgentResponseEnhancerModule(dspy.Module, ABC):
         Returns:
             Enhanced response
         """
-        pass
+        raise NotImplementedError("Subclasses must implement enhance_response")
 
 
 class DefaultTaskCompletionModule(AgentTaskCompletionModule):
