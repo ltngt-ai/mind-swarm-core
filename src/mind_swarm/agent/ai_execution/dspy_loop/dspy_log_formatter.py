@@ -6,7 +6,7 @@ from typing import Any
 
 def format_dspy_forward(args: tuple, kwargs: dict[str, Any]) -> str:
     """Format DSPy forward call for narrative logging."""
-    lines = ["🔥 DSPy FORWARD:"]
+    lines = []
 
     if args:
         lines.append(f"  Args: {args}")
@@ -36,7 +36,7 @@ def format_dspy_forward(args: tuple, kwargs: dict[str, Any]) -> str:
 
 def format_dspy_response(result: Any) -> str:
     """Format DSPy response for narrative logging."""
-    lines = ["🔥 DSPy RESPONSE:"]
+    lines = []
 
     if hasattr(result, "__dict__"):
         # It's a model response object

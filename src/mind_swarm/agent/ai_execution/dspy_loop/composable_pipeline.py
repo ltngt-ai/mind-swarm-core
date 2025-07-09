@@ -138,6 +138,13 @@ class DSPyPipeline:
 
             # Execute the module
             try:
+                # Store current module in agent context for logging
+                if "agent_context" in state.__dict__:
+                    state.agent_context["current_module"] = module.module_id
+                    state.agent_context[
+                        "current_module_type"
+                    ] = module.module_type.value
+
                 state = module.execute(state)
             except Exception as e:
                 logger.error(f"Unhandled error in module {module.module_id}: {e}")
@@ -250,9 +257,11 @@ class DSPyPipeline:
         return {
             "pipeline_execution_count": self.execution_count,
             "pipeline_total_time": self.total_execution_time,
-            "pipeline_average_time": self.total_execution_time / self.execution_count
-            if self.execution_count > 0
-            else 0,
+            "pipeline_average_time": (
+                self.total_execution_time / self.execution_count
+                if self.execution_count > 0
+                else 0
+            ),
             "module_count": len(self.modules),
             "modules_by_type": {
                 t.value: len(ms) for t, ms in self.modules_by_type.items()

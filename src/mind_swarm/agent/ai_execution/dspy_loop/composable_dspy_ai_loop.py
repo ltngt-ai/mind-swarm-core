@@ -142,7 +142,14 @@ class ComposableDSPyAILoop(AILoop):
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")
-                            formatted_log = format_dspy_forward(args, kwargs)
+                            current_module = lm._agent_context.get("current_module", "")
+                            module_info = (
+                                f" [{current_module}]" if current_module else ""
+                            )
+                            formatted_log = (
+                                f"🔥 DSPy FORWARD{module_info}:\n"
+                                + format_dspy_forward(args, kwargs)
+                            )
 
                             # Check if we're in a brain context
                             if brain_role and hasattr(narrative, "log_brain_thinking"):
@@ -153,7 +160,7 @@ class ComposableDSPyAILoop(AILoop):
                                 if isinstance(brain_role, str):
                                     brain_role = BrainRole(brain_role)
                                 narrative.log_brain_thinking(
-                                    agent_id, brain_role, formatted_log
+                                    agent_id, brain_role, formatted_log.strip()
                                 )
                             else:
                                 # Write each line separately to maintain formatting
@@ -174,7 +181,14 @@ class ComposableDSPyAILoop(AILoop):
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")
-                            formatted_response = format_dspy_response(result)
+                            current_module = lm._agent_context.get("current_module", "")
+                            module_info = (
+                                f" [{current_module}]" if current_module else ""
+                            )
+                            formatted_response = (
+                                f"🔥 DSPy RESPONSE{module_info}:\n"
+                                + format_dspy_response(result)
+                            )
 
                             # Check if we're in a brain context
                             if brain_role and hasattr(narrative, "log_brain_thinking"):
@@ -185,7 +199,7 @@ class ComposableDSPyAILoop(AILoop):
                                 if isinstance(brain_role, str):
                                     brain_role = BrainRole(brain_role)
                                 narrative.log_brain_thinking(
-                                    agent_id, brain_role, formatted_response
+                                    agent_id, brain_role, formatted_response.strip()
                                 )
                             else:
                                 # Write each line separately to maintain formatting
