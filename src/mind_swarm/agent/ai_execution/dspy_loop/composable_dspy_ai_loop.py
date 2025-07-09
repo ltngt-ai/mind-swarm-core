@@ -406,6 +406,7 @@ class ComposableDSPyAILoop(AILoop):
 
         # Auto-load tool knowledge packs based on tool_sets
         # For brain contexts, tool_sets are stored as "brain_tool_sets"
+        # For non-brain agents, tool_sets might be at the agent level
         tool_sets = self.agent_context.get(
             "brain_tool_sets", []
         ) or self.agent_context.get("tool_sets", [])
@@ -465,7 +466,7 @@ class ComposableDSPyAILoop(AILoop):
                 static_memory_parts.append(
                     "\n" + "#" * 80 + "\n# STATIC KNOWLEDGE\n" + "#" * 80
                 )
-                for pack_id, pack_dict in manual_packs:
+                for _, pack_dict in manual_packs:
                     static_memory_parts.append(pack_dict.get("content", ""))
 
             # Add tool knowledge packs
@@ -473,7 +474,7 @@ class ComposableDSPyAILoop(AILoop):
                 static_memory_parts.append(
                     "\n" + "#" * 80 + "\n# TOOL KNOWLEDGE\n" + "#" * 80
                 )
-                for pack_id, pack_dict in tool_packs:
+                for _, pack_dict in tool_packs:
                     static_memory_parts.append(pack_dict.get("content", ""))
 
             # Join all parts into a single static memory string

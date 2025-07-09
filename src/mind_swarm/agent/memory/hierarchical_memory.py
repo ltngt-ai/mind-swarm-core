@@ -535,7 +535,7 @@ class HierarchicalMemory:
         # Add capabilities
         if self.state.capabilities:
             parts.append("\n## Available Capabilities")
-            categories = {}
+            categories: dict[str, list[Capability]] = {}
             for cap in self.state.capabilities.values():
                 if cap.enabled:
                     if cap.category not in categories:

@@ -110,8 +110,9 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
                     )
                 else:
                     logger.debug(f"{brain_role} brain using all tools (no filtering)")
-            elif hasattr(agent, "_get_agent_tools"):
-                # Fallback to agent-level tool filtering
+
+            # Fallback to agent-level tool filtering if no brain-specific tools
+            if not tools and hasattr(agent, "_get_agent_tools"):
                 tools = agent._get_agent_tools()
                 brain_role = self.agent_context.get("brain_role", "unknown")
                 if tools:

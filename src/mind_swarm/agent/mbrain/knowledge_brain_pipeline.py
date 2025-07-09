@@ -286,12 +286,16 @@ class KnowledgeToolSelectionModule(ComposableModule):
         # Get all available tools - the knowledge brain only has memory and knowledge tools
         available_knowledge_tools = []
         for tool in state.available_tools:
-            tool_name = tool.name if hasattr(tool, "name") else tool.get("name", "")
-            tool_desc = (
-                tool.description
-                if hasattr(tool, "description")
-                else tool.get("description", "")
-            )
+            if hasattr(tool, "name"):
+                tool_name = tool.name
+                tool_desc = tool.description if hasattr(tool, "description") else ""
+            elif isinstance(tool, dict):
+                tool_name = tool.get("name", "")
+                tool_desc = tool.get("description", "")
+            else:
+                tool_name = ""
+                tool_desc = ""
+
             if tool_name and tool_desc:
                 available_knowledge_tools.append(f"{tool_name}: {tool_desc}")
 
@@ -344,7 +348,12 @@ class KnowledgeToolSelectionModule(ComposableModule):
             # Find tool in available tools
             found_tool = None
             for t in state.available_tools:
-                t_name = t.name if hasattr(t, "name") else t.get("name", "")
+                if hasattr(t, "name"):
+                    t_name = t.name
+                elif isinstance(t, dict):
+                    t_name = t.get("name", "")
+                else:
+                    t_name = ""
                 if t_name == tool_name:
                     found_tool = t
                     break
@@ -536,7 +545,12 @@ class ContextCurationModule(ComposableModule):
         # First, add knowledge brain's own tools
         if state.available_tools:
             for tool in state.available_tools:
-                tool_name = tool.name if hasattr(tool, "name") else tool.get("name", "")
+                if hasattr(tool, "name"):
+                    tool_name = tool.name
+                elif isinstance(tool, dict):
+                    tool_name = tool.get("name", "")
+                else:
+                    tool_name = ""
                 if tool_name:
                     all_tool_names.append(tool_name)
 
