@@ -18,6 +18,206 @@ from pathlib import Path
 from typing import Any
 
 
+class DSPyLogPrettyPrinter:
+    """Pretty printer for DSPy LLM call logs."""
+
+    @staticmethod
+    def is_dspy_log(entry: dict[str, Any]) -> bool:
+        """Check if this log entry is a DSPy LLM call."""
+        message = entry.get("message", "") or entry.get("event", "")
+        return "DSPy LLM" in message and ("CALL:" in message or "RESPONSE:" in message)
+
+    @staticmethod
+    def extract_dspy_call_info(entry: dict[str, Any]) -> dict[str, Any] | None:
+        """Extract DSPy call information from log entry."""
+        message = entry.get("message", "") or entry.get("event", "")
+
+        if "🔥 DSPy LLM FORWARD CALL:" in message:
+            return {"type": "call_start", "method": "FORWARD"}
+        elif "📤 ARGS:" in message:
+            args_str = message.split("📤 ARGS: ", 1)[1] if "📤 ARGS: " in message else ""
+            return {"type": "args", "data": args_str}
+        elif "📤 KWARGS:" in message:
+            kwargs_str = (
+                message.split("📤 KWARGS: ", 1)[1] if "📤 KWARGS: " in message else ""
+            )
+            try:
+                # Try to safely evaluate the Python dict
+                import ast
+
+                kwargs_data = ast.literal_eval(kwargs_str)
+                return {"type": "kwargs", "data": kwargs_data}
+            except:
+                # If that fails, try regular eval (our logging should be safe)
+                try:
+                    kwargs_data = eval(kwargs_str)
+                    return {"type": "kwargs", "data": kwargs_data}
+                except:
+                    return {"type": "kwargs", "data": kwargs_str}
+        elif "📥 RESPONSE:" in message:
+            response_str = (
+                message.split("📥 RESPONSE:", 1)[1].strip()
+                if "📥 RESPONSE:" in message
+                else ""
+            )
+            # Also handle the case where the RESPONSE data is in the entire message after the initial marker
+            if not response_str and "📥 RESPONSE:\n" in message:
+                response_str = message.split("📥 RESPONSE:\n", 1)[1]
+            return {"type": "response", "data": response_str}
+        elif "🔥 END DSPy LLM" in message:
+            return {"type": "call_end"}
+
+        return None
+
+    @staticmethod
+    def format_dspy_prompt(messages: list[dict[str, str]]) -> str:
+        """Format DSPy messages into readable prompt."""
+        formatted = []
+
+        for msg in messages:
+            role = msg.get("role", "unknown")
+            content = msg.get("content", "")
+
+            if role == "system":
+                formatted.append("🤖 SYSTEM PROMPT:")
+                formatted.append("─" * 80)
+                # Extract the signature part
+                if "Your input fields are:" in content:
+                    lines = content.split("\n")
+                    for i, line in enumerate(lines):
+                        if "Your input fields are:" in line:
+                            # Show the signature definition
+                            formatted.append("📝 SIGNATURE:")
+                            j = i
+                            while j < len(lines) and (
+                                "Your output fields are:" not in lines[j] or j == i
+                            ):
+                                if lines[j].strip():
+                                    formatted.append(f"   {lines[j]}")
+                                j += 1
+
+                            while (
+                                j < len(lines)
+                                and "All interactions will be structured"
+                                not in lines[j]
+                            ):
+                                if (
+                                    lines[j].strip()
+                                    and "Your output fields are:" in lines[j]
+                                ):
+                                    formatted.append("")
+                                if lines[j].strip():
+                                    formatted.append(f"   {lines[j]}")
+                                j += 1
+                            break
+                else:
+                    # Show first few lines of system prompt
+                    lines = content.split("\n")[:10]
+                    for line in lines:
+                        if line.strip():
+                            formatted.append(f"   {line}")
+                    if len(content.split("\n")) > 10:
+                        formatted.append("   ...")
+
+            elif role == "user":
+                formatted.append("")
+                formatted.append("👤 USER INPUT:")
+                formatted.append("─" * 80)
+
+                # Parse the structured input format
+                if "[[ ##" in content:
+                    sections = content.split("[[")
+                    for section in sections[1:]:  # Skip first empty part
+                        if "##" in section:
+                            field_name = section.split("##")[1].strip()
+                            field_content = (
+                                section.split("]]")[1].strip()
+                                if "]]" in section
+                                else ""
+                            )
+
+                            # Show first part of long content
+                            if len(field_content) > 200:
+                                field_content = field_content[:200] + "..."
+
+                            formatted.append(f"📋 {field_name}:")
+                            if field_content:
+                                # Indent field content
+                                for line in field_content.split("\n")[:5]:
+                                    if line.strip():
+                                        formatted.append(f"   {line}")
+                                if len(field_content.split("\n")) > 5:
+                                    formatted.append("   ...")
+                            formatted.append("")
+                else:
+                    # Regular content
+                    lines = content.split("\n")[:5]
+                    for line in lines:
+                        if line.strip():
+                            formatted.append(f"   {line}")
+                    if len(content.split("\n")) > 5:
+                        formatted.append("   ...")
+
+        return "\n".join(formatted)
+
+    @staticmethod
+    def format_dspy_response(response_str: str) -> str:
+        """Format DSPy response."""
+        formatted = ["🤖 LLM RESPONSE:", "─" * 80]
+
+        try:
+            # Try to parse as ModelResponse object string
+            if "ModelResponse(" in response_str:
+                # Extract the content from the response
+                if "content='" in response_str:
+                    content_start = response_str.find("content='") + 9
+                    content_end = response_str.find(
+                        "', role='assistant'", content_start
+                    )
+                    if content_end == -1:
+                        content_end = response_str.find("')", content_start)
+
+                    if content_start > 8 and content_end > content_start:
+                        content = response_str[content_start:content_end]
+                        # Unescape content
+                        content = content.replace("\\'", "'").replace("\\n", "\n")
+
+                        # Parse structured output
+                        if "[[ ##" in content:
+                            sections = content.split("[[")
+                            for section in sections[1:]:
+                                if "##" in section:
+                                    field_name = section.split("##")[1].strip()
+                                    field_content = (
+                                        section.split("]]")[1].strip()
+                                        if "]]" in section
+                                        else ""
+                                    )
+
+                                    formatted.append(f"📋 {field_name}:")
+                                    if field_content:
+                                        for line in field_content.split("\n"):
+                                            if line.strip():
+                                                formatted.append(f"   {line}")
+                                    formatted.append("")
+                        else:
+                            # Regular response
+                            for line in content.split("\n"):
+                                if line.strip():
+                                    formatted.append(f"   {line}")
+                    else:
+                        formatted.append(f"   {response_str[:200]}...")
+                else:
+                    formatted.append(f"   {response_str[:200]}...")
+            else:
+                formatted.append(f"   {response_str}")
+
+        except Exception:
+            formatted.append(f"   {response_str[:200]}...")
+
+        return "\n".join(formatted)
+
+
 class LogViewer:
     """Parse and display Mind-Swarm logs in human-readable format."""
 
@@ -313,6 +513,8 @@ Examples:
   logview --since 14:30:00       # Show logs since 2:30 PM
   logview --grep "failed"        # Search for "failed" in logs
   logview --stats                # Show log statistics
+  logview --dspy                 # Pretty print DSPy LLM calls
+  logview --dspy --since 14:30   # DSPy calls since 2:30 PM
   logview --narrative            # List narrative logs
   logview --narrative -a agent-1 # View narrative log for agent-1
         """,
@@ -361,6 +563,11 @@ Examples:
         "--narrative", action="store_true", help="Work with narrative logs"
     )
     parser.add_argument("-a", "--agent", help="Show narrative log for specific agent")
+
+    # DSPy logs
+    parser.add_argument(
+        "--dspy", action="store_true", help="Pretty print DSPy LLM calls"
+    )
 
     args = parser.parse_args()
 
@@ -456,7 +663,133 @@ Examples:
             sys.exit(1)
 
     # Handle different modes
-    if args.grep:
+    if args.dspy:
+        print(f"Pretty printing DSPy LLM calls from {logpath.name}...\n")
+        call_count = 0
+
+        with open(logpath) as f:
+            for line in f:
+                entry = viewer.parse_log_line(line)
+                if not entry or not viewer.apply_filters(entry):
+                    continue
+
+                event = entry.get("event", "") or entry.get("message", "")
+
+                if "🔥 DSPy LLM FORWARD CALL:" in event:
+                    call_count += 1
+                    timestamp = entry.get("timestamp", "")
+                    print(f"\n{'='*100}")
+                    print(
+                        f"🔥 DSPy LLM Call #{call_count} - {viewer.format_timestamp(timestamp)}"
+                    )
+                    print(f"{'='*100}")
+
+                elif "📤 KWARGS:" in event:
+                    kwargs_str = event.split("📤 KWARGS: ", 1)[1]
+                    try:
+                        kwargs_data = eval(kwargs_str)
+                        if "messages" in kwargs_data:
+                            messages = kwargs_data["messages"]
+                            for i, msg in enumerate(messages):
+                                role = msg.get("role", "unknown")
+                                content = msg.get("content", "")
+                                print(f"\n📋 Message {i+1} ({role.upper()}):")
+                                print("─" * 80)
+
+                                # Show structured content intelligently
+                                if "[[ ##" in content:
+                                    # Parse DSPy field structure
+                                    sections = content.split("[[")
+                                    for section in sections[1:]:
+                                        if "##" in section:
+                                            field_name = section.split("##")[1].strip()
+                                            field_content = (
+                                                section.split("]]")[1].strip()
+                                                if "]]" in section
+                                                else ""
+                                            )
+                                            print(f"📝 {field_name}:")
+                                            if field_content:
+                                                # Show first few lines
+                                                lines = field_content.split("\n")[:8]
+                                                for line in lines:
+                                                    if line.strip():
+                                                        print(f"   {line}")
+                                                if len(field_content.split("\n")) > 8:
+                                                    print("   ...")
+                                            print()
+                                else:
+                                    # Show regular content
+                                    lines = content.split("\n")[:15]
+                                    for line in lines:
+                                        if line.strip():
+                                            print(f"   {line}")
+                                    if len(content.split("\n")) > 15:
+                                        print("   ...")
+                    except Exception as e:
+                        print(f"Error parsing kwargs: {e}")
+
+                elif "📥 RESPONSE:" in event:
+                    response_str = event.split("📥 RESPONSE:", 1)[1].strip()
+                    if response_str:
+                        print("\n🤖 LLM Response:")
+                        print("─" * 80)
+
+                        # Extract content from ModelResponse
+                        if "content='" in response_str:
+                            try:
+                                content_start = response_str.find("content='") + 9
+                                content_end = response_str.find(
+                                    "', role='assistant'", content_start
+                                )
+                                if content_end == -1:
+                                    content_end = response_str.find("')", content_start)
+
+                                if content_start > 8 and content_end > content_start:
+                                    content = response_str[content_start:content_end]
+                                    content = content.replace("\\n", "\n").replace(
+                                        "\\'", "'"
+                                    )
+
+                                    # Parse structured response
+                                    if "[[ ##" in content:
+                                        sections = content.split("[[")
+                                        for section in sections[1:]:
+                                            if "##" in section:
+                                                field_name = section.split("##")[
+                                                    1
+                                                ].strip()
+                                                field_content = (
+                                                    section.split("]]")[1].strip()
+                                                    if "]]" in section
+                                                    else ""
+                                                )
+                                                print(f"📝 {field_name}:")
+                                                if field_content:
+                                                    for line in field_content.split(
+                                                        "\n"
+                                                    ):
+                                                        if line.strip():
+                                                            print(f"   {line}")
+                                                print()
+                                    else:
+                                        # Regular response
+                                        for line in content.split("\n"):
+                                            if line.strip():
+                                                print(f"   {line}")
+                                else:
+                                    print(f"   {response_str[:300]}...")
+                            except:
+                                print(f"   {response_str[:300]}...")
+                        else:
+                            print(f"   {response_str[:300]}...")
+
+                elif "🔥 END DSPy LLM" in event:
+                    print(f"\n{'─'*100}\n")
+
+        print(f"Found {call_count} DSPy LLM calls")
+
+    elif args.grep:
         print(f"Searching for '{args.grep}' in {logpath.name}...\n")
         regex = re.compile(args.grep, re.IGNORECASE)
         with open(logpath) as f:
