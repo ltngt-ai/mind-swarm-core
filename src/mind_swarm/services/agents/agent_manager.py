@@ -8,6 +8,7 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 import asyncio
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from mind_swarm.agent import Agent, AgentSession, AgentState
@@ -55,7 +56,7 @@ async def _create_mbrain_agent(
     agent_info: Any,
     agent_config: Any,
     context: Any,
-    runtime_paths: list[str],
+    runtime_paths: list[str] | list[Path],
     template_vars: dict[str, Any] | None = None,
 ) -> "Agent":
     """Create an M-Brain agent with multiple specialized brains.
@@ -92,7 +93,7 @@ async def _create_mbrain_agent(
 
     # Create brain configs and AI loops
     brain_configs = {}
-    brain_ai_loops = {}
+    brain_ai_loops: dict[BrainRole, Any] = {}  # Will hold BrainDSPyAILoop instances
 
     for _, brain_cfg in agent_info.mbrain_config.get("brains", {}).items():
         # Create brain config
@@ -178,7 +179,9 @@ async def _create_mbrain_agent(
         mbrain_config=mbrain_config,
         brain_ai_loops=brain_ai_loops,
         agent_registry_info=agent_info,
-        runtime_paths=runtime_paths,
+        runtime_paths=[Path(p) if isinstance(p, str) else p for p in runtime_paths]
+        if runtime_paths
+        else None,
     )
     logger.info(f"Created M-Brain agent {agent_id} with {len(brain_ai_loops)} brains")
 

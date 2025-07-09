@@ -70,7 +70,7 @@ class ContextExtractionModule(ComposableModule):
     module_description = "Extract relevant context from history"
     priority = 100
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.extractor = dspy.ChainOfThought(ContextExtractionSignature)
 
@@ -86,10 +86,8 @@ class ContextExtractionModule(ComposableModule):
             ]
         )
 
-        # Extract tools
-        if isinstance(state.available_tools, dict):
-            tools_str = ", ".join(state.available_tools.keys())
-        elif isinstance(state.available_tools, list):
+        # Extract tools (available_tools is always a list)
+        if state.available_tools:
             tools_str = ", ".join([tool.name for tool in state.available_tools])
         else:
             tools_str = "none"
@@ -119,7 +117,7 @@ class KnowledgePackSearchModule(ComposableModule):
     module_description = "Search knowledge packs"
     priority = 90
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.searcher = dspy.ChainOfThought(KnowledgePackSearchSignature)
 
@@ -167,7 +165,7 @@ class ContextCurationModule(ComposableModule):
     module_description = "Curate final context"
     priority = 100
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.curator = dspy.ChainOfThought(ContextCurationSignature)
 

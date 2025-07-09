@@ -110,9 +110,10 @@ class MBrainAgent(Agent):
         # Log the mail reception
         if self._narrative_logger:
             self._narrative_logger.log_mail_received(
-                from_agent=mail.from_agent,
+                agent_id=self.agent_id,
+                from_entity=mail.from_address,
                 subject=mail.subject,
-                body=mail.body,
+                content=mail.body,
             )
 
         # Use brain coordinator to process
@@ -121,7 +122,7 @@ class MBrainAgent(Agent):
         # Log the response
         if response and self._narrative_logger:
             self._narrative_logger.log_agent_monologue(
-                f"Responded to {mail.from_agent}: {response[:100]}..."
+                self.agent_id, f"Responded to {mail.from_address}: {response[:100]}..."
             )
 
         return response

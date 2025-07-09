@@ -122,8 +122,8 @@ class ComposableDSPyAILoop(AILoop):
                 logger.info(f"Found method {method_name} on DSPy LM, hooking it")
                 original_method = getattr(lm, method_name)
 
-                def create_logged_method(orig_method, name):
-                    def logged_method(*args, **kwargs):
+                def create_logged_method(orig_method: Any, name: str) -> Any:
+                    def logged_method(*args: Any, **kwargs: Any) -> Any:
                         # Log the call
                         logger.info(f"🔥 DSPy LLM {name.upper()} CALL:")
                         logger.info(f"📤 ARGS: {args}")

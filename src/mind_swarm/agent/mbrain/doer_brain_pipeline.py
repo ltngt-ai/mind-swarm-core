@@ -70,7 +70,7 @@ class TaskAnalysisModule(ComposableModule):
     module_description = "Analyze task with curated context"
     priority = 100
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.analyzer = dspy.ChainOfThought(TaskAnalysisSignature)
 
@@ -117,7 +117,7 @@ class FocusedToolSelectionModule(ComposableModule):
     module_description = "Select tools with focus"
     priority = 100
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.selector = dspy.ChainOfThought(FocusedToolSelectionSignature)
 
@@ -127,7 +127,7 @@ class FocusedToolSelectionModule(ComposableModule):
         logger.debug(
             f"FocusedToolSelectionModule.should_run: action_needed={action_needed}"
         )
-        return action_needed
+        return bool(action_needed)
 
     def process(self, state: PipelineState) -> PipelineState:
         """Select tools."""
@@ -136,21 +136,18 @@ class FocusedToolSelectionModule(ComposableModule):
         logger.debug(f"Available tools: {state.available_tools}")
 
         # Format available tools (always a list from pipeline)
-        if isinstance(state.available_tools, list):
-            tool_lines = []
-            for tool in state.available_tools:
-                # Handle both Tool objects and dict format
-                if hasattr(tool, "name") and hasattr(tool, "description"):
-                    # Tool object
-                    tool_lines.append(f"{tool.name}: {tool.description}")
-                elif isinstance(tool, dict):
-                    # Dictionary format
-                    name = tool.get("name", "unknown")
-                    desc = tool.get("description", "No description")
-                    tool_lines.append(f"{name}: {desc}")
-            tools_str = "\n".join(tool_lines)
-        else:
-            tools_str = "No tools available"
+        tool_lines = []
+        for tool in state.available_tools:
+            # Handle both Tool objects and dict format
+            if hasattr(tool, "name") and hasattr(tool, "description"):
+                # Tool object
+                tool_lines.append(f"{tool.name}: {tool.description}")
+            elif isinstance(tool, dict):
+                # Dictionary format
+                name = tool.get("name", "unknown")
+                desc = tool.get("description", "No description")
+                tool_lines.append(f"{name}: {desc}")
+        tools_str = "\n".join(tool_lines) if tool_lines else "No tools available"
 
         # Select tools
         result = self.selector(
@@ -165,23 +162,21 @@ class FocusedToolSelectionModule(ComposableModule):
         ]
 
         for tool_name in tool_names:
-            tool = None
-            # available_tools is always a list of Tool objects from the pipeline
-            if isinstance(state.available_tools, list):
-                # Find tool by name in list
-                for t in state.available_tools:
-                    # Handle both Tool objects and dict format
-                    if hasattr(t, "name"):
-                        # Tool object
-                        if t.name == tool_name:
-                            tool = t
-                            break
-                    elif isinstance(t, dict) and t.get("name") == tool_name:
-                        # Dictionary format
-                        tool = t
+            # Find tool by name in list
+            found_tool = None
+            for t in state.available_tools:
+                # Handle both Tool objects and dict format
+                if hasattr(t, "name"):
+                    # Tool object
+                    if t.name == tool_name:
+                        found_tool = t
                         break
+                elif isinstance(t, dict) and t.get("name") == tool_name:
+                    # Dictionary format
+                    found_tool = t
+                    break
 
-            if tool:
+            if found_tool:
                 # Create a tool call
                 # Note: In real implementation, we'd parse arguments from the plan
                 import uuid
@@ -211,7 +206,7 @@ class FocusedResponseModule(ComposableModule):
     module_description = "Generate focused response"
     priority = 100
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
         self.responder = dspy.ChainOfThought(FocusedResponseSignature)
 
@@ -267,12 +262,12 @@ class MoreInfoRequestModule(ComposableModule):
     module_description = "Request more info if needed"
     priority = 90
 
-    def __init__(self):
+    def __init__(self) -> None:
         super().__init__()
 
     def should_run(self, state: PipelineState) -> bool:
         """Run if we need more info."""
-        return state.extracted_info.get("needs_more_info", False)
+        return bool(state.extracted_info.get("needs_more_info", False))
 
     def process(self, state: PipelineState) -> PipelineState:
         """Create info request."""

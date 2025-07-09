@@ -96,7 +96,7 @@ class BrainCoordinator:
     ):
         self.config = config
         self.agent_context = agent_context
-        self.brains: dict[BrainRole, AILoop] = {}
+        self.brains: dict[BrainRole, Any] = {}  # Will contain BrainDSPyAILoop instances
         self.shared_memory = SharedWorkingMemory()
         self._feedback_loops = 0
 
@@ -290,7 +290,7 @@ class BrainCoordinator:
 
                 # Normal response
                 self.shared_memory.task_outputs.append(response_text)
-                return response_text
+                return response_text or ""
 
             break
 
@@ -328,10 +328,9 @@ Current context summary: {self.shared_memory.knowledge_summary[:200] if self.sha
                 additional_context = parts[0].strip() if parts else response_text
 
                 # Update knowledge summary
+                current_summary = self.shared_memory.knowledge_summary or ""
                 self.shared_memory.knowledge_summary = (
-                    self.shared_memory.knowledge_summary
-                    + "\n\n[Additional Context]\n"
-                    + additional_context
+                    current_summary + "\n\n[Additional Context]\n" + additional_context
                 )
 
             # Store as new context item

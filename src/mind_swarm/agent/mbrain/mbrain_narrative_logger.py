@@ -26,7 +26,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         if reason:
             message += f": {reason}"
 
-        self._write_to_log(agent_id, message)
+        self._write_line(agent_id, message, None)
 
     def log_brain_thinking(
         self, agent_id: str, brain_role: BrainRole, thought: str
@@ -41,7 +41,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         for line in lines[1:]:
             formatted += f"\n    {line}"
 
-        self._write_to_log(agent_id, formatted)
+        self._write_line(agent_id, formatted, None)
 
     def log_brain_communication(
         self,
@@ -61,7 +61,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
             f"{content[:100]}..."
         )
 
-        self._write_to_log(agent_id, message)
+        self._write_line(agent_id, message, None)
 
     def log_brain_phase(
         self, agent_id: str, phase: str, brain_role: BrainRole | None = None
@@ -75,7 +75,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         else:
             message = f"══════ PHASE: {phase} ══════"
 
-        self._write_to_log(agent_id, message)
+        self._write_line(agent_id, message, None)
 
     def log_feedback_loop(
         self, agent_id: str, loop_number: int, info_needed: str
@@ -85,19 +85,20 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
             f"🔄 FEEDBACK LOOP {loop_number}: "
             f"Doer needs more info about: {info_needed}"
         )
-        self._write_to_log(agent_id, message)
+        self._write_line(agent_id, message, None)
 
     def log_brain_summary(self, agent_id: str, brain_states: dict[str, Any]) -> None:
         """Log summary of all brain states."""
-        self._write_to_log(agent_id, "\n═══ BRAIN STATUS SUMMARY ═══")
+        self._write_line(agent_id, "\n═══ BRAIN STATUS SUMMARY ═══", None)
 
         for brain_name, state in brain_states.items():
             if state.get("registered"):
                 config = state.get("config", {})
-                self._write_to_log(
+                self._write_line(
                     agent_id,
                     f"  • {brain_name}: {config.get('model_id', 'unknown')} "
                     f"(temp={config.get('temperature', 0.7)})",
+                    None,
                 )
 
     def _get_brain_emoji(self, role: BrainRole) -> str:
@@ -114,32 +115,20 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
     # Override base methods to add brain context when available
 
     def log_agent_monologue(
-        self, agent_id: str, monologue: str, brain_role: BrainRole | None = None
+        self, agent_id: str, monologue: str, agent_name: str | None = None
     ) -> None:
-        """Log agent's internal monologue with optional brain context."""
-        if brain_role:
-            self.log_brain_thinking(agent_id, brain_role, monologue)
-        else:
-            super().log_agent_monologue(agent_id, monologue)
+        """Log agent's internal monologue."""
+        # For M-brain agents, we use log_brain_thinking for brain-specific logs
+        super().log_agent_monologue(agent_id, monologue, agent_name)
 
     def log_tool_use(
         self,
         agent_id: str,
         tool_name: str,
-        tool_args: dict[str, Any],
-        context: str = "",
-        brain_role: BrainRole | None = None,
+        purpose: str,
+        args: dict[str, Any],
+        agent_name: str | None = None,
     ) -> None:
-        """Log tool usage with optional brain context."""
-        if brain_role:
-            brain_emoji = self._get_brain_emoji(brain_role)
-            brain_prefix = f"{brain_emoji} [{brain_role.value}]"
-
-            # Modify the tool use message
-            tool_msg = f"{brain_prefix} 🔧 Using tool: {tool_name}"
-            self._write_to_log(agent_id, tool_msg)
-
-            # Rest of the implementation
-            super().log_tool_use(agent_id, tool_name, tool_args, context)
-        else:
-            super().log_tool_use(agent_id, tool_name, tool_args, context)
+        """Log tool usage."""
+        # For M-brain agents, brain context is handled separately
+        super().log_tool_use(agent_id, tool_name, purpose, args, agent_name)

@@ -62,15 +62,8 @@ def get_brain_module(
 
     module_class = BRAIN_MODULES[module_id]
 
-    # Instantiate with config if the module supports it
-    if (
-        config
-        and hasattr(module_class, "__init__")
-        and "config" in module_class.__init__.__annotations__
-    ):
-        return module_class(config=config)
-    else:
-        return module_class()
+    # Just instantiate without config - modules don't take config in constructor
+    return module_class()
 
 
 def create_brain_pipeline(
@@ -115,7 +108,8 @@ def create_brain_pipeline(
                 # Try standard modules
                 standard_modules = get_standard_modules()
                 if module_id in standard_modules:
-                    module = standard_modules[module_id]
+                    module_class = standard_modules[module_id]
+                    module = module_class()  # Instantiate the module
                 else:
                     logger.warning(f"Unknown module ID: {module_id}")
                     continue
@@ -131,7 +125,9 @@ def create_brain_pipeline(
         standard_modules = get_standard_modules()
         for module_id in include_standard_modules:
             if module_id in standard_modules:
-                pipeline.add_module(standard_modules[module_id])
+                module_class = standard_modules[module_id]
+                module = module_class()  # Instantiate the module
+                pipeline.add_module(module)
                 logger.info(
                     f"Added standard module {module_id} to {role.value} brain pipeline"
                 )
