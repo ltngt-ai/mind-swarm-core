@@ -234,14 +234,12 @@ class Agent:
 
                 # Log the initialization (skip for DSPy/M-Brain agents as they don't use system prompts the same way)
                 if self._narrative_logger:
-                    # Check if this is a DSPy or M-Brain agent
-                    is_dspy_agent = hasattr(self.ai_loop, "__class__") and any(
-                        cls_name in str(self.ai_loop.__class__)
-                        for cls_name in ["DSPy", "Composable", "Brain"]
+                    # Check if this AI loop uses traditional prompts
+                    uses_traditional = getattr(
+                        self.ai_loop, "uses_traditional_prompts", True
                     )
-                    is_mbrain_agent = self.__class__.__name__ == "MBrainAgent"
 
-                    if not is_dspy_agent and not is_mbrain_agent:
+                    if uses_traditional:
                         self._narrative_logger.log_system_prompt(
                             agent_id=self.agent_id,
                             system_prompt=system_prompt,

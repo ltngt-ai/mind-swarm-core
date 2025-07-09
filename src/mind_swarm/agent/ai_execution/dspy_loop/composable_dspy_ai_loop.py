@@ -53,6 +53,11 @@ class ComposableDSPyAILoop(AILoop):
         if logger.isEnabledFor(10):  # DEBUG level
             self._add_debug_hooks()
 
+    @property
+    def uses_traditional_prompts(self) -> bool:
+        """Composable DSPy agents don't use traditional system prompts."""
+        return False
+
     def _configure_dspy(self) -> None:
         """Configure DSPy with the appropriate language model."""
         # Get model configuration
@@ -445,15 +450,19 @@ class ComposableDSPyAILoop(AILoop):
                 state.conversation_history = [
                     Message(
                         role=msg.get("role") if isinstance(msg, dict) else msg.role,
-                        content=msg.get("content")
-                        if isinstance(msg, dict)
-                        else msg.content,
-                        tool_calls=msg.get("tool_calls")
-                        if isinstance(msg, dict)
-                        else msg.tool_calls,
-                        tool_call_id=msg.get("tool_call_id")
-                        if isinstance(msg, dict)
-                        else msg.tool_call_id,
+                        content=(
+                            msg.get("content") if isinstance(msg, dict) else msg.content
+                        ),
+                        tool_calls=(
+                            msg.get("tool_calls")
+                            if isinstance(msg, dict)
+                            else msg.tool_calls
+                        ),
+                        tool_call_id=(
+                            msg.get("tool_call_id")
+                            if isinstance(msg, dict)
+                            else msg.tool_call_id
+                        ),
                         name=msg.get("name") if isinstance(msg, dict) else msg.name,
                     )
                     for msg in messages
@@ -567,9 +576,11 @@ class ComposableDSPyAILoop(AILoop):
                 self.agent_context["narrative_logger"].log_tool_result(
                     self.agent_context.get("agent_id", "unknown"),
                     tool_call.tool_name,
-                    result.get("status") == "success"
-                    if isinstance(result, dict)
-                    else True,
+                    (
+                        result.get("status") == "success"
+                        if isinstance(result, dict)
+                        else True
+                    ),
                     result,
                     None,
                 )

@@ -41,6 +41,11 @@ class DSPyAILoop(AILoop):
 
         logger.info(f"Initialized DSPy AI loop for {self.agent_type} agent")
 
+    @property
+    def uses_traditional_prompts(self) -> bool:
+        """DSPy agents don't use traditional system prompts."""
+        return False
+
     def _ensure_dspy_configured(self) -> None:
         """Ensure DSPy is configured with appropriate LM."""
         try:

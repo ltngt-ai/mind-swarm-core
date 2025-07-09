@@ -44,6 +44,15 @@ class AILoop:
         # Cache for tool definition sizes
         self._tools_char_cache: dict[int, int] = {}
 
+    @property
+    def uses_traditional_prompts(self) -> bool:
+        """Whether this AI loop uses traditional system prompts.
+
+        DSPy and M-Brain agents use prompts differently, so they should
+        override this to return False.
+        """
+        return True
+
     async def process_with_context(
         self,
         message: str,
