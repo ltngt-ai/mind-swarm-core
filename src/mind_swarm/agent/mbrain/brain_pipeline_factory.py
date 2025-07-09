@@ -130,9 +130,7 @@ def create_brain_pipeline(
                     module = module_class()  # Instantiate the module
                 else:
                     # List available modules for error message
-                    available_runtime = [
-                        m.module_id for m in registry._modules.values()
-                    ]
+                    available_runtime = registry.list_module_ids()
                     available_standard = list(standard_modules.keys())
                     all_available = sorted(available_runtime + available_standard)
 
