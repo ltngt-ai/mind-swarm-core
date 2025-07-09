@@ -133,13 +133,14 @@ class ComposableDSPyAILoop(AILoop):
                         if hasattr(lm, "_agent_context") and lm._agent_context.get(
                             "narrative_logger"
                         ):
+                            from .dspy_log_formatter import format_dspy_forward
+
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
-                            narrative._write_line(
-                                agent_id,
-                                f"🔥 DSPy {name.upper()}: args={args}, kwargs={kwargs}",
-                                None,
-                            )
+                            formatted_log = format_dspy_forward(args, kwargs)
+                            # Write each line separately to maintain formatting
+                            for line in formatted_log.split("\n"):
+                                narrative._write_line(agent_id, line, None)
 
                         # Make the actual call
                         result = orig_method(*args, **kwargs)
@@ -152,13 +153,14 @@ class ComposableDSPyAILoop(AILoop):
                         if hasattr(lm, "_agent_context") and lm._agent_context.get(
                             "narrative_logger"
                         ):
+                            from .dspy_log_formatter import format_dspy_response
+
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
-                            narrative._write_line(
-                                agent_id,
-                                f"🔥 DSPy {name.upper()} RESPONSE:\n{result}",
-                                None,
-                            )
+                            formatted_response = format_dspy_response(result)
+                            # Write each line separately to maintain formatting
+                            for line in formatted_response.split("\n"):
+                                narrative._write_line(agent_id, line, None)
 
                         return result
 

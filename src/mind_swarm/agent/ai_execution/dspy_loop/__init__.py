@@ -3,6 +3,11 @@
 from .composable_dspy_ai_loop import ComposableDSPyAILoop
 from .composable_module import ChainedModule, ComposableModule, ConditionalModule
 from .composable_pipeline import DSPyPipeline
+from .dspy_log_formatter import (
+    format_dspy_forward,
+    format_dspy_module_execution,
+    format_dspy_response,
+)
 from .module_registry import (
     DSPyModuleInfo,
     DSPyModuleRegistry,
@@ -28,4 +33,7 @@ __all__ = [
     "DSPyModuleRegistry",
     "get_dspy_module_registry",
     "DSPyModuleInfo",
+    "format_dspy_forward",
+    "format_dspy_response",
+    "format_dspy_module_execution",
 ]

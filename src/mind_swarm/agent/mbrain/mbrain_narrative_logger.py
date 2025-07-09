@@ -101,6 +101,37 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
                     None,
                 )
 
+    def log_dspy_module_execution(
+        self,
+        agent_id: str,
+        brain_role: BrainRole,
+        module_name: str,
+        input_data: dict[str, Any] | None = None,
+        output_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Log DSPy module execution within a brain."""
+        from mind_swarm.agent.ai_execution.dspy_loop.dspy_log_formatter import (
+            format_dspy_module_execution,
+        )
+
+        brain_emoji = self._get_brain_emoji(brain_role)
+
+        # Format the module execution
+        formatted = format_dspy_module_execution(
+            module_name,
+            input_data or {},
+            output_data or {},
+        )
+
+        # Add brain context to each line
+        lines = formatted.split("\n")
+        first_line = f"{brain_emoji} [{brain_role.value}] {lines[0]}"
+        self._write_line(agent_id, first_line, None)
+
+        # Indent subsequent lines
+        for line in lines[1:]:
+            self._write_line(agent_id, f"    {line}", None)
+
     def _get_brain_emoji(self, role: BrainRole) -> str:
         """Get emoji for brain role."""
         emoji_map = {

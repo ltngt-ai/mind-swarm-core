@@ -42,6 +42,18 @@ class MindSwarmSettings(BaseSettings):
     # Feature Flags
     enable_hot_reload: bool = Field(default=True, description="Enable hot reload")
 
+    # MLflow Configuration
+    mlflow_enabled: bool = Field(default=False, description="Enable MLflow tracking")
+    mlflow_tracking_uri: str = Field(
+        default="file:./mlruns", description="MLflow tracking server URI"
+    )
+    mlflow_experiment_prefix: str = Field(
+        default="DSPy_MBrain", description="MLflow experiment name prefix"
+    )
+    mlflow_auto_log: bool = Field(
+        default=True, description="Enable MLflow DSPy autologging"
+    )
+
     # CORS
     cors_origins: list[str] = Field(default=["*"], description="CORS origins")
 
@@ -71,6 +83,12 @@ class MindSwarmSettings(BaseSettings):
             "openrouter_api_key": self.openrouter_api_key,
             "default_model": self.default_model,
             "enable_hot_reload": self.enable_hot_reload,
+            "mlflow": {
+                "enabled": self.mlflow_enabled,
+                "tracking_uri": self.mlflow_tracking_uri,
+                "experiment_prefix": self.mlflow_experiment_prefix,
+                "auto_log": self.mlflow_auto_log,
+            },
         }
 
 
