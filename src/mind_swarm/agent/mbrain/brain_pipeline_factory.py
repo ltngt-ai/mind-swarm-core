@@ -23,6 +23,8 @@ from .knowledge_brain_pipeline import (
     ContextCurationModule,
     ContextExtractionModule,
     KnowledgePackSearchModule,
+    KnowledgeResponseModule,
+    KnowledgeToolSelectionModule,
 )
 
 logger = get_logger(__name__)
@@ -33,6 +35,8 @@ BRAIN_MODULES = {
     # Knowledge brain modules
     "context_extraction": ContextExtractionModule,
     "knowledge_search": KnowledgePackSearchModule,
+    "knowledge_tool_selection": KnowledgeToolSelectionModule,
+    "knowledge_response": KnowledgeResponseModule,
     "context_curation": ContextCurationModule,
     # Doer brain modules
     "task_analysis": TaskAnalysisModule,
@@ -111,14 +115,22 @@ def create_brain_pipeline(
                     module_class = standard_modules[module_id]
                     module = module_class()  # Instantiate the module
                 else:
-                    logger.warning(f"Unknown module ID: {module_id}")
-                    continue
+                    # This is a configuration error - fail loudly
+                    available_modules = list(BRAIN_MODULES.keys()) + list(
+                        standard_modules.keys()
+                    )
+                    raise ValueError(
+                        f"Unknown module ID '{module_id}' requested for {role.value} brain. "
+                        f"Available modules: {sorted(available_modules)}"
+                    )
 
             pipeline.add_module(module)
             logger.info(f"Added module {module_id} to {role.value} brain pipeline")
 
         except Exception as e:
             logger.error(f"Failed to add module {module_id}: {e}")
+            # Re-raise to ensure the error is not silently ignored
+            raise
 
     # Add any requested standard modules
     if include_standard_modules:

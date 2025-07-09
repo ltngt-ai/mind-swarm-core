@@ -356,19 +356,163 @@ class ComposableDSPyAILoop(AILoop):
         if tools is None:
             tools = self.tool_registry.get_all_tool_definitions()
 
+        # Prepare agent context with static memory if available
+        enhanced_context = {
+            **self.agent_context,
+            "current_task": self.agent_context.get(
+                "current_task", "Process user request"
+            ),
+            "agent_role": self.agent_role,
+            "system_prompt": self.agent_context.get("system_prompt", ""),
+        }
+
+        # Load static memory knowledge packs if configured
+        static_memory = self.agent_context.get("static_memory", {})
+        logger.debug(f"Static memory config: {static_memory}")
+
+        # Initialize knowledge service
+        from mind_swarm.services.knowledge_pack_service import KnowledgePackService
+
+        knowledge_service = KnowledgePackService()
+
+        # Debug: log available packs
+        available_packs = knowledge_service.list_pack_ids()
+        logger.debug(f"Available knowledge packs: {available_packs}")
+
+        loaded_packs = {}
+
+        # Load manually specified packs
+        if static_memory and "knowledge_packs" in static_memory:
+            logger.info(
+                f"Loading static memory packs: {static_memory['knowledge_packs']}"
+            )
+
+            for pack_id in static_memory["knowledge_packs"]:
+                try:
+                    pack = knowledge_service.get_knowledge_pack(pack_id)
+                    if pack:
+                        # Convert RuntimeKnowledgePack to dict for easier use
+                        pack_dict = {
+                            "id": pack.id,
+                            "title": pack.name,
+                            "description": pack.description,
+                            "content": pack.to_prompt_content(),  # Get the formatted content
+                            "tags": pack.tags,
+                        }
+                        loaded_packs[pack_id] = pack_dict
+                        logger.debug(f"Loaded static memory pack: {pack_id}")
+                except Exception as e:
+                    logger.warning(f"Failed to load static memory pack {pack_id}: {e}")
+
+        # Auto-load tool knowledge packs based on tool_sets
+        # For brain contexts, tool_sets are stored as "brain_tool_sets"
+        tool_sets = self.agent_context.get(
+            "brain_tool_sets", []
+        ) or self.agent_context.get("tool_sets", [])
+        if tool_sets:
+            logger.info(f"Auto-loading tool knowledge packs for tool_sets: {tool_sets}")
+
+            # Get all registered tools
+            all_tools = self.tool_registry.get_all_tools()
+
+            # For each tool, check if it belongs to one of our tool_sets
+            for tool_name, tool_dict in all_tools.items():
+                tool_set = tool_dict.get("_tool_set", "general")
+
+                # Check if this tool's set is in our allowed tool_sets
+                if tool_set in tool_sets:
+                    # Check if this tool has a knowledge pack
+                    tool_pack_id = tool_dict.get("knowledge_pack")
+                    if (
+                        tool_pack_id and tool_pack_id not in loaded_packs
+                    ):  # Avoid duplicates
+                        try:
+                            pack = knowledge_service.get_knowledge_pack(tool_pack_id)
+                            if pack:
+                                pack_dict = {
+                                    "id": pack.id,
+                                    "title": pack.name,
+                                    "description": pack.description,
+                                    "content": pack.to_prompt_content(),
+                                    "tags": pack.tags,
+                                }
+                                loaded_packs[tool_pack_id] = pack_dict
+                                logger.info(
+                                    f"Auto-loaded tool knowledge pack: {tool_pack_id} for tool: {tool_name} in set: {tool_set}"
+                                )
+                        except Exception as e:
+                            logger.debug(
+                                f"Tool knowledge pack {tool_pack_id} not found: {e}"
+                            )
+
+        # Add loaded packs to context
+        if loaded_packs:
+            # Format static memory content similar to how prompt_loader does it
+            static_memory_parts = []
+
+            # Add headers for different categories
+            manual_packs = []
+            tool_packs = []
+
+            for pack_id, pack_dict in loaded_packs.items():
+                if pack_id.startswith("tool-"):
+                    tool_packs.append((pack_id, pack_dict))
+                else:
+                    manual_packs.append((pack_id, pack_dict))
+
+            # Add manually specified packs first
+            if manual_packs:
+                static_memory_parts.append(
+                    "\n" + "#" * 80 + "\n# STATIC KNOWLEDGE\n" + "#" * 80
+                )
+                for pack_id, pack_dict in manual_packs:
+                    static_memory_parts.append(pack_dict.get("content", ""))
+
+            # Add tool knowledge packs
+            if tool_packs:
+                static_memory_parts.append(
+                    "\n" + "#" * 80 + "\n# TOOL KNOWLEDGE\n" + "#" * 80
+                )
+                for pack_id, pack_dict in tool_packs:
+                    static_memory_parts.append(pack_dict.get("content", ""))
+
+            # Join all parts into a single static memory string
+            static_memory_content = "\n".join(static_memory_parts)
+
+            # Store both the formatted content and the pack dictionaries
+            enhanced_context["static_memory_content"] = static_memory_content
+            enhanced_context["static_knowledge_packs"] = loaded_packs
+            logger.info(f"Loaded {len(loaded_packs)} static memory knowledge packs")
+
+            # Log static memory to narrative if available (only once per session)
+            narrative_logger = self.agent_context.get("narrative_logger")
+            brain_role = self.agent_context.get("brain_role")
+            if (
+                narrative_logger
+                and brain_role
+                and hasattr(narrative_logger, "log_static_memory")
+            ):
+                # Check if we've already logged static memory for this brain
+                logged_key = f"_static_memory_logged_{brain_role}"
+                if not self.agent_context.get(logged_key, False):
+                    from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+                    if isinstance(brain_role, str):
+                        brain_role = BrainRole(brain_role)
+                    narrative_logger.log_static_memory(
+                        self.agent_context.get("agent_id", "unknown"),
+                        brain_role,
+                        loaded_packs,
+                    )
+                    # Mark as logged
+                    self.agent_context[logged_key] = True
+
         # Create initial state
         state = self.pipeline.create_initial_state(
             message=message,
             conversation_history=messages,
             available_tools=tools,
-            agent_context={
-                **self.agent_context,
-                "current_task": self.agent_context.get(
-                    "current_task", "Process user request"
-                ),
-                "agent_role": self.agent_role,
-                "system_prompt": self.agent_context.get("system_prompt", ""),
-            },
+            agent_context=enhanced_context,
         )
 
         # Log to narrative

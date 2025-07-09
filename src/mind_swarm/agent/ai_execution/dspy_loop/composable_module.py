@@ -90,6 +90,51 @@ class ComposableModule(dspy.Module):
             logger.debug(
                 f"Skipping module {self.module_id} - should_run returned False"
             )
+
+            # Log to narrative if available
+            if hasattr(state, "agent_context") and state.agent_context.get(
+                "narrative_logger"
+            ):
+                narrative = state.agent_context["narrative_logger"]
+                agent_id = state.agent_context.get("agent_id", "unknown")
+                brain_role = state.agent_context.get("brain_role")
+
+                skip_msg = f"⏭️ Skipping {self.module_id} ({self.module_type.value}) - should_run=False"
+
+                # Add debug info about why it was skipped
+                if self.module_id == "knowledge_tool_selection":
+                    knowledge_action_needed = state.extracted_info.get(
+                        "knowledge_action_needed", False
+                    )
+                    has_selected_tools = state.has_selected_tools()
+                    skip_msg += f" [knowledge_action_needed={knowledge_action_needed}, has_selected_tools={has_selected_tools}, iteration={state.iteration}]"
+                elif self.module_id == "knowledge_response":
+                    has_response = state.has_response()
+                    info_complete = state.extracted_info.get(
+                        "information_complete", "not set"
+                    )
+                    skip_msg += (
+                        f" [has_response={has_response}, info_complete={info_complete}]"
+                    )
+                elif self.module_id == "context_curation":
+                    knowledge_action_needed = state.extracted_info.get(
+                        "knowledge_action_needed", False
+                    )
+                    info_complete = state.extracted_info.get(
+                        "information_complete", False
+                    )
+                    has_response = state.has_response()
+                    skip_msg += f" [knowledge_action_needed={knowledge_action_needed}, info_complete={info_complete}, has_response={has_response}]"
+
+                if brain_role and hasattr(narrative, "log_brain_thinking"):
+                    from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+                    if isinstance(brain_role, str):
+                        brain_role = BrainRole(brain_role)
+                    narrative.log_brain_thinking(agent_id, brain_role, skip_msg)
+                else:
+                    narrative._write_line(agent_id, skip_msg, None)
+
             return state
 
         # Time the execution

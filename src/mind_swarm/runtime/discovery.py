@@ -126,6 +126,14 @@ class ComponentDiscovery:
                         tool_data["_source_path"] = str(yaml_file)
                         tool_data["_component_type"] = "tool"
 
+                        # Extract tool_set from the directory structure
+                        # e.g., tools/communication/send_mail.yaml -> tool_set = "communication"
+                        relative_path = yaml_file.relative_to(tools_dir)
+                        if len(relative_path.parts) > 1:
+                            tool_data["_tool_set"] = relative_path.parts[0]
+                        else:
+                            tool_data["_tool_set"] = "general"
+
                         # Try to find corresponding Python file
                         python_file = yaml_file.with_suffix(".py")
                         if python_file.exists():

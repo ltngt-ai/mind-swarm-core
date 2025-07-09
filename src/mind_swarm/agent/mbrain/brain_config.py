@@ -39,6 +39,20 @@ class BrainConfig:
     can_wake_others: bool = True
     shares_monologue: bool = False  # Whether other brains see this brain's thoughts
 
+    # Brain-specific tool sets
+    tool_sets: list[str] | None = None  # List of tool set names this brain can use
+
+    # Static memory configuration
+    static_memory: dict[str, Any] = field(default_factory=dict)
+    # Expected structure:
+    # {
+    #   "knowledge_packs": ["pack-id-1", "pack-id-2"],  # Manually specified packs
+    #   # Tool knowledge packs are auto-loaded based on tool_sets
+    #   # - Tools in the specified tool_sets will have their knowledge packs loaded
+    #   # - Each tool references its knowledge pack via the "knowledge_pack" field
+    #   # - Only tools from allowed tool_sets will have their packs loaded
+    # }
+
     def __post_init__(self) -> None:
         """Validate brain configuration."""
         if self.role == BrainRole.KNOWLEDGE:

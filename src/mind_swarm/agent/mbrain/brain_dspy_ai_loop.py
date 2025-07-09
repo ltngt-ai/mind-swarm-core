@@ -98,7 +98,20 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
         # If no tools provided and we have an agent reference, get filtered tools
         if tools is None and "agent" in self.agent_context:
             agent = self.agent_context["agent"]
-            if hasattr(agent, "_get_agent_tools"):
+            brain_tool_sets = self.agent_context.get("brain_tool_sets")
+
+            # Use brain-specific tool filtering if available
+            if brain_tool_sets and hasattr(agent, "_get_brain_tools"):
+                tools = agent._get_brain_tools(brain_tool_sets)
+                brain_role = self.agent_context.get("brain_role", "unknown")
+                if tools:
+                    logger.debug(
+                        f"{brain_role} brain using {len(tools)} tools filtered by tool_sets: {brain_tool_sets}"
+                    )
+                else:
+                    logger.debug(f"{brain_role} brain using all tools (no filtering)")
+            elif hasattr(agent, "_get_agent_tools"):
+                # Fallback to agent-level tool filtering
                 tools = agent._get_agent_tools()
                 brain_role = self.agent_context.get("brain_role", "unknown")
                 if tools:
