@@ -215,6 +215,10 @@ class DSPyModuleRegistry:
         """Get a specific module by ID."""
         return self._modules.get(module_id)
 
+    def list_module_ids(self) -> list[str]:
+        """Get a list of all registered module IDs."""
+        return list(self._modules.keys())
+
     def check_for_updates(self) -> list[str]:
         """Check for file updates and reload if necessary."""
         updated_modules = []
