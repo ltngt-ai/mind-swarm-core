@@ -177,3 +177,7 @@ logs/
 data/
 .mindswarm/
 /runtime/
+
+# MLflow
+mlruns/
+*.db
