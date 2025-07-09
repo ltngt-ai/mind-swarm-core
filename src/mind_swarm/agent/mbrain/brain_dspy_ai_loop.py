@@ -89,6 +89,12 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
 
         This overrides the parent to use filtered tools from the agent.
         """
+        # Update DSPy LM context before processing to ensure correct brain role
+        import dspy
+
+        if hasattr(dspy.settings, "lm") and dspy.settings.lm:
+            dspy.settings.lm._agent_context = self.agent_context
+
         # If no tools provided and we have an agent reference, get filtered tools
         if tools is None and "agent" in self.agent_context:
             agent = self.agent_context["agent"]

@@ -137,10 +137,24 @@ class ComposableDSPyAILoop(AILoop):
 
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
+                            brain_role = lm._agent_context.get("brain_role")
                             formatted_log = format_dspy_forward(args, kwargs)
-                            # Write each line separately to maintain formatting
-                            for line in formatted_log.split("\n"):
-                                narrative._write_line(agent_id, line, None)
+
+                            # Check if we're in a brain context
+                            if brain_role and hasattr(narrative, "log_brain_thinking"):
+                                from mind_swarm.agent.mbrain.brain_config import (
+                                    BrainRole,
+                                )
+
+                                if isinstance(brain_role, str):
+                                    brain_role = BrainRole(brain_role)
+                                narrative.log_brain_thinking(
+                                    agent_id, brain_role, formatted_log
+                                )
+                            else:
+                                # Write each line separately to maintain formatting
+                                for line in formatted_log.split("\n"):
+                                    narrative._write_line(agent_id, line, None)
 
                         # Make the actual call
                         result = orig_method(*args, **kwargs)
@@ -157,10 +171,24 @@ class ComposableDSPyAILoop(AILoop):
 
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
+                            brain_role = lm._agent_context.get("brain_role")
                             formatted_response = format_dspy_response(result)
-                            # Write each line separately to maintain formatting
-                            for line in formatted_response.split("\n"):
-                                narrative._write_line(agent_id, line, None)
+
+                            # Check if we're in a brain context
+                            if brain_role and hasattr(narrative, "log_brain_thinking"):
+                                from mind_swarm.agent.mbrain.brain_config import (
+                                    BrainRole,
+                                )
+
+                                if isinstance(brain_role, str):
+                                    brain_role = BrainRole(brain_role)
+                                narrative.log_brain_thinking(
+                                    agent_id, brain_role, formatted_response
+                                )
+                            else:
+                                # Write each line separately to maintain formatting
+                                for line in formatted_response.split("\n"):
+                                    narrative._write_line(agent_id, line, None)
 
                         return result
 
@@ -341,10 +369,23 @@ class ComposableDSPyAILoop(AILoop):
 
             # Log iteration start to narrative
             if self.agent_context.get("narrative_logger"):
-                self.agent_context["narrative_logger"].log_agent_monologue(
-                    self.agent_context.get("agent_id", "unknown"),
-                    f"🔄 Pipeline Iteration {iteration}",
-                )
+                narrative = self.agent_context["narrative_logger"]
+                agent_id = self.agent_context.get("agent_id", "unknown")
+                brain_role = self.agent_context.get("brain_role")
+
+                if brain_role and hasattr(narrative, "log_brain_thinking"):
+                    from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+                    if isinstance(brain_role, str):
+                        brain_role = BrainRole(brain_role)
+                    narrative.log_brain_thinking(
+                        agent_id, brain_role, f"🔄 Pipeline Iteration {iteration}"
+                    )
+                else:
+                    narrative.log_agent_monologue(
+                        agent_id,
+                        f"🔄 Pipeline Iteration {iteration}",
+                    )
 
             # Run the pipeline
             state = self.pipeline.process(state)
@@ -354,10 +395,25 @@ class ComposableDSPyAILoop(AILoop):
                 "narrative_logger"
             ):
                 tool_names = [tc.tool_name for tc in state.selected_tools]
-                self.agent_context["narrative_logger"].log_agent_monologue(
-                    self.agent_context.get("agent_id", "unknown"),
-                    f"🔧 Selected tools: {', '.join(tool_names)}",
-                )
+                narrative = self.agent_context["narrative_logger"]
+                agent_id = self.agent_context.get("agent_id", "unknown")
+                brain_role = self.agent_context.get("brain_role")
+
+                if brain_role and hasattr(narrative, "log_brain_thinking"):
+                    from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+                    if isinstance(brain_role, str):
+                        brain_role = BrainRole(brain_role)
+                    narrative.log_brain_thinking(
+                        agent_id,
+                        brain_role,
+                        f"🔧 Selected tools: {', '.join(tool_names)}",
+                    )
+                else:
+                    narrative.log_agent_monologue(
+                        agent_id,
+                        f"🔧 Selected tools: {', '.join(tool_names)}",
+                    )
 
             # Check if we should stop
             if state.should_stop:
@@ -482,13 +538,19 @@ class ComposableDSPyAILoop(AILoop):
             if self.agent_context.get("narrative_logger"):
                 narrative = self.agent_context["narrative_logger"]
                 agent_id = self.agent_context.get("agent_id", "unknown")
+                brain_role = self.agent_context.get("brain_role")
 
                 # Log tool use with reasoning
-                narrative._write_line(
-                    agent_id,
-                    f"🛠️ {tool_call.reasoning or 'Using ' + tool_call.tool_name}",
-                    None,
-                )
+                tool_msg = f"🛠️ {tool_call.reasoning or 'Using ' + tool_call.tool_name}"
+
+                if brain_role and hasattr(narrative, "log_brain_thinking"):
+                    from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+                    if isinstance(brain_role, str):
+                        brain_role = BrainRole(brain_role)
+                    narrative.log_brain_thinking(agent_id, brain_role, tool_msg)
+                else:
+                    narrative._write_line(agent_id, tool_msg, None)
 
                 # Log the actual tool call
                 narrative.log_tool_use(
@@ -523,40 +585,81 @@ class ComposableDSPyAILoop(AILoop):
         """Log pipeline start to narrative."""
         narrative = self.agent_context["narrative_logger"]
         agent_id = self.agent_context.get("agent_id", "unknown")
+        brain_role = self.agent_context.get("brain_role")
 
-        narrative._write_line(
-            agent_id,
-            f"🔄 Starting composable DSPy pipeline with {len(self.pipeline.modules)} modules",
-            None,
-        )
+        # Check if we're in a brain context
+        if brain_role and hasattr(narrative, "log_brain_thinking"):
+            # Use brain-specific logging
+            from mind_swarm.agent.mbrain.brain_config import BrainRole
 
-        # Log available tools
-        tool_names = [t.name for t in state.available_tools]
-        narrative._write_line(
-            agent_id,
-            f"🔨 Available tools ({len(tool_names)}): {', '.join(tool_names)}",
-            None,
-        )
+            # Convert string to BrainRole enum if needed
+            if isinstance(brain_role, str):
+                brain_role = BrainRole(brain_role)
 
-        # Log pipeline modules
-        module_summary = []
-        for module in self.pipeline.modules:
-            module_summary.append(f"{module.module_id} ({module.module_type.value})")
-        narrative._write_line(
-            agent_id,
-            f"📋 Pipeline modules: {', '.join(module_summary)}",
-            None,
-        )
+            narrative.log_brain_thinking(
+                agent_id,
+                brain_role,
+                f"🔄 Starting composable DSPy pipeline with {len(self.pipeline.modules)} modules\n"
+                f"🔨 Available tools ({len(state.available_tools)}): {', '.join([t.name for t in state.available_tools])}\n"
+                f"📋 Pipeline modules: {', '.join([f'{m.module_id} ({m.module_type.value})' for m in self.pipeline.modules])}",
+            )
+        else:
+            # Use regular logging
+            narrative._write_line(
+                agent_id,
+                f"🔄 Starting composable DSPy pipeline with {len(self.pipeline.modules)} modules",
+                None,
+            )
+
+            # Log available tools
+            tool_names = [t.name for t in state.available_tools]
+            narrative._write_line(
+                agent_id,
+                f"🔨 Available tools ({len(tool_names)}): {', '.join(tool_names)}",
+                None,
+            )
+
+            # Log pipeline modules
+            module_summary = []
+            for module in self.pipeline.modules:
+                module_summary.append(
+                    f"{module.module_id} ({module.module_type.value})"
+                )
+            narrative._write_line(
+                agent_id,
+                f"📋 Pipeline modules: {', '.join(module_summary)}",
+                None,
+            )
 
     def _log_pipeline_complete(self, state: PipelineState, iterations: int) -> None:
         """Log pipeline completion to narrative."""
         narrative = self.agent_context["narrative_logger"]
         agent_id = self.agent_context.get("agent_id", "unknown")
+        brain_role = self.agent_context.get("brain_role")
 
-        narrative._write_line(
-            agent_id, f"✅ Pipeline complete after {iterations} iteration(s)", None
-        )
+        # Build completion message
+        completion_msg = f"✅ Pipeline complete after {iterations} iteration(s)"
+        if state.module_contributions:
+            contribution_lines = [
+                f"  • {module_id}: {contribution}"
+                for module_id, contribution in state.module_contributions.items()
+            ]
+            completion_msg += "\n" + "\n".join(contribution_lines)
 
-        # Log module contributions
-        for module_id, contribution in state.module_contributions.items():
-            narrative._write_line(agent_id, f"  • {module_id}: {contribution}", None)
+        # Check if we're in a brain context
+        if brain_role and hasattr(narrative, "log_brain_thinking"):
+            from mind_swarm.agent.mbrain.brain_config import BrainRole
+
+            if isinstance(brain_role, str):
+                brain_role = BrainRole(brain_role)
+            narrative.log_brain_thinking(agent_id, brain_role, completion_msg)
+        else:
+            # Use regular logging
+            narrative._write_line(
+                agent_id, f"✅ Pipeline complete after {iterations} iteration(s)", None
+            )
+            # Log module contributions
+            for module_id, contribution in state.module_contributions.items():
+                narrative._write_line(
+                    agent_id, f"  • {module_id}: {contribution}", None
+                )

@@ -100,6 +100,10 @@ class BrainCoordinator:
         self.shared_memory = SharedWorkingMemory()
         self._feedback_loops = 0
 
+        # Make sure agent_id is accessible via get()
+        if hasattr(agent_context, "agent_id") and agent_context.agent_id:
+            agent_context._context["agent_id"] = agent_context.agent_id
+
     def register_brain(self, role: BrainRole, brain: AILoop) -> None:
         """Register a brain instance."""
         if role not in self.config.brains:
@@ -140,6 +144,19 @@ class BrainCoordinator:
                         BrainRole.KNOWLEDGE,
                     )
                 await self._knowledge_phase(mail)
+
+            # Log transition between brains
+            if (
+                BrainRole.KNOWLEDGE in self.brains
+                and BrainRole.DOER in self.brains
+                and narrative_logger
+                and hasattr(narrative_logger, "log_brain_transition")
+            ):
+                narrative_logger.log_brain_transition(
+                    self.agent_context.get("agent_id", "unknown"),
+                    BrainRole.KNOWLEDGE,
+                    BrainRole.DOER,
+                )
 
             # Phase 2: Doer brain executes with curated context
             if BrainRole.DOER in self.brains:
