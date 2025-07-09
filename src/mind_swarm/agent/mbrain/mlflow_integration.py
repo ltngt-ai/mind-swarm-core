@@ -7,6 +7,7 @@ to provide comprehensive visibility into brain operations.
 """
 
 import os
+import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
@@ -178,7 +179,8 @@ class MLflowDSPyTracker:
 
         try:
             # Create temporary directory for artifacts
-            artifact_dir = Path(f"/tmp/mlflow_artifacts/{agent_id}/{brain_role}")
+            temp_dir = tempfile.gettempdir()
+            artifact_dir = Path(temp_dir) / "mlflow_artifacts" / agent_id / brain_role
             artifact_dir.mkdir(parents=True, exist_ok=True)
 
             # Write artifacts

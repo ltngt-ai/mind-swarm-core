@@ -54,7 +54,7 @@ def format_dspy_response(result: Any) -> str:
                     lines.append("  Response content:")
 
                     # Try to detect structured output
-                    if "[[ ##" in content:
+                    if "[[" in content:
                         # It's structured output, format it nicely
                         sections = content.split("[[")
                         for section in sections:

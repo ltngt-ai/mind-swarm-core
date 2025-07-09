@@ -15,6 +15,7 @@ from mind_swarm.core.logging import get_logger
 
 from .composable_module import ComposableModule
 from .composable_pipeline import DSPyPipeline
+from .dspy_log_formatter import format_dspy_forward, format_dspy_response
 from .pipeline_state import PipelineState, ToolCall
 from .standard_modules import (
     CoreReasoningModule,
@@ -133,8 +134,6 @@ class ComposableDSPyAILoop(AILoop):
                         if hasattr(lm, "_agent_context") and lm._agent_context.get(
                             "narrative_logger"
                         ):
-                            from .dspy_log_formatter import format_dspy_forward
-
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")
@@ -167,8 +166,6 @@ class ComposableDSPyAILoop(AILoop):
                         if hasattr(lm, "_agent_context") and lm._agent_context.get(
                             "narrative_logger"
                         ):
-                            from .dspy_log_formatter import format_dspy_response
-
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")

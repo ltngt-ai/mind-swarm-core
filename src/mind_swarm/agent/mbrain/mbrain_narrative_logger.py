@@ -102,12 +102,22 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         for brain_name, state in brain_states.items():
             if state.get("registered"):
                 config = state.get("config", {})
-                self._write_line(
-                    agent_id,
-                    f"  • {brain_name}: {config.get('model_id', 'unknown')} "
-                    f"(temp={config.get('temperature', 0.7)})",
-                    None,
-                )
+                if hasattr(config, "model_id"):
+                    # It's a BrainConfig object
+                    self._write_line(
+                        agent_id,
+                        f"  • {brain_name}: {config.model_id} "
+                        f"(temp={config.temperature})",
+                        None,
+                    )
+                else:
+                    # It's a dict
+                    self._write_line(
+                        agent_id,
+                        f"  • {brain_name}: {config.get('model_id', 'unknown')} "
+                        f"(temp={config.get('temperature', 0.7)})",
+                        None,
+                    )
 
     def log_dspy_module_execution(
         self,
