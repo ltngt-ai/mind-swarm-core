@@ -176,7 +176,12 @@ class ComponentValidator:
         warnings: list[str] = []
 
         # Get component ID for reporting
-        component_id = component_data.get("id") or component_data.get("name", "unknown")
+        if component_type == "agent_type":
+            component_id = component_data.get("agent_type", "unknown")
+        else:
+            component_id = component_data.get("id") or component_data.get(
+                "name", "unknown"
+            )
 
         # Check if we have a schema for this type
         if component_type not in self._schemas:
@@ -338,7 +343,10 @@ class ComponentValidator:
         results = {}
 
         for component in components:
-            component_id = component.get("id") or component.get("name", "unknown")
+            if component_type == "agent_type":
+                component_id = component.get("agent_type", "unknown")
+            else:
+                component_id = component.get("id") or component.get("name", "unknown")
             result = self.validate_component(component, component_type)
             results[component_id] = result
 
