@@ -98,10 +98,83 @@ class ComposableDSPyAILoop(AILoop):
             cache=True,  # Enable caching for better performance
         )
 
+        # Debug: Log what methods are available on the LM
+        logger.info(f"DSPy LM object type: {type(lm)}")
+        logger.info(
+            f"DSPy LM methods: {[method for method in dir(lm) if not method.startswith('_')]}"
+        )
+
+        # Store agent context on LM for logging
+        lm._agent_context = self.agent_context
+
+        # Try to hook into different possible methods
+        methods_to_hook = [
+            "__call__",
+            "forward",
+            "aforward",
+            "generate",
+            "request",
+            "_generate_signature",
+        ]
+
+        for method_name in methods_to_hook:
+            if hasattr(lm, method_name):
+                logger.info(f"Found method {method_name} on DSPy LM, hooking it")
+                original_method = getattr(lm, method_name)
+
+                def create_logged_method(orig_method: Any, name: str) -> Any:
+                    def logged_method(*args: Any, **kwargs: Any) -> Any:
+                        # Log the call
+                        logger.info(f"🔥 DSPy LLM {name.upper()} CALL:")
+                        logger.info(f"📤 ARGS: {args}")
+                        logger.info(f"📤 KWARGS: {kwargs}")
+
+                        # Also log to narrative if available
+                        if hasattr(lm, "_agent_context") and lm._agent_context.get(
+                            "narrative_logger"
+                        ):
+                            narrative = lm._agent_context["narrative_logger"]
+                            agent_id = lm._agent_context.get("agent_id", "unknown")
+                            narrative._write_line(
+                                agent_id,
+                                f"🔥 DSPy {name.upper()}: args={args}, kwargs={kwargs}",
+                                None,
+                            )
+
+                        # Make the actual call
+                        result = orig_method(*args, **kwargs)
+
+                        # Log the response
+                        logger.info(f"📥 RESPONSE:\n{result}")
+                        logger.info(f"🔥 END DSPy LLM {name.upper()} CALL")
+
+                        # Also log response to narrative
+                        if hasattr(lm, "_agent_context") and lm._agent_context.get(
+                            "narrative_logger"
+                        ):
+                            narrative = lm._agent_context["narrative_logger"]
+                            agent_id = lm._agent_context.get("agent_id", "unknown")
+                            narrative._write_line(
+                                agent_id,
+                                f"🔥 DSPy {name.upper()} RESPONSE:\n{result}",
+                                None,
+                            )
+
+                        return result
+
+                    return logged_method
+
+                # Replace the method
+                setattr(
+                    lm, method_name, create_logged_method(original_method, method_name)
+                )
+            else:
+                logger.info(f"Method {method_name} not found on DSPy LM")
+
         # Configure DSPy
         dspy.configure(lm=lm)
         logger.info(
-            f"Configured DSPy with {provider} provider and model {model_string}"
+            f"Configured DSPy with {provider} provider and model {model_string} (with LLM logging)"
         )
 
     def _extract_agent_role(self, agent_context: dict[str, Any]) -> str:
@@ -264,8 +337,25 @@ class ComposableDSPyAILoop(AILoop):
             iteration += 1
             logger.debug(f"\n--- Pipeline Iteration {iteration} ---")
 
+            # Log iteration start to narrative
+            if self.agent_context.get("narrative_logger"):
+                self.agent_context["narrative_logger"].log_agent_monologue(
+                    self.agent_context.get("agent_id", "unknown"),
+                    f"🔄 Pipeline Iteration {iteration}",
+                )
+
             # Run the pipeline
             state = self.pipeline.process(state)
+
+            # Log what tools were selected this iteration
+            if state.has_selected_tools() and self.agent_context.get(
+                "narrative_logger"
+            ):
+                tool_names = [tc.tool_name for tc in state.selected_tools]
+                self.agent_context["narrative_logger"].log_agent_monologue(
+                    self.agent_context.get("agent_id", "unknown"),
+                    f"🔧 Selected tools: {', '.join(tool_names)}",
+                )
 
             # Check if we should stop
             if state.should_stop:
@@ -386,10 +476,21 @@ class ComposableDSPyAILoop(AILoop):
         for tool_call in state.selected_tools:
             logger.debug(f"Executing tool: {tool_call.tool_name}")
 
-            # Log to narrative
+            # Log to narrative with more detail
             if self.agent_context.get("narrative_logger"):
-                self.agent_context["narrative_logger"].log_tool_use(
-                    self.agent_context.get("agent_id", "unknown"),
+                narrative = self.agent_context["narrative_logger"]
+                agent_id = self.agent_context.get("agent_id", "unknown")
+
+                # Log tool use with reasoning
+                narrative._write_line(
+                    agent_id,
+                    f"🛠️ {tool_call.reasoning or 'Using ' + tool_call.tool_name}",
+                    None,
+                )
+
+                # Log the actual tool call
+                narrative.log_tool_use(
+                    agent_id,
                     tool_call.tool_name,
                     tool_call.reasoning or "",
                     tool_call.arguments,
@@ -432,6 +533,16 @@ class ComposableDSPyAILoop(AILoop):
         narrative._write_line(
             agent_id,
             f"🔨 Available tools ({len(tool_names)}): {', '.join(tool_names)}",
+            None,
+        )
+
+        # Log pipeline modules
+        module_summary = []
+        for module in self.pipeline.modules:
+            module_summary.append(f"{module.module_id} ({module.module_type.value})")
+        narrative._write_line(
+            agent_id,
+            f"📋 Pipeline modules: {', '.join(module_summary)}",
             None,
         )
 

@@ -212,10 +212,15 @@ class RuntimeLoader:
                         name=component.name,
                     )
                 else:
-                    logger.warning(
+                    logger.error(
                         "Agent type validation failed",
                         agent_type_id=agent_type_id,
                         errors=validation.errors,
+                        warnings=validation.warnings,
+                    )
+                    # Raise error for agent type validation failures
+                    raise ValueError(
+                        f"Agent type '{agent_type_id}' failed validation: {'; '.join(validation.errors)}"
                     )
 
             except Exception as e:

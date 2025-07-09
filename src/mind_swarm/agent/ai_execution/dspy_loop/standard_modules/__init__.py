@@ -14,4 +14,19 @@ __all__ = [
     "StandardToolSelector",
     "HintAwareToolSelector",
     "StandardResponseGenerator",
+    "get_standard_modules",
 ]
+
+
+def get_standard_modules() -> dict[str, type]:
+    """Get registry of standard modules.
+
+    Returns:
+        Dictionary mapping module IDs to module classes
+    """
+    return {
+        "reasoning": CoreReasoningModule,
+        "tool_selection": StandardToolSelector,
+        "hint_aware_tool_selection": HintAwareToolSelector,
+        "response_generation": StandardResponseGenerator,
+    }

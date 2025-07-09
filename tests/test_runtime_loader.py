@@ -22,7 +22,7 @@ class TestRuntimeLoader:
             runtime_path.mkdir()
 
             # Create component directories
-            (runtime_path / "agents").mkdir()
+            (runtime_path / "agent_types").mkdir()
             (runtime_path / "tools").mkdir()
             (runtime_path / "knowledge").mkdir()
             (runtime_path / "templates").mkdir()
@@ -40,10 +40,9 @@ class TestRuntimeLoader:
         """Create a test agent type file."""
         agent_type_data = {
             "agent_type": agent_type_id,
-            "name": f"Test {agent_type_id}",
             "description": f"A test agent type {agent_type_id}",
-            "system_prompt": f"You are test agent {agent_type_id}. Help users with their tasks.",
-            "tools": ["read_file", "write_file"],
+            "tool_sets": ["filesystem", "communication"],
+            "static_template": "agent_types/test.j2",
             "metadata": {"author": "Test Suite", "version": "1.0.0"},
         }
 
@@ -332,9 +331,8 @@ def execute(**kwargs):
                     yaml.dump(
                         {
                             "agent_type": f"agent{i}",
-                            "name": f"Agent {i}",
                             "description": f"From runtime {i}",
-                            "system_prompt": f"You are agent {i}",
+                            "tool_sets": ["filesystem"],
                         },
                         f,
                     )

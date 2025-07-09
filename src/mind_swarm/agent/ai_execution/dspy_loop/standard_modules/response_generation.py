@@ -80,12 +80,27 @@ class StandardResponseGenerator(ComposableModule):
 
         # Determine state
         tools_used = [tc.tool_name for tc in state.selected_tools]
+
+        # Log what we're passing to state determiner
+        logger.debug("StateTransitionSignature inputs:")
+        logger.debug(f"  agent_type: {state.agent_type}")
+        logger.debug("  response_generated: yes")
+        logger.debug(f"  tools_used: {', '.join(tools_used) if tools_used else 'none'}")
+        logger.debug(
+            f"  task_description: {state.agent_context.get('current_task', 'Process request')}"
+        )
+
         state_result = self.state_determiner(
             agent_type=state.agent_type,
             response_generated="yes",
             tools_used=", ".join(tools_used) if tools_used else "none",
             task_description=state.agent_context.get("current_task", "Process request"),
         )
+
+        # Log what we got back
+        logger.debug("StateTransitionSignature outputs:")
+        logger.debug(f"  next_state: {state_result.next_state}")
+        logger.debug(f"  state_reasoning: {state_result.state_reasoning}")
 
         # Set response and state
         state.set_response(response_result.response, state_result.next_state)
