@@ -349,7 +349,7 @@ Current context summary: {self.shared_memory.knowledge_summary[:200] if self.sha
     def get_brain_states(self) -> dict[str, Any]:
         """Get current state of all brains for debugging."""
         states = {}
-        for role, brain in self.brains.items():
+        for role, _ in self.brains.items():
             states[role.value] = {
                 "registered": True,
                 "config": self.config.brains[role],

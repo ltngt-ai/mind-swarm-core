@@ -47,12 +47,12 @@ class DSPyLogPrettyPrinter:
 
                 kwargs_data = ast.literal_eval(kwargs_str)
                 return {"type": "kwargs", "data": kwargs_data}
-            except:
+            except Exception:
                 # If that fails, try regular eval (our logging should be safe)
                 try:
                     kwargs_data = eval(kwargs_str)
                     return {"type": "kwargs", "data": kwargs_data}
-                except:
+                except Exception:
                     return {"type": "kwargs", "data": kwargs_str}
         elif "📥 RESPONSE:" in message:
             response_str = (
@@ -779,7 +779,7 @@ Examples:
                                                 print(f"   {line}")
                                 else:
                                     print(f"   {response_str[:300]}...")
-                            except:
+                            except Exception:
                                 print(f"   {response_str[:300]}...")
                         else:
                             print(f"   {response_str[:300]}...")

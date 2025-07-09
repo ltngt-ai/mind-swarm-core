@@ -153,7 +153,7 @@ class MBrainAgent(Agent):
         if not self._prompt_initialized:
             await self.initialize_prompt()
             # Also initialize prompts for other brains
-            for role, ai_loop in self.brain_ai_loops.items():
+            for role, _ in self.brain_ai_loops.items():
                 if role != BrainRole.DOER:  # Doer was initialized by parent
                     # TODO: Initialize brain-specific prompts
                     pass
