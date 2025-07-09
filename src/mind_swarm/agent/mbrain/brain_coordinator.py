@@ -230,14 +230,35 @@ class BrainCoordinator:
         if result and isinstance(result, dict) and "response" in result:
             response_text = result["response"]
 
-            # Extract curated context from response
+            # Extract all structured fields from the knowledge brain response
             # The knowledge brain pipeline formats this in a specific way
+            curated_context = ""
+            execution_hints = ""
+            priority_tools = ""
+
             if "## Curated Context" in response_text:
                 parts = response_text.split("## Curated Context")[1].split(
                     "## Execution Hints"
                 )
                 curated_context = parts[0].strip() if parts else ""
-                self.shared_memory.knowledge_summary = curated_context
+
+            if "## Execution Hints" in response_text:
+                parts = response_text.split("## Execution Hints")[1].split(
+                    "## Priority Tools"
+                )
+                execution_hints = parts[0].strip() if parts else ""
+
+            if "## Priority Tools" in response_text:
+                parts = response_text.split("## Priority Tools")[1]
+                priority_tools = parts.strip() if parts else ""
+
+            # Store in shared memory for the coordinator
+            self.shared_memory.knowledge_summary = curated_context
+
+            # Store structured data for the doer brain to access
+            self.shared_memory.task_progress["curated_context"] = curated_context
+            self.shared_memory.task_progress["execution_hints"] = execution_hints
+            self.shared_memory.task_progress["priority_tools"] = priority_tools
 
             # Store as context item
             self.shared_memory.add_context(
@@ -267,6 +288,19 @@ class BrainCoordinator:
 {mail.body}"""
             else:
                 curated_message = mail.body
+
+            # Inject knowledge brain outputs into doer brain's context
+            if hasattr(doer_brain, "agent_context"):
+                # Pass the structured outputs from knowledge brain
+                doer_brain.agent_context[
+                    "curated_context"
+                ] = self.shared_memory.task_progress.get("curated_context", "")
+                doer_brain.agent_context[
+                    "execution_hints"
+                ] = self.shared_memory.task_progress.get("execution_hints", "")
+                doer_brain.agent_context[
+                    "priority_tools"
+                ] = self.shared_memory.task_progress.get("priority_tools", "")
 
             # Process through doer brain
             result = await doer_brain.process_with_context(

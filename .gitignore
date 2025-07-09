@@ -181,3 +181,4 @@ data/
 # MLflow
 mlruns/
 *.db
+mlartifacts/

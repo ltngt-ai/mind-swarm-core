@@ -127,6 +127,7 @@ class PipelineState:
     # Pipeline control
     should_stop: bool = False
     stop_reason: str | None = None
+    iteration: int = 1  # Track which iteration we're on
 
     def add_reasoning(self, key: str, reasoning: str) -> None:
         """Add reasoning context."""

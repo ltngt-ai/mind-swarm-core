@@ -381,6 +381,7 @@ class ComposableDSPyAILoop(AILoop):
 
         while iteration < max_iterations:
             iteration += 1
+            state.iteration = iteration  # Update state with current iteration
             logger.debug(f"\n--- Pipeline Iteration {iteration} ---")
 
             # Log iteration start to narrative
@@ -481,6 +482,12 @@ class ComposableDSPyAILoop(AILoop):
                     )
                     for msg in messages
                 ]
+
+                # IMPORTANT: Preserve pipeline state across iterations
+                # The pipeline modules need access to previously extracted information
+                # Don't reset extracted_info or reasoning_context completely
+
+                # Only update specific flags for the next iteration
                 state.extracted_info["action_needed"] = False  # Reset
                 state.extracted_info["response_ready"] = True  # Try to respond now
 
