@@ -53,6 +53,11 @@ class ComposableDSPyAILoop(AILoop):
         if logger.isEnabledFor(10):  # DEBUG level
             self._add_debug_hooks()
 
+    @property
+    def uses_traditional_prompts(self) -> bool:
+        """Composable DSPy agents don't use traditional system prompts."""
+        return False
+
     def _configure_dspy(self) -> None:
         """Configure DSPy with the appropriate language model."""
         # Get model configuration
@@ -137,7 +142,14 @@ class ComposableDSPyAILoop(AILoop):
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")
-                            formatted_log = format_dspy_forward(args, kwargs)
+                            current_module = lm._agent_context.get("current_module", "")
+                            module_info = (
+                                f" [{current_module}]" if current_module else ""
+                            )
+                            formatted_log = (
+                                f"🔥 DSPy FORWARD{module_info}:\n"
+                                + format_dspy_forward(args, kwargs)
+                            )
 
                             # Check if we're in a brain context
                             if brain_role and hasattr(narrative, "log_brain_thinking"):
@@ -148,7 +160,7 @@ class ComposableDSPyAILoop(AILoop):
                                 if isinstance(brain_role, str):
                                     brain_role = BrainRole(brain_role)
                                 narrative.log_brain_thinking(
-                                    agent_id, brain_role, formatted_log
+                                    agent_id, brain_role, formatted_log.strip()
                                 )
                             else:
                                 # Write each line separately to maintain formatting
@@ -169,7 +181,14 @@ class ComposableDSPyAILoop(AILoop):
                             narrative = lm._agent_context["narrative_logger"]
                             agent_id = lm._agent_context.get("agent_id", "unknown")
                             brain_role = lm._agent_context.get("brain_role")
-                            formatted_response = format_dspy_response(result)
+                            current_module = lm._agent_context.get("current_module", "")
+                            module_info = (
+                                f" [{current_module}]" if current_module else ""
+                            )
+                            formatted_response = (
+                                f"🔥 DSPy RESPONSE{module_info}:\n"
+                                + format_dspy_response(result)
+                            )
 
                             # Check if we're in a brain context
                             if brain_role and hasattr(narrative, "log_brain_thinking"):
@@ -180,7 +199,7 @@ class ComposableDSPyAILoop(AILoop):
                                 if isinstance(brain_role, str):
                                     brain_role = BrainRole(brain_role)
                                 narrative.log_brain_thinking(
-                                    agent_id, brain_role, formatted_response
+                                    agent_id, brain_role, formatted_response.strip()
                                 )
                             else:
                                 # Write each line separately to maintain formatting
@@ -362,6 +381,7 @@ class ComposableDSPyAILoop(AILoop):
 
         while iteration < max_iterations:
             iteration += 1
+            state.iteration = iteration  # Update state with current iteration
             logger.debug(f"\n--- Pipeline Iteration {iteration} ---")
 
             # Log iteration start to narrative
@@ -445,19 +465,29 @@ class ComposableDSPyAILoop(AILoop):
                 state.conversation_history = [
                     Message(
                         role=msg.get("role") if isinstance(msg, dict) else msg.role,
-                        content=msg.get("content")
-                        if isinstance(msg, dict)
-                        else msg.content,
-                        tool_calls=msg.get("tool_calls")
-                        if isinstance(msg, dict)
-                        else msg.tool_calls,
-                        tool_call_id=msg.get("tool_call_id")
-                        if isinstance(msg, dict)
-                        else msg.tool_call_id,
+                        content=(
+                            msg.get("content") if isinstance(msg, dict) else msg.content
+                        ),
+                        tool_calls=(
+                            msg.get("tool_calls")
+                            if isinstance(msg, dict)
+                            else msg.tool_calls
+                        ),
+                        tool_call_id=(
+                            msg.get("tool_call_id")
+                            if isinstance(msg, dict)
+                            else msg.tool_call_id
+                        ),
                         name=msg.get("name") if isinstance(msg, dict) else msg.name,
                     )
                     for msg in messages
                 ]
+
+                # IMPORTANT: Preserve pipeline state across iterations
+                # The pipeline modules need access to previously extracted information
+                # Don't reset extracted_info or reasoning_context completely
+
+                # Only update specific flags for the next iteration
                 state.extracted_info["action_needed"] = False  # Reset
                 state.extracted_info["response_ready"] = True  # Try to respond now
 
@@ -567,9 +597,11 @@ class ComposableDSPyAILoop(AILoop):
                 self.agent_context["narrative_logger"].log_tool_result(
                     self.agent_context.get("agent_id", "unknown"),
                     tool_call.tool_name,
-                    result.get("status") == "success"
-                    if isinstance(result, dict)
-                    else True,
+                    (
+                        result.get("status") == "success"
+                        if isinstance(result, dict)
+                        else True
+                    ),
                     result,
                     None,
                 )

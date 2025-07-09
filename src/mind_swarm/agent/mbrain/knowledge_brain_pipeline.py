@@ -54,12 +54,15 @@ class ContextCurationSignature(dspy.Signature):
     relevant_context: str = dspy.InputField(desc="Relevant context found")
     knowledge_content: str = dspy.InputField(desc="Content from knowledge packs")
     missing_information: str = dspy.InputField(desc="Information gaps identified")
+    available_tools: str = dspy.InputField(desc="List of available tools")
 
     curated_context: str = dspy.OutputField(
         desc="Clean, organized context for task execution"
     )
     execution_hints: str = dspy.OutputField(desc="Hints for how to approach the task")
-    priority_tools: str = dspy.OutputField(desc="Tools most likely to be useful")
+    priority_tools: str = dspy.OutputField(
+        desc="Tools most likely to be useful from the available_tools list"
+    )
 
 
 class ContextExtractionModule(ComposableModule):
@@ -184,12 +187,19 @@ class ContextCurationModule(ComposableModule):
                 knowledge_content += f"\n\n# {pack.get('title', pack_id)}\n"
                 knowledge_content += pack.get("content", "")[:500]  # Limit size
 
+        # Extract tools (available_tools is always a list)
+        if state.available_tools:
+            tools_str = ", ".join([tool.name for tool in state.available_tools])
+        else:
+            tools_str = "none"
+
         # Curate context
         result = self.curator(
             task=state.input_message,
             relevant_context=state.extracted_info.get("relevant_context", ""),
             knowledge_content=knowledge_content,
             missing_information=state.extracted_info.get("missing_information", ""),
+            available_tools=tools_str,
         )
 
         # Create response with curated context

@@ -232,12 +232,18 @@ class Agent:
                 # Update our config
                 self.config.system_prompt = system_prompt
 
-                # Log the initialization
+                # Log the initialization (skip for DSPy/M-Brain agents as they don't use system prompts the same way)
                 if self._narrative_logger:
-                    self._narrative_logger.log_system_prompt(
-                        agent_id=self.agent_id,
-                        system_prompt=system_prompt,
+                    # Check if this AI loop uses traditional prompts
+                    uses_traditional = getattr(
+                        self.ai_loop, "uses_traditional_prompts", True
                     )
+
+                    if uses_traditional:
+                        self._narrative_logger.log_system_prompt(
+                            agent_id=self.agent_id,
+                            system_prompt=system_prompt,
+                        )
 
                 self._prompt_initialized = True
                 logger.info(f"Agent {self.agent_id} initialized system prompt")

@@ -98,6 +98,19 @@ class ComposableModule(dspy.Module):
         try:
             logger.debug(f"Executing module {self.module_id}")
 
+            # Update DSPy context with current module info
+            import dspy
+
+            if (
+                hasattr(dspy.settings, "lm")
+                and dspy.settings.lm
+                and hasattr(dspy.settings.lm, "_agent_context")
+            ):
+                dspy.settings.lm._agent_context["current_module"] = self.module_id
+                dspy.settings.lm._agent_context[
+                    "current_module_type"
+                ] = self.module_type.value
+
             # Run the module's processing
             state = self.process(state)
 
