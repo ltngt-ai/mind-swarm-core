@@ -307,7 +307,7 @@ class BrainCoordinator:
 
 Original task: {self.shared_memory.current_task}
 
-Current context summary: {self.shared_memory.knowledge_summary[:200] if self.shared_memory.knowledge_summary else 'None'}"""
+Current context summary: {self.shared_memory.knowledge_summary if self.shared_memory.knowledge_summary else 'None'}"""
 
         # Process through knowledge brain
         result = await knowledge_brain.process_with_context(

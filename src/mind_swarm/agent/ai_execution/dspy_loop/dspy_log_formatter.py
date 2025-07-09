@@ -19,9 +19,7 @@ def format_dspy_forward(args: tuple, kwargs: dict[str, Any]) -> str:
                 role = msg.get("role", "unknown")
                 content = msg.get("content", "")
 
-                # Truncate very long content
-                if len(content) > 500:
-                    content = content[:500] + "... [truncated]"
+                # Don't truncate content - show full messages
 
                 lines.append(f"    [{i}] {role}:")
                 # Indent content
@@ -104,16 +102,14 @@ def format_dspy_module_execution(
     if input_data:
         lines.append("  Input:")
         for key, value in input_data.items():
-            if isinstance(value, str) and len(value) > 100:
-                value = value[:100] + "..."
+            # Don't truncate - show full input
             lines.append(f"    {key}: {value}")
 
     # Format output
     if output_data:
         lines.append("  Output:")
         for key, value in output_data.items():
-            if isinstance(value, str) and len(value) > 200:
-                value = value[:200] + "..."
+            # Don't truncate - show full output
             lines.append(f"    {key}: {value}")
 
     return "\n".join(lines)

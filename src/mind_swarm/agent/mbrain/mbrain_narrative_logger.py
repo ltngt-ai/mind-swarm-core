@@ -22,6 +22,11 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
     ) -> None:
         """Log when a specific brain wakes up."""
         brain_emoji = self._get_brain_emoji(brain_role)
+        separator = self._get_brain_separator(brain_role)
+
+        # Add separator before awakening
+        self._write_line(agent_id, separator, None)
+
         message = f"{brain_emoji} {brain_role.value.upper()} BRAIN AWAKENING"
         if reason:
             message += f": {reason}"
@@ -58,7 +63,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         message = (
             f"{from_emoji}→{to_emoji} "
             f"{from_brain.value} to {to_brain.value} ({message_type}): "
-            f"{content[:100]}..."
+            f"{content}"
         )
 
         self._write_line(agent_id, message, None)
@@ -69,6 +74,9 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         """Log phase transitions in brain coordination."""
         if brain_role:
             brain_emoji = self._get_brain_emoji(brain_role)
+            separator = self._get_brain_separator(brain_role)
+            # Add separator line before phase
+            self._write_line(agent_id, separator, None)
             message = (
                 f"══════ {brain_emoji} {brain_role.value.upper()} PHASE: {phase} ══════"
             )
@@ -142,6 +150,27 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
             BrainRole.MEMORY: "💾",
         }
         return emoji_map.get(role, "🤖")
+
+    def _get_brain_separator(self, role: BrainRole) -> str:
+        """Get separator line for brain role."""
+        emoji = self._get_brain_emoji(role)
+        # Create a nice separator with the brain emoji
+        return f"\n{'─' * 20} {emoji} {role.value.upper()} BRAIN {emoji} {'─' * 20}"
+
+    def log_brain_transition(
+        self, agent_id: str, from_role: BrainRole | None, to_role: BrainRole
+    ) -> None:
+        """Log transition between brains with visual separator."""
+        if from_role:
+            # Show transition
+            from_emoji = self._get_brain_emoji(from_role)
+            to_emoji = self._get_brain_emoji(to_role)
+            transition = f"{from_emoji}{'→' * 10}{to_emoji}"
+            self._write_line(agent_id, f"\n{transition * 5}\n", None)
+
+        # Add the new brain's separator
+        separator = self._get_brain_separator(to_role)
+        self._write_line(agent_id, separator, None)
 
     # Override base methods to add brain context when available
 
