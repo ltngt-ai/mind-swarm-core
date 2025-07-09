@@ -22,6 +22,26 @@ def format_dspy_forward(args: tuple, kwargs: dict[str, Any]) -> str:
                 # Don't truncate content - show full messages
 
                 lines.append(f"    [{i}] {role}:")
+
+                # Check if this is a user message with static_memory field
+                if role == "user" and "[[ ## static_memory ## ]]" in content:
+                    # Truncate static memory in the logs
+                    parts = content.split("[[ ## static_memory ## ]]")
+                    if len(parts) > 1:
+                        # Find the end of static memory section
+                        after_static = parts[1]
+                        next_section_idx = after_static.find("[[ ##")
+                        if next_section_idx > 0:
+                            # Replace static memory content with truncated version
+                            static_preview = after_static[:200] + "... [TRUNCATED]"
+                            content = (
+                                parts[0]
+                                + "[[ ## static_memory ## ]]\n"
+                                + static_preview
+                                + "\n"
+                                + after_static[next_section_idx:]
+                            )
+
                 # Indent content
                 for line in content.split("\n"):
                     lines.append(f"      {line}")

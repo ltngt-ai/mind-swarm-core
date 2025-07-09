@@ -95,6 +95,43 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         )
         self._write_line(agent_id, message, None)
 
+    def log_static_memory(
+        self, agent_id: str, brain_role: BrainRole, static_memory_packs: dict[str, Any]
+    ) -> None:
+        """Log the static memory content for a brain."""
+        if not static_memory_packs:
+            return
+
+        brain_emoji = self._get_brain_emoji(brain_role)
+        separator = self._get_brain_separator(brain_role)
+
+        self._write_line(agent_id, separator, None)
+        self._write_line(
+            agent_id,
+            f"{brain_emoji} {brain_role.value.upper()} BRAIN STATIC MEMORY:",
+            None,
+        )
+
+        for pack_id, pack in static_memory_packs.items():
+            self._write_line(agent_id, f"\n📦 {pack.get('title', pack_id)}:", None)
+            # Log the first part of the content, similar to system prompt
+            content = pack.get("content", "")
+            if content:
+                # Split by lines and show first 20 lines or 1000 chars, whichever is shorter
+                lines = content.split("\n")
+                preview_lines = lines[:20]
+                preview = "\n".join(preview_lines)
+                if len(preview) > 1000:
+                    preview = preview[:1000] + "..."
+                elif len(lines) > 20:
+                    preview += "\n..."
+
+                # Indent the content
+                indented = "\n".join(f"  {line}" for line in preview.split("\n"))
+                self._write_line(agent_id, indented, None)
+
+        self._write_line(agent_id, separator, None)
+
     def log_brain_summary(self, agent_id: str, brain_states: dict[str, Any]) -> None:
         """Log summary of all brain states."""
         self._write_line(agent_id, "\n═══ BRAIN STATUS SUMMARY ═══", None)
@@ -110,6 +147,17 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
                         f"(temp={config.temperature})",
                         None,
                     )
+                    # Log static memory if present
+                    if hasattr(config, "static_memory") and config.static_memory:
+                        knowledge_packs = config.static_memory.get(
+                            "knowledge_packs", []
+                        )
+                        if knowledge_packs:
+                            self._write_line(
+                                agent_id,
+                                f"    Static Memory: {', '.join(knowledge_packs)}",
+                                None,
+                            )
                 else:
                     # It's a dict
                     self._write_line(

@@ -25,10 +25,16 @@ class TaskAnalysisSignature(dspy.Signature):
     curated_context: str = dspy.InputField(desc="Curated context from knowledge brain")
     execution_hints: str = dspy.InputField(desc="Execution hints from knowledge brain")
     priority_tools: str = dspy.InputField(desc="Priority tools suggested")
+    available_tools: str = dspy.InputField(desc="List of available tool names")
+    static_memory: str = dspy.InputField(
+        desc="Static knowledge about your role and execution principles"
+    )
 
     task_breakdown: str = dspy.OutputField(desc="Step-by-step breakdown of the task")
     immediate_action: str = dspy.OutputField(desc="The immediate action to take")
-    needs_tools: str = dspy.OutputField(desc="yes or no - whether tools are needed")
+    needs_tools: str = dspy.OutputField(
+        desc="yes or no - whether tools are needed. IMPORTANT: If the task contains action verbs like 'send', 'create', 'delete', 'list', 'search', 'update', etc., tools ARE needed. You cannot simulate these actions - you MUST use the actual tools."
+    )
 
 
 class FocusedToolSelectionSignature(dspy.Signature):
@@ -63,9 +69,12 @@ class FocusedResponseSignature(dspy.Signature):
     iteration: str = dspy.InputField(
         desc="Current iteration number and what has been done"
     )
+    static_memory: str = dspy.InputField(
+        desc="Static knowledge about Mind-Swarm concepts and your tools"
+    )
 
     task_complete: str = dspy.OutputField(
-        desc="yes or no - whether the task has been fully completed"
+        desc="yes or no - whether the task has been fully completed. IMPORTANT: If the task requires an action (send, create, delete, etc.) and no tools were used, the task is NOT complete. You cannot simulate actions - you must use actual tools."
     )
     response: str = dspy.OutputField(
         desc="Final response to the task or explanation of next steps needed"
@@ -110,6 +119,15 @@ class TaskAnalysisModule(ComposableModule):
             "priority_tools", state.extracted_info.get("priority_tools", "")
         )
 
+        # Get available tool names
+        available_tool_names = []
+        for tool in state.available_tools:
+            if hasattr(tool, "name"):
+                available_tool_names.append(tool.name)
+            elif isinstance(tool, dict):
+                available_tool_names.append(tool.get("name", "unknown"))
+        available_tools_str = ", ".join(available_tool_names)
+
         # Store in extracted_info for other modules
         if curated_context and "curated_context" not in state.extracted_info:
             state.extracted_info["curated_context"] = curated_context
@@ -153,12 +171,17 @@ class TaskAnalysisModule(ComposableModule):
                     + "\n".join(tool_history)
                 )
 
+        # Get pre-formatted static memory string
+        static_memory_str = state.agent_context.get("static_memory_content", "")
+
         # Analyze
         result = self.analyzer(
             task=task,
             curated_context=curated_context,
             execution_hints=execution_hints,
             priority_tools=priority_tools,
+            available_tools=available_tools_str,
+            static_memory=static_memory_str,
         )
 
         # Store results (overwrite previous iteration's results)
@@ -341,6 +364,9 @@ class FocusedResponseModule(ComposableModule):
         if state.iteration > 1:
             task += f"\n\n[Iteration {state.iteration}] Generating final response after tool executions."
 
+        # Get pre-formatted static memory string
+        static_memory_str = state.agent_context.get("static_memory_content", "")
+
         # Generate response
         result = self.responder(
             task=task,
@@ -348,6 +374,7 @@ class FocusedResponseModule(ComposableModule):
             task_breakdown=state.reasoning_context.get("task_breakdown", ""),
             tool_results=tool_results,
             iteration=f"Iteration {state.iteration}: {len([m for m in state.conversation_history if m.role == 'tool'])} tools executed",
+            static_memory=static_memory_str,
         )
 
         # Check if task is complete

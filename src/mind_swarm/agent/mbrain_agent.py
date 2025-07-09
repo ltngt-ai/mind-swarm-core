@@ -94,6 +94,26 @@ class MBrainAgent(Agent):
                 # Pass the agent reference so brains can access filtered tools
                 ai_loop.agent_context["agent"] = self
 
+                # Store brain's tool_sets in context
+                brain_config = mbrain_config.brains.get(role)
+                if brain_config:
+                    if brain_config.tool_sets:
+                        ai_loop.agent_context[
+                            "brain_tool_sets"
+                        ] = brain_config.tool_sets
+                        logger.debug(
+                            f"Brain {role.value} configured with tool_sets: {brain_config.tool_sets}"
+                        )
+
+                    # Load static memory knowledge packs
+                    if brain_config.static_memory:
+                        ai_loop.agent_context[
+                            "static_memory"
+                        ] = brain_config.static_memory
+                        logger.debug(
+                            f"Brain {role.value} configured with static_memory: {brain_config.static_memory}"
+                        )
+
         logger.info(
             f"Created M-Brain agent {self.agent_id} with {len(brain_ai_loops)} brains: "
             f"{', '.join(role.value for role in brain_ai_loops.keys())}"
@@ -205,3 +225,71 @@ class MBrainAgent(Agent):
     async def sleep_brains(self) -> None:
         """Put all brains to sleep."""
         await self.brain_coordinator._sleep_all_brains()
+
+    def _get_brain_tools(
+        self, brain_tool_sets: list[str] | None
+    ) -> list[dict[str, Any]] | None:
+        """
+        Get filtered tools for a specific brain based on its tool_sets.
+
+        Args:
+            brain_tool_sets: List of tool set names this brain can use
+
+        Returns:
+            List of tool definitions for this brain, or None to use all tools
+        """
+        if not brain_tool_sets:
+            # No specific tool sets, use agent's default
+            return self._get_agent_tools()
+
+        try:
+            from pathlib import Path
+
+            from mind_swarm.tools.tool_registry import get_tool_registry
+
+            tool_registry = get_tool_registry()
+            filtered_tools = []
+            all_tools = tool_registry.get_all_tools()
+
+            logger.info(
+                f"Filtering {len(all_tools)} tools for brain with tool_sets: {brain_tool_sets}"
+            )
+
+            # Filter tools based on brain's tool_sets
+            for _, tool in all_tools.items():
+                # Extract the tool's directory from its source path
+                source_path = tool.get("_source_path", "")
+                if source_path:
+                    # Get the parent directory name
+                    tool_dir = Path(source_path).parent.name
+
+                    # Check if the tool's directory matches any of the brain's tool_sets
+                    if tool_dir in brain_tool_sets:
+                        filtered_tools.append(tool)
+
+            logger.info(
+                f"Brain filtered to {len(filtered_tools)} tools from tool_sets: {brain_tool_sets}"
+            )
+
+            # Convert tools to OpenRouter tool definitions
+            tool_definitions = []
+            for tool in filtered_tools:
+                if isinstance(tool, dict):
+                    schema = tool.get("parameters_schema", {})
+
+                    tool_def = {
+                        "type": "function",
+                        "function": {
+                            "name": tool.get("name", "unknown"),
+                            "description": tool.get("description", ""),
+                            "parameters": schema,
+                        },
+                    }
+                    tool_definitions.append(tool_def)
+
+            return tool_definitions
+
+        except Exception as e:
+            logger.error(f"Failed to get filtered tools for brain: {e}")
+            # Fallback to agent's default tools
+            return self._get_agent_tools()

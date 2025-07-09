@@ -349,6 +349,9 @@ class RuntimeLoader:
                     "_source_path": tool_data["_source_path"],
                     "_python_path": tool_data["_python_path"],
                     "_schema_version": clean_tool_data.get("schema_version", "1.0.0"),
+                    "_tool_set": tool_data.get(
+                        "_tool_set", "general"
+                    ),  # Preserve tool_set
                 }
 
                 loaded[tool_name] = tool

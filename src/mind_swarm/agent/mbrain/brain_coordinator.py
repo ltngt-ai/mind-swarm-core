@@ -10,6 +10,7 @@ from typing import Any, Protocol
 
 from mind_swarm.agent.ai_execution.ai_loop import AILoop
 from mind_swarm.agent.memory.agent_context import AgentContext
+from mind_swarm.agent.memory.hierarchical_memory import EventType, HierarchicalMemory
 from mind_swarm.communication.mailbox import Mail
 
 from .brain_config import BrainRole, MBrainConfig
@@ -100,9 +101,15 @@ class BrainCoordinator:
         self.shared_memory = SharedWorkingMemory()
         self._feedback_loops = 0
 
+        # Initialize hierarchical memory
+        self.hierarchical_memory = HierarchicalMemory()
+
         # Make sure agent_id is accessible via get()
         if hasattr(agent_context, "agent_id") and agent_context.agent_id:
             agent_context._context["agent_id"] = agent_context.agent_id
+
+        # Store hierarchical memory in agent context for tools to access
+        agent_context._context["hierarchical_memory"] = self.hierarchical_memory
 
     def register_brain(self, role: BrainRole, brain: AILoop) -> None:
         """Register a brain instance."""
@@ -124,6 +131,9 @@ class BrainCoordinator:
         # Clear previous task data
         self.shared_memory.clear_task_data()
         self.shared_memory.current_task = mail.body
+
+        # Set task in hierarchical memory working context
+        self.hierarchical_memory.working.set_task(mail.body)
 
         # Log brain summary if using enhanced logger
         if narrative_logger and hasattr(narrative_logger, "log_brain_summary"):
@@ -167,6 +177,23 @@ class BrainCoordinator:
                         BrainRole.DOER,
                     )
                 response = await self._doer_phase(mail)
+
+                # Log task completion to hierarchical memory
+                if response:
+                    self.hierarchical_memory.events.log_task_completed(
+                        task=mail.body,
+                        results={
+                            "response": response[:200] + "..."
+                            if len(response) > 200
+                            else response,
+                            "iterations": self._feedback_loops,
+                            "tools_used": [
+                                tr.tool_name
+                                for tr in self.hierarchical_memory.working.tool_results
+                            ],
+                        },
+                    )
+
                 return response
 
             # Fallback if no doer brain
@@ -219,11 +246,30 @@ class BrainCoordinator:
         # Create a context provider for the knowledge brain
         knowledge_context = self.agent_context
 
-        # Process the request
+        # Store doer brain's tools in context so knowledge brain can see them for planning
+        if BrainRole.DOER in self.brains:
+            doer_brain = self.brains[BrainRole.DOER]
+            if hasattr(doer_brain, "agent_context"):
+                doer_agent = doer_brain.agent_context.get("agent")
+                doer_tool_sets = doer_brain.agent_context.get("brain_tool_sets")
+                if (
+                    doer_agent
+                    and doer_tool_sets
+                    and hasattr(doer_agent, "_get_brain_tools")
+                ):
+                    doer_tools = doer_agent._get_brain_tools(doer_tool_sets)
+                    # Store doer tools in knowledge brain's context
+                    knowledge_brain.agent_context["doer_brain_tools"] = doer_tools
+                    logger.debug(
+                        f"Knowledge brain can see {len(doer_tools) if doer_tools else 0} doer brain tools for planning"
+                    )
+
+        # Process the request - knowledge brain will use its own tools
         result = await knowledge_brain.process_with_context(
-            message=f"Curate context for task: {mail.body}",
+            message=f"Understand the intent and curate practical context for this task: {mail.body}",
             context_provider=knowledge_context,
             store_messages=False,  # Don't pollute main conversation
+            # Don't pass tools - let knowledge brain use its own filtered tools
         )
 
         # Parse the structured response from knowledge brain
@@ -264,6 +310,20 @@ class BrainCoordinator:
             self.shared_memory.add_context(
                 {"source": "knowledge_brain", "content": response_text},
                 limit=self.config.memory_size_limit,
+            )
+
+            # Update hierarchical memory with curated context
+            self.hierarchical_memory.working.curated_context = curated_context
+
+            # Log knowledge acquisition event
+            self.hierarchical_memory.events.log_event(
+                EventType.KNOWLEDGE_ACQUIRED,
+                f"Knowledge brain curated context for: {mail.body[:100]}...",
+                details={
+                    "curated_context_size": len(curated_context),
+                    "execution_hints": execution_hints,
+                    "priority_tools": priority_tools,
+                },
             )
 
         logger.info("Knowledge brain completed context curation")

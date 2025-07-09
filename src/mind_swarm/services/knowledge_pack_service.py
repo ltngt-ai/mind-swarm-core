@@ -345,6 +345,17 @@ class KnowledgePackService:
         """Get a list of all pack IDs."""
         return list(self.packs.keys())
 
+    def get_knowledge_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
+        """Get a specific knowledge pack by ID.
+
+        Args:
+            pack_id: The ID of the pack to retrieve
+
+        Returns:
+            The knowledge pack if found, None otherwise
+        """
+        return self.packs.get(pack_id)
+
     def list_packs_info(self) -> list[dict[str, Any]]:
         """Get basic info about all packs."""
         return [

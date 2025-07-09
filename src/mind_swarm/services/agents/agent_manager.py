@@ -108,6 +108,10 @@ async def _create_mbrain_agent(
             wake_priority=brain_cfg.get("wake_priority", 50),
             shares_monologue=brain_cfg.get("shares_monologue", False),
             can_wake_others=brain_cfg.get("can_wake_others", False),
+            tool_sets=brain_cfg.get("tool_sets", None),  # Brain-specific tool sets
+            static_memory=brain_cfg.get(
+                "static_memory", {}
+            ),  # Static memory configuration
         )
         brain_configs[brain_config.role] = brain_config
 
