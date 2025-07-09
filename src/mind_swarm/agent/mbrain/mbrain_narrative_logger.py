@@ -22,6 +22,11 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
     ) -> None:
         """Log when a specific brain wakes up."""
         brain_emoji = self._get_brain_emoji(brain_role)
+        separator = self._get_brain_separator(brain_role)
+
+        # Add separator before awakening
+        self._write_line(agent_id, separator, None)
+
         message = f"{brain_emoji} {brain_role.value.upper()} BRAIN AWAKENING"
         if reason:
             message += f": {reason}"
@@ -58,7 +63,7 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         message = (
             f"{from_emoji}→{to_emoji} "
             f"{from_brain.value} to {to_brain.value} ({message_type}): "
-            f"{content[:100]}..."
+            f"{content}"
         )
 
         self._write_line(agent_id, message, None)
@@ -69,6 +74,9 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         """Log phase transitions in brain coordination."""
         if brain_role:
             brain_emoji = self._get_brain_emoji(brain_role)
+            separator = self._get_brain_separator(brain_role)
+            # Add separator line before phase
+            self._write_line(agent_id, separator, None)
             message = (
                 f"══════ {brain_emoji} {brain_role.value.upper()} PHASE: {phase} ══════"
             )
@@ -94,12 +102,53 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
         for brain_name, state in brain_states.items():
             if state.get("registered"):
                 config = state.get("config", {})
-                self._write_line(
-                    agent_id,
-                    f"  • {brain_name}: {config.get('model_id', 'unknown')} "
-                    f"(temp={config.get('temperature', 0.7)})",
-                    None,
-                )
+                if hasattr(config, "model_id"):
+                    # It's a BrainConfig object
+                    self._write_line(
+                        agent_id,
+                        f"  • {brain_name}: {config.model_id} "
+                        f"(temp={config.temperature})",
+                        None,
+                    )
+                else:
+                    # It's a dict
+                    self._write_line(
+                        agent_id,
+                        f"  • {brain_name}: {config.get('model_id', 'unknown')} "
+                        f"(temp={config.get('temperature', 0.7)})",
+                        None,
+                    )
+
+    def log_dspy_module_execution(
+        self,
+        agent_id: str,
+        brain_role: BrainRole,
+        module_name: str,
+        input_data: dict[str, Any] | None = None,
+        output_data: dict[str, Any] | None = None,
+    ) -> None:
+        """Log DSPy module execution within a brain."""
+        from mind_swarm.agent.ai_execution.dspy_loop.dspy_log_formatter import (
+            format_dspy_module_execution,
+        )
+
+        brain_emoji = self._get_brain_emoji(brain_role)
+
+        # Format the module execution
+        formatted = format_dspy_module_execution(
+            module_name,
+            input_data or {},
+            output_data or {},
+        )
+
+        # Add brain context to each line
+        lines = formatted.split("\n")
+        first_line = f"{brain_emoji} [{brain_role.value}] {lines[0]}"
+        self._write_line(agent_id, first_line, None)
+
+        # Indent subsequent lines
+        for line in lines[1:]:
+            self._write_line(agent_id, f"    {line}", None)
 
     def _get_brain_emoji(self, role: BrainRole) -> str:
         """Get emoji for brain role."""
@@ -111,6 +160,27 @@ class MBrainNarrativeLogger(AgentNarrativeLogger):
             BrainRole.MEMORY: "💾",
         }
         return emoji_map.get(role, "🤖")
+
+    def _get_brain_separator(self, role: BrainRole) -> str:
+        """Get separator line for brain role."""
+        emoji = self._get_brain_emoji(role)
+        # Create a nice separator with the brain emoji
+        return f"\n{'─' * 20} {emoji} {role.value.upper()} BRAIN {emoji} {'─' * 20}"
+
+    def log_brain_transition(
+        self, agent_id: str, from_role: BrainRole | None, to_role: BrainRole
+    ) -> None:
+        """Log transition between brains with visual separator."""
+        if from_role:
+            # Show transition
+            from_emoji = self._get_brain_emoji(from_role)
+            to_emoji = self._get_brain_emoji(to_role)
+            transition = f"{from_emoji}{'→' * 10}{to_emoji}"
+            self._write_line(agent_id, f"\n{transition * 5}\n", None)
+
+        # Add the new brain's separator
+        separator = self._get_brain_separator(to_role)
+        self._write_line(agent_id, separator, None)
 
     # Override base methods to add brain context when available
 

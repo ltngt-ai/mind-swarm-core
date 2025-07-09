@@ -10,6 +10,7 @@ from mind_swarm.agent.ai_execution.dspy_loop import DSPyPipeline
 from mind_swarm.agent.ai_execution.dspy_loop.composable_dspy_ai_loop import (
     ComposableDSPyAILoop,
 )
+from mind_swarm.agent.mbrain.mlflow_integration import get_mlflow_tracker
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -45,6 +46,9 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
             f"BrainDSPyAILoop initialized for {brain_role} brain "
             f"with {'custom' if pipeline else 'default'} pipeline"
         )
+
+        # Initialize MLflow tracker if available
+        self.mlflow_tracker = get_mlflow_tracker()
 
     def _create_pipeline(self) -> DSPyPipeline:
         """Create or return the pipeline for this brain."""
@@ -85,6 +89,12 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
 
         This overrides the parent to use filtered tools from the agent.
         """
+        # Update DSPy LM context before processing to ensure correct brain role
+        import dspy
+
+        if hasattr(dspy.settings, "lm") and dspy.settings.lm:
+            dspy.settings.lm._agent_context = self.agent_context
+
         # If no tools provided and we have an agent reference, get filtered tools
         if tools is None and "agent" in self.agent_context:
             agent = self.agent_context["agent"]
@@ -98,13 +108,65 @@ class BrainDSPyAILoop(ComposableDSPyAILoop):
                 else:
                     logger.debug(f"{brain_role} brain using all tools (no filtering)")
 
-        # Call parent implementation with filtered tools
-        return await super().process_with_context(
-            message=message,
-            context_provider=context_provider,
-            on_stream_chunk=on_stream_chunk,
-            tools=tools,
-            store_messages=store_messages,
-            response_format=response_format,
-            **kwargs,
-        )
+        # Start MLflow tracking if available
+        agent_id = self.agent_context.get("agent_id", "unknown")
+        brain_role = self.agent_context.get("brain_role", "unknown")
+
+        if self.mlflow_tracker:
+            # Track brain execution with MLflow
+            with self.mlflow_tracker.track_brain_execution(
+                agent_id=agent_id,
+                brain_role=brain_role,
+                request=message,
+                metadata={
+                    "tools_count": len(tools) if tools else 0,
+                    "pipeline_modules": len(self.pipeline.modules)
+                    if hasattr(self, "pipeline")
+                    else 0,
+                },
+            ) as run:
+                # Process with parent implementation
+                result = await super().process_with_context(
+                    message=message,
+                    context_provider=context_provider,
+                    on_stream_chunk=on_stream_chunk,
+                    tools=tools,
+                    store_messages=store_messages,
+                    response_format=response_format,
+                    **kwargs,
+                )
+
+                # Log metrics if we have a run
+                if run and self.mlflow_tracker:
+                    # Log execution metrics
+                    self.mlflow_tracker.log_pipeline_metrics(
+                        {
+                            "response_length": len(result.get("content", "")),
+                            "tool_calls_made": len(result.get("tool_calls", [])),
+                            "finish_reason": result.get("finish_reason", "unknown"),
+                        }
+                    )
+
+                    # Log artifacts if significant content
+                    if (
+                        brain_role == "knowledge"
+                        and "plan" in result.get("content", "").lower()
+                    ):
+                        self.mlflow_tracker.log_brain_artifacts(
+                            agent_id=agent_id,
+                            brain_role=brain_role,
+                            artifacts={"action_plan": result.get("content", "")},
+                        )
+
+                return result
+        else:
+            # No MLflow tracking - just process normally
+            return await super().process_with_context(
+                message=message,
+                context_provider=context_provider,
+                on_stream_chunk=on_stream_chunk,
+                tools=tools,
+                store_messages=store_messages,
+                response_format=response_format,
+                **kwargs,
+            )

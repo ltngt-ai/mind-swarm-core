@@ -80,6 +80,9 @@ class MBrainAgent(Agent):
             agent_context=context,
         )
 
+        # Add narrative logger to coordinator's context
+        context._context["narrative_logger"] = self._narrative_logger
+
         # Register all brains with coordinator
         for role, ai_loop in brain_ai_loops.items():
             self.brain_coordinator.register_brain(role, ai_loop)

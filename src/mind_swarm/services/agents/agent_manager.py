@@ -264,6 +264,13 @@ class AgentManager:
         # ONLY the mailbox can wake agents, and it calls us to do it
         self.mailbox.set_agent_wake_handler(self._wake_agent_if_idle)
 
+        # Initialize MLflow for M-Brain tracking if configured
+        from mind_swarm.agent.mbrain.mlflow_integration import (
+            configure_mlflow_for_mbrain,
+        )
+
+        configure_mlflow_for_mbrain(self.config)
+
     def _resolve_agent_session(self, email_address: str) -> AgentSession | None:
         """Resolve an email address to its session.
 
