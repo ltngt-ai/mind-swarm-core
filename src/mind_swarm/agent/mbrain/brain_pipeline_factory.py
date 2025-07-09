@@ -6,44 +6,49 @@ rather than hard-coded implementations.
 
 from typing import Any
 
-from mind_swarm.agent.ai_execution.dspy_loop import ComposableModule, DSPyPipeline
+from mind_swarm.agent.ai_execution.dspy_loop import (
+    ComposableModule,
+    DSPyPipeline,
+    get_dspy_module_registry,
+)
 from mind_swarm.agent.ai_execution.dspy_loop.standard_modules import (
     get_standard_modules,
 )
 from mind_swarm.core.logging import get_logger
 
 from .brain_config import BrainRole
-from .doer_brain_pipeline import (
-    FocusedResponseModule,
-    FocusedToolSelectionModule,
-    MoreInfoRequestModule,
-    TaskAnalysisModule,
-)
-from .knowledge_brain_pipeline import (
-    ContextCurationModule,
-    ContextExtractionModule,
-    KnowledgePackSearchModule,
-    KnowledgeResponseModule,
-    KnowledgeToolSelectionModule,
-)
 
 logger = get_logger(__name__)
 
+# Track if runtime modules have been loaded
+_runtime_modules_loaded = False
 
-# Registry of brain-specific modules
-BRAIN_MODULES = {
-    # Knowledge brain modules
-    "context_extraction": ContextExtractionModule,
-    "knowledge_search": KnowledgePackSearchModule,
-    "knowledge_tool_selection": KnowledgeToolSelectionModule,
-    "knowledge_response": KnowledgeResponseModule,
-    "context_curation": ContextCurationModule,
-    # Doer brain modules
-    "task_analysis": TaskAnalysisModule,
-    "focused_tool_selection": FocusedToolSelectionModule,
-    "focused_response": FocusedResponseModule,
-    "more_info_request": MoreInfoRequestModule,
-}
+
+def _ensure_runtime_modules_loaded() -> None:
+    """Ensure runtime modules are loaded before creating pipelines."""
+    global _runtime_modules_loaded
+    if _runtime_modules_loaded:
+        return
+
+    try:
+        from mind_swarm.core.settings import get_settings
+
+        registry = get_dspy_module_registry()
+        settings = get_settings()
+
+        # Add runtime paths to registry
+        for path in settings.runtime_paths:
+            registry.add_runtime_path(path)
+            logger.debug(f"Added runtime path for brain modules: {path}")
+
+        # Load modules from runtime
+        registry.load_modules_from_runtime()
+        logger.info("Loaded DSPy modules from runtime for brain pipelines")
+
+        _runtime_modules_loaded = True
+
+    except Exception as e:
+        logger.warning(f"Could not load runtime modules for brain pipelines: {e}")
 
 
 def get_brain_module(
@@ -61,13 +66,17 @@ def get_brain_module(
     Raises:
         ValueError: If module_id is not found
     """
-    if module_id not in BRAIN_MODULES:
+    # Get module from runtime registry
+    registry = get_dspy_module_registry()
+    module_info = registry.get_module(module_id)
+
+    if not module_info:
         raise ValueError(f"Unknown brain module: {module_id}")
 
-    module_class = BRAIN_MODULES[module_id]
-
-    # Just instantiate without config - modules don't take config in constructor
-    return module_class()
+    # Get instance from module info
+    module = module_info.get_instance()
+    assert isinstance(module, ComposableModule)
+    return module
 
 
 def create_brain_pipeline(
@@ -90,6 +99,9 @@ def create_brain_pipeline(
     Returns:
         Configured pipeline for the brain
     """
+    # Ensure runtime modules are loaded
+    _ensure_runtime_modules_loaded()
+
     pipeline = DSPyPipeline()
 
     # If no module configs provided, use defaults
@@ -102,26 +114,31 @@ def create_brain_pipeline(
             continue
 
         module_id = module_config["module_id"]
-        config = module_config.get("config", {})
 
         try:
-            # Try brain-specific modules first
-            if module_id in BRAIN_MODULES:
-                module = get_brain_module(module_id, config)
+            # Try to get module from registry (includes runtime modules)
+            registry = get_dspy_module_registry()
+            module_info = registry.get_module(module_id)
+
+            if module_info:
+                module = module_info.get_instance()
             else:
-                # Try standard modules
+                # Try standard modules as fallback
                 standard_modules = get_standard_modules()
                 if module_id in standard_modules:
                     module_class = standard_modules[module_id]
                     module = module_class()  # Instantiate the module
                 else:
-                    # This is a configuration error - fail loudly
-                    available_modules = list(BRAIN_MODULES.keys()) + list(
-                        standard_modules.keys()
-                    )
+                    # List available modules for error message
+                    available_runtime = [
+                        m.module_id for m in registry._modules.values()
+                    ]
+                    available_standard = list(standard_modules.keys())
+                    all_available = sorted(available_runtime + available_standard)
+
                     raise ValueError(
                         f"Unknown module ID '{module_id}' requested for {role.value} brain. "
-                        f"Available modules: {sorted(available_modules)}"
+                        f"Available modules: {all_available}"
                     )
 
             pipeline.add_module(module)
@@ -160,6 +177,8 @@ def get_default_modules_for_role(role: BrainRole) -> list[dict[str, Any]]:
         return [
             {"module_id": "context_extraction", "enabled": True},
             {"module_id": "knowledge_search", "enabled": True},
+            {"module_id": "knowledge_tool_selection", "enabled": True},
+            {"module_id": "knowledge_response", "enabled": True},
             {"module_id": "context_curation", "enabled": True},
         ]
     elif role == BrainRole.DOER:

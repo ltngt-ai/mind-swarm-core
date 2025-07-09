@@ -13,8 +13,6 @@ from .brain_pipeline_factory import (
     create_brain_pipeline_from_config,
     get_brain_module,
 )
-from .doer_brain_pipeline import create_doer_brain_pipeline
-from .knowledge_brain_pipeline import create_knowledge_brain_pipeline
 from .mbrain_narrative_logger import MBrainNarrativeLogger
 from .mlflow_integration import (
     MLflowDSPyTracker,
@@ -34,9 +32,6 @@ __all__ = [
     "create_brain_pipeline",
     "create_brain_pipeline_from_config",
     "get_brain_module",
-    # Legacy functions (for compatibility)
-    "create_knowledge_brain_pipeline",
-    "create_doer_brain_pipeline",
     # MLflow integration
     "MLflowDSPyTracker",
     "configure_mlflow_for_mbrain",
