@@ -98,9 +98,14 @@ class DSPyModuleRegistry:
             if composable_dir.exists() and composable_dir.is_dir():
                 logger.info(f"Loading composable modules from {composable_dir}")
 
-                # Load modules from root of composable directory
-                for module_file in composable_dir.glob("*.py"):
+                # Use rglob to recursively find all Python files
+                for module_file in composable_dir.rglob("*.py"):
+                    # Skip private files and files in __pycache__ directories
                     if module_file.name.startswith("_"):
+                        continue
+
+                    # Skip files in __pycache__ directories by checking parent names
+                    if any(part == "__pycache__" for part in module_file.parts):
                         continue
 
                     try:
@@ -109,25 +114,6 @@ class DSPyModuleRegistry:
                         logger.error(
                             f"Failed to load composable module {module_file}: {e}"
                         )
-
-                # Recursively load modules from subdirectories
-                for subdir in composable_dir.iterdir():
-                    if subdir.is_dir() and not subdir.name.startswith("_"):
-                        logger.info(
-                            f"Loading composable modules from subdirectory {subdir}"
-                        )
-                        for module_file in subdir.rglob("*.py"):
-                            if module_file.name.startswith("_") or "__pycache__" in str(
-                                module_file
-                            ):
-                                continue
-
-                            try:
-                                self._load_composable_module_file(module_file)
-                            except Exception as e:
-                                logger.error(
-                                    f"Failed to load composable module {module_file}: {e}"
-                                )
 
         finally:
             # Clean up sys.path
