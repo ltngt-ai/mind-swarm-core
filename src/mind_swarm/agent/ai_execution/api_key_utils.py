@@ -32,7 +32,7 @@ def load_api_key(
     # 1. Try direct api_key field in config_dict
     if config_dict and config_dict.get("api_key"):
         logger.debug("Using API key from config_dict")
-        return config_dict["api_key"]
+        return str(config_dict["api_key"])
 
     # 2. Try environment variable (without MIND_SWARM_ prefix for compatibility)
     api_key = os.environ.get(env_var)
@@ -50,7 +50,7 @@ def load_api_key(
     # 4. Try top-level api_key in default config
     if default_config and default_config.get("api_key"):
         logger.info("Using API key from default config (top-level)")
-        return default_config["api_key"]
+        return str(default_config["api_key"])
 
     logger.warning(
         f"No API key found in config_dict, environment ({env_var}), or default config"

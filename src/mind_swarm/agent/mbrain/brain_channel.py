@@ -104,7 +104,7 @@ class BrainChannel:
 
         try:
             if timeout:
-                message = await asyncio.wait_for(
+                message: BrainMessage = await asyncio.wait_for(
                     self._queues[brain_name].get(), timeout=timeout
                 )
             else:

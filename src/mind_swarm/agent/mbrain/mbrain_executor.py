@@ -630,8 +630,9 @@ class MBrainExecutor:
             Name of next brain or None
         """
         # First check if brain explicitly specified next brain
-        if decision_context.get("next_brain"):
-            return decision_context["next_brain"]
+        next_brain = decision_context.get("next_brain")
+        if next_brain:
+            return str(next_brain)
 
         # Check configured transitions for current brain
         current_transitions = self.mbrain_config.transitions.get(self.current_brain, [])
@@ -649,12 +650,12 @@ class MBrainExecutor:
                         f"Transition rule matched: {self.current_brain} -> {to_brain} "
                         f"(condition: {condition})"
                     )
-                    return to_brain
+                    return str(to_brain)
         else:
             # Old format compatibility: dict of trigger -> brain
             for trigger, next_brain in current_transitions.items():
                 if trigger.lower() in str(decision_context).lower():
-                    return next_brain
+                    return str(next_brain)
 
         # Default transitions if no rules matched
         if self.current_brain == "knowledge":

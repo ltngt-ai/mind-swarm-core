@@ -389,9 +389,7 @@ class AgentManager:
         from mind_swarm.agent.memory.agent_context import AgentContext
 
         # Create minimal placeholder objects
-        placeholder_context = AgentContext(
-            agent_id=agent_id, project_id=project_id
-        )
+        placeholder_context = AgentContext(agent_id=agent_id, project_id=project_id)
         placeholder_ai_loop = AILoop(
             config={},
             ai_service=None,  # M-brain doesn't use traditional AI service
@@ -402,7 +400,7 @@ class AgentManager:
             agent_id=agent_id,
             agent_type=mbrain_config.id,
             project_id=project_id,
-            agent=executor,  # Use executor as agent placeholder
+            agent=executor,  # type: ignore # TODO: Refactor AgentSession to support M-brain agents
             ai_loop=placeholder_ai_loop,
             context=placeholder_context,
             state=AgentState.IDLE,
@@ -555,7 +553,7 @@ class AgentManager:
                 # Just like traditional agents get their mail formatted
                 formatted_messages = []
                 for mail in messages[:10]:  # Limit to 10 like traditional agents
-                    message_info = {
+                    message_info: dict[str, Any] = {
                         "message_id": mail.message_id,
                         "from": mail.from_address,
                         "to": mail.to_address,
