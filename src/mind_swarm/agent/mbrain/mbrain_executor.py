@@ -6,7 +6,7 @@ handles transitions, and coordinates the overall M-brain behavior.
 
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -37,9 +37,9 @@ class BrainContext:
         mbrain_state: MBrainState,
         pipeline: Any,  # MBrainPipeline
         tools: dict[str, Any],
-        journal: Optional[MBrainJournal] = None,
-        channel: Optional[BrainChannel] = None,
-        narrative_logger: Optional[Any] = None,
+        journal: MBrainJournal | None = None,
+        channel: BrainChannel | None = None,
+        narrative_logger: Any | None = None,
     ):
         """Initialize brain context."""
         self.brain_name = brain_name
@@ -51,9 +51,7 @@ class BrainContext:
         self.channel = channel
         self.narrative_logger = narrative_logger
 
-    async def execute(
-        self, mail_content: str
-    ) -> tuple[BrainDecision, Optional[str], str]:
+    async def execute(self, mail_content: str) -> tuple[BrainDecision, str | None, str]:
         """Execute the brain's pipeline.
 
         Args:
@@ -137,11 +135,11 @@ class MBrainExecutor:
         self.agent_email = make_email_address(agent_id, project_id)
 
         # State and brains will be initialized in setup
-        self.state: Optional[MBrainState] = None
-        self.journal: Optional[MBrainJournal] = None
-        self.channel: Optional[BrainChannel] = None
+        self.state: MBrainState | None = None
+        self.journal: MBrainJournal | None = None
+        self.channel: BrainChannel | None = None
         self.brains: dict[str, BrainContext] = {}
-        self.current_brain: Optional[str] = None
+        self.current_brain: str | None = None
 
         # Initialize M-brain narrative logger
         from .mbrain_narrative_logger import MBrainNarrativeLogger
@@ -204,7 +202,6 @@ class MBrainExecutor:
         """Create contexts for all configured brains."""
         import dspy
 
-        from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
         from mind_swarm.tools.tool_registry import get_tool_registry
 
         from .mbrain_pipeline import MBrainPipeline
@@ -296,14 +293,7 @@ class MBrainExecutor:
             config_with_key = {"api_key": self.api_key} if self.api_key else {}
             api_key = load_api_key(config_with_key)
 
-            # Create AI execution config
-            exec_config = AIExecutionConfig(
-                model_id=model_id,
-                provider=provider,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                api_key=api_key,
-            )
+            # DSPy LM is created directly - AIExecutionConfig not needed
 
             # Create DSPy LM (Language Model) directly
             # DSPy expects specific model names
@@ -398,6 +388,8 @@ class MBrainExecutor:
                         )
 
             # Create M-brain pipeline
+            # self.state is guaranteed to be non-None here as it's set in setup()
+            assert self.state is not None
             pipeline = MBrainPipeline(
                 brain_name=brain_name,
                 lm=lm,
@@ -424,7 +416,7 @@ class MBrainExecutor:
             brain_context = BrainContext(
                 brain_name=brain_name,
                 brain_config=brain_config,
-                mbrain_state=self.state,
+                mbrain_state=self.state,  # Already asserted non-None above
                 pipeline=pipeline,
                 tools=brain_tools,
                 journal=self.journal,
@@ -494,7 +486,8 @@ class MBrainExecutor:
                 summary += f" (and {mail_count - 3} more)"
 
             self.narrative_logger.log_mail_received(mail_count, summary)
-        except:
+        except (json.JSONDecodeError, KeyError, AttributeError) as e:
+            logger.warning(f"Failed to parse mail JSON: {e}")
             self.narrative_logger.log_mail_received(1, "Raw mail content")
 
         # Initialize processing state
@@ -514,7 +507,6 @@ class MBrainExecutor:
         max_transitions = 10
         transitions = 0
         current_message = mail_content
-        original_mail_content = mail_content  # Keep original for knowledge brain
 
         while transitions < max_transitions:
             # Get current brain
@@ -561,7 +553,7 @@ class MBrainExecutor:
                     decision_context = {
                         "response": response,
                         "current_brain": self.current_brain,
-                        "task_progress": self.state.task.task_progress,
+                        "task_status": self.state.task.task_status,
                     }
                     next_brain = self._get_next_brain(decision_context)
 
@@ -628,7 +620,7 @@ class MBrainExecutor:
             "journal_file": str(self.journal.journal_file) if self.journal else None,
         }
 
-    def _get_next_brain(self, decision_context: dict[str, Any]) -> Optional[str]:
+    def _get_next_brain(self, decision_context: dict[str, Any]) -> str | None:
         """Get next brain based on transition rules.
 
         Args:

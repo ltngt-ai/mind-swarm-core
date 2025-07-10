@@ -4,7 +4,7 @@ Loads M-brain configurations from runtime and manages their creation.
 """
 
 from pathlib import Path
-from typing import Any, Optional, cast
+from typing import Any, cast
 
 import yaml
 
@@ -52,7 +52,7 @@ class MBrainRegistry:
     def __init__(self) -> None:
         """Initialize the registry."""
         self._configs: dict[str, MBrainConfig] = {}
-        self._runtime_path: Optional[Path] = None
+        self._runtime_path: Path | None = None
 
     def set_runtime_path(self, runtime_path: Path) -> None:
         """Set the runtime path for loading configurations."""
@@ -103,7 +103,7 @@ class MBrainRegistry:
         self._configs[config.id] = config
         logger.info(f"Loaded M-Brain config '{config.id}' from {file_path}")
 
-    def get_config(self, agent_id: str) -> Optional[MBrainConfig]:
+    def get_config(self, agent_id: str) -> MBrainConfig | None:
         """Get M-Brain configuration by ID."""
         return self._configs.get(agent_id)
 
@@ -117,7 +117,7 @@ class MBrainRegistry:
 
 
 # Global registry instance
-_registry: Optional[MBrainRegistry] = None
+_registry: MBrainRegistry | None = None
 
 
 def get_mbrain_registry() -> MBrainRegistry:

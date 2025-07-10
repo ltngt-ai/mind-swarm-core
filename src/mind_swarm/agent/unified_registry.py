@@ -5,7 +5,7 @@ directories and provides a single interface for agent creation.
 """
 
 from pathlib import Path
-from typing import Optional, Union
+from typing import Union
 
 from mind_swarm.core.logging import get_logger
 from mind_swarm.runtime.runtime_config import get_runtime_config
@@ -78,7 +78,7 @@ class UnifiedAgentRegistry:
                     "traditional and M-brain configurations!"
                 )
 
-    def get_agent_type(self, agent_id: str) -> Optional[str]:
+    def get_agent_type(self, agent_id: str) -> str | None:
         """Determine if an agent is traditional or mbrain."""
         if agent_id in self.traditional_agents:
             return "traditional"
@@ -86,7 +86,7 @@ class UnifiedAgentRegistry:
             return "mbrain"
         return None
 
-    def get_agent_config(self, agent_id: str) -> Optional[Union[dict, object]]:
+    def get_agent_config(self, agent_id: str) -> dict | object | None:
         """Get agent configuration regardless of type."""
         if agent_id in self.traditional_agents:
             return self.traditional_agents[agent_id]
@@ -114,7 +114,7 @@ class UnifiedAgentRegistry:
 
 
 # Global instance
-_unified_registry: Optional[UnifiedAgentRegistry] = None
+_unified_registry: UnifiedAgentRegistry | None = None
 
 
 def get_unified_registry() -> UnifiedAgentRegistry:

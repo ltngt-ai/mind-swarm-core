@@ -8,7 +8,7 @@ brain transitions, thoughts, and actions.
 import os
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional, TextIO
+from typing import Any, TextIO
 
 from mind_swarm.core.logging import get_logger
 
@@ -47,7 +47,7 @@ class MBrainNarrativeLogger:
         self.log_file = self.log_dir / f"agent_{agent_id}_{timestamp}.narrative.log"
 
         # Open file handle
-        self.file_handle: Optional[TextIO] = None
+        self.file_handle: TextIO | None = None
         self._open_log_file()
 
         # Write header
@@ -166,5 +166,5 @@ class MBrainNarrativeLogger:
         """Ensure file is closed on deletion."""
         try:
             self.close()
-        except:
+        except Exception:
             pass  # Ignore errors during cleanup

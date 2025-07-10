@@ -8,7 +8,7 @@ import json
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -21,7 +21,7 @@ class JournalEntry:
 
     timestamp: datetime = field(default_factory=datetime.now)
     entry_type: str = ""
-    brain_name: Optional[str] = None
+    brain_name: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary for serialization."""
@@ -48,7 +48,7 @@ class ToolExecution(JournalEntry):
     arguments: dict[str, Any] = field(default_factory=dict)
     result: Any = None
     success: bool = True
-    duration_ms: Optional[int] = None
+    duration_ms: int | None = None
 
 
 @dataclass
@@ -68,7 +68,7 @@ class BrainDecisionEntry(JournalEntry):
 
     entry_type: str = field(default="brain_decision", init=False)
     decision: str = ""  # continue, transition, complete
-    next_brain: Optional[str] = None
+    next_brain: str | None = None
     reasoning: str = ""
     context: dict[str, Any] = field(default_factory=dict)
 
@@ -91,16 +91,14 @@ class ErrorEntry(JournalEntry):
     entry_type: str = field(default="error", init=False)
     error_type: str = ""
     error_message: str = ""
-    stack_trace: Optional[str] = None
-    recovery_action: Optional[str] = None
+    stack_trace: str | None = None
+    recovery_action: str | None = None
 
 
 class MBrainJournal:
     """Structured journal for M-brain execution."""
 
-    def __init__(
-        self, project_id: str, agent_id: str, journal_dir: Optional[Path] = None
-    ):
+    def __init__(self, project_id: str, agent_id: str, journal_dir: Path | None = None):
         """Initialize the journal."""
         self.project_id = project_id
         self.agent_id = agent_id
@@ -133,7 +131,7 @@ class MBrainJournal:
         logger.debug(f"Journal entry: {entry.entry_type} - {entry}")
 
     def brain_activated(
-        self, brain_name: str, message: str, context: dict[str, Any] = None
+        self, brain_name: str, message: str, context: dict[str, Any] | None = None
     ) -> None:
         """Record brain activation."""
         entry = BrainActivation(
@@ -150,7 +148,7 @@ class MBrainJournal:
         arguments: dict[str, Any],
         result: Any,
         success: bool = True,
-        duration_ms: Optional[int] = None,
+        duration_ms: int | None = None,
     ) -> None:
         """Record tool execution."""
         entry = ToolExecution(
@@ -185,9 +183,9 @@ class MBrainJournal:
         self,
         brain_name: str,
         decision: str,
-        next_brain: Optional[str] = None,
+        next_brain: str | None = None,
         reasoning: str = "",
-        context: dict[str, Any] = None,
+        context: dict[str, Any] | None = None,
     ) -> None:
         """Record brain decision."""
         entry = BrainDecisionEntry(
@@ -204,8 +202,8 @@ class MBrainJournal:
         brain_name: str,
         pack_id: str,
         relevance_score: float,
-        sections_expanded: list[str] = None,
-        key_insights: list[str] = None,
+        sections_expanded: list[str] | None = None,
+        key_insights: list[str] | None = None,
     ) -> None:
         """Record knowledge discovery."""
         entry = KnowledgeDiscovery(
@@ -222,8 +220,8 @@ class MBrainJournal:
         brain_name: str,
         error_type: str,
         error_message: str,
-        stack_trace: Optional[str] = None,
-        recovery_action: Optional[str] = None,
+        stack_trace: str | None = None,
+        recovery_action: str | None = None,
     ) -> None:
         """Record error."""
         entry = ErrorEntry(
@@ -262,7 +260,7 @@ class MBrainJournal:
                 tool_stats[tool_name]["failed"] += 1
 
         # Get brain activation sequence
-        brain_sequence = []
+        brain_sequence: list[str] = []
         for entry in self.entries:
             if entry.entry_type == "brain_activation" and entry.brain_name:
                 if not brain_sequence or brain_sequence[-1] != entry.brain_name:

@@ -5,7 +5,7 @@ This is completely separate from the AI loop infrastructure
 and is designed specifically for M-brain agents.
 """
 
-from typing import Any, Optional
+from typing import Any
 
 import dspy
 
@@ -26,10 +26,10 @@ class MBrainPipeline:
         mbrain_state: MBrainState,
         tools: dict[str, Any],
         tool_executor: Any,
-        brain_channel: Optional[Any] = None,
-        narrative_logger: Optional[Any] = None,
-        all_brain_tools: Optional[dict[str, dict[str, Any]]] = None,
-        static_memory: Optional[dict[str, Any]] = None,
+        brain_channel: Any | None = None,
+        narrative_logger: Any | None = None,
+        all_brain_tools: dict[str, dict[str, Any]] | None = None,
+        static_memory: dict[str, Any] | None = None,
     ):
         """Initialize M-brain pipeline.
 

@@ -5,7 +5,7 @@ Provides direct tool execution within DSPy pipelines without round trips.
 
 import asyncio
 import time
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -22,12 +22,12 @@ class ToolExecutor:
         self,
         available_tools: dict[str, Any],
         mbrain_state: MBrainState,
-        journal: Optional[MBrainJournal] = None,
-        current_brain: Optional[str] = None,
-        agent_id: Optional[str] = None,
-        project_id: Optional[str] = None,
-        agent_email: Optional[str] = None,
-        narrative_logger: Optional[Any] = None,
+        journal: MBrainJournal | None = None,
+        current_brain: str | None = None,
+        agent_id: str | None = None,
+        project_id: str | None = None,
+        agent_email: str | None = None,
+        narrative_logger: Any | None = None,
     ):
         """Initialize tool executor."""
         self.available_tools = available_tools
@@ -43,7 +43,7 @@ class ToolExecutor:
         self,
         tool_name: str,
         arguments: dict[str, Any],
-        timeout: Optional[float] = None,
+        timeout: float | None = None,
     ) -> dict[str, Any]:
         """Execute a tool and return the result.
 
@@ -222,7 +222,7 @@ class ToolExecutor:
         self,
         tool_name: str,
         arguments: dict[str, Any],
-        timeout: Optional[float] = None,
+        timeout: float | None = None,
     ) -> dict[str, Any]:
         """Synchronous wrapper for tool execution.
 
@@ -262,12 +262,12 @@ class ToolExecutor:
             List of results in the same order as executions
         """
 
-        async def _batch_execute():
+        async def _batch_execute() -> list[dict[str, Any]]:
             semaphore = asyncio.Semaphore(max_concurrent)
 
             async def _execute_with_semaphore(
                 tool_name: str, arguments: dict[str, Any]
-            ):
+            ) -> dict[str, Any]:
                 async with semaphore:
                     return await self.execute_tool(tool_name, arguments)
 
@@ -300,11 +300,11 @@ def create_tool_executor(
     brain_name: str,
     brain_tools: dict[str, Any],
     mbrain_state: MBrainState,
-    journal: Optional[MBrainJournal] = None,
-    agent_id: Optional[str] = None,
-    project_id: Optional[str] = None,
-    agent_email: Optional[str] = None,
-    narrative_logger: Optional[Any] = None,
+    journal: MBrainJournal | None = None,
+    agent_id: str | None = None,
+    project_id: str | None = None,
+    agent_email: str | None = None,
+    narrative_logger: Any | None = None,
 ) -> ToolExecutor:
     """Create a tool executor for a specific brain.
 

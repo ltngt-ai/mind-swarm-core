@@ -5,7 +5,7 @@ Provides unified state across all brains with specialized views.
 
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 
 @dataclass
@@ -36,7 +36,7 @@ class ExecutionState:
     tools_executed: list[dict[str, Any]] = field(default_factory=list)
     execution_results: dict[str, Any] = field(default_factory=dict)
     errors: list[dict[str, Any]] = field(default_factory=list)
-    final_response: Optional[str] = None
+    final_response: str | None = None
 
 
 @dataclass
@@ -89,7 +89,7 @@ class MBrainState:
         self.transitions: list[BrainTransition] = []
 
         # Current brain
-        self.current_brain: Optional[str] = None
+        self.current_brain: str | None = None
 
     def get_brain_view(self, brain_role: str) -> dict[str, Any]:
         """Get a focused view of state for a specific brain.

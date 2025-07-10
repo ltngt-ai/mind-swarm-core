@@ -4,9 +4,10 @@ Enables brains to communicate directly without going through the executor.
 """
 
 import asyncio
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -22,7 +23,7 @@ class BrainMessage:
     message_type: str  # query, response, notification
     content: dict[str, Any]
     timestamp: datetime
-    correlation_id: Optional[str] = None
+    correlation_id: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Convert to dictionary."""
@@ -39,11 +40,11 @@ class BrainMessage:
 class BrainChannel:
     """Communication channel between brains."""
 
-    def __init__(self):
+    def __init__(self) -> None:
         """Initialize brain channel."""
         self._queues: dict[str, asyncio.Queue] = {}
         self._message_history: list[BrainMessage] = []
-        self._subscribers: dict[str, list[callable]] = {}
+        self._subscribers: dict[str, list[Callable]] = {}
 
     def register_brain(self, brain_name: str) -> None:
         """Register a brain with the channel."""
@@ -63,7 +64,7 @@ class BrainChannel:
         to_brain: str,
         message_type: str,
         content: dict[str, Any],
-        correlation_id: Optional[str] = None,
+        correlation_id: str | None = None,
     ) -> None:
         """Send a message from one brain to another."""
         message = BrainMessage(
@@ -94,8 +95,8 @@ class BrainChannel:
     async def receive_message(
         self,
         brain_name: str,
-        timeout: Optional[float] = None,
-    ) -> Optional[BrainMessage]:
+        timeout: float | None = None,
+    ) -> BrainMessage | None:
         """Receive a message for a brain."""
         if brain_name not in self._queues:
             logger.warning(f"Brain '{brain_name}' not registered")
@@ -124,7 +125,7 @@ class BrainChannel:
         to_brain: str,
         query: dict[str, Any],
         timeout: float = 30.0,
-    ) -> Optional[dict[str, Any]]:
+    ) -> dict[str, Any] | None:
         """Send a query and wait for response."""
         import uuid
 
@@ -154,8 +155,8 @@ class BrainChannel:
 
     def get_message_history(
         self,
-        brain_name: Optional[str] = None,
-        message_type: Optional[str] = None,
+        brain_name: str | None = None,
+        message_type: str | None = None,
         limit: int = 100,
     ) -> list[BrainMessage]:
         """Get message history with optional filters."""
@@ -176,13 +177,13 @@ class BrainChannel:
         # Return limited results
         return messages[-limit:]
 
-    def subscribe(self, callback: callable) -> None:
+    def subscribe(self, callback: Callable) -> None:
         """Subscribe to all messages."""
         if "all" not in self._subscribers:
             self._subscribers["all"] = []
         self._subscribers["all"].append(callback)
 
-    def subscribe_to_brain(self, brain_name: str, callback: callable) -> None:
+    def subscribe_to_brain(self, brain_name: str, callback: Callable) -> None:
         """Subscribe to messages for a specific brain."""
         if brain_name not in self._subscribers:
             self._subscribers[brain_name] = []

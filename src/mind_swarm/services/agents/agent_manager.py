@@ -147,7 +147,7 @@ class AgentManager:
 
     def _validate_no_id_conflicts(self) -> None:
         """Validate that ALL agent IDs are unique across all registries."""
-        all_ids = {}
+        all_ids: dict[str, list[str]] = {}
 
         # Collect traditional agent IDs
         for info in self.agent_registry.list_agent_types():
@@ -383,14 +383,28 @@ class AgentManager:
             "mbrain_executor": executor,  # Store executor reference
         }
 
-        # Create session without traditional Agent
+        # Create session with placeholder objects for M-brain compatibility
+        # TODO: Refactor AgentSession to support M-brain agents properly
+        from mind_swarm.agent.ai_execution.ai_loop import AILoop
+        from mind_swarm.agent.memory.agent_context import AgentContext
+
+        # Create minimal placeholder objects
+        placeholder_context = AgentContext(
+            agent_id=agent_id, project_id=project_id
+        )
+        placeholder_ai_loop = AILoop(
+            config={},
+            ai_service=None,  # M-brain doesn't use traditional AI service
+            agent_context={"agent_id": agent_id, "project_id": project_id},
+        )
+
         session = AgentSession(
             agent_id=agent_id,
             agent_type=mbrain_config.id,
             project_id=project_id,
-            agent=None,  # M-brain doesn't use traditional Agent
-            ai_loop=None,  # M-brain has its own execution
-            context=None,  # M-brain has its own state management
+            agent=executor,  # Use executor as agent placeholder
+            ai_loop=placeholder_ai_loop,
+            context=placeholder_context,
             state=AgentState.IDLE,
             metadata=metadata,
             enhancement=None,
@@ -574,7 +588,7 @@ class AgentManager:
 
                 # Process wake with the formatted mail batch
                 try:
-                    result = await executor.process_wake_with_mail(mail_content)
+                    await executor.process_wake_with_mail(mail_content)
                     logger.info(
                         f"M-brain agent {email_address} processed {len(messages)} messages"
                     )
