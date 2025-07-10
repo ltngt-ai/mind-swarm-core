@@ -120,22 +120,12 @@ class AILoopManager:
         # Add template_vars if provided (for UI agents with user_email, etc.)
         if template_vars:
             agent_context["template_vars"] = template_vars
-            # Check if use_dspy_loop is in template_vars
-            if "use_dspy_loop" in template_vars:
-                agent_context["use_dspy_loop"] = template_vars["use_dspy_loop"]
-                logger.info(
-                    f"Found use_dspy_loop in template_vars: {template_vars['use_dspy_loop']}"
-                )
             # Add agent_type if provided
             if "agent_type" in template_vars:
                 agent_context["agent_type"] = template_vars["agent_type"]
                 logger.info(
                     f"Found agent_type in template_vars: {template_vars['agent_type']}"
                 )
-
-        # Add use_dspy_loop flag if specified in agent config
-        if agent_config and hasattr(agent_config, "use_dspy_loop"):
-            agent_context["use_dspy_loop"] = agent_config.use_dspy_loop
 
         # Create AI loop with required IDs
         logger.info(f"Passing agent_context to factory: {agent_context}")
@@ -154,7 +144,7 @@ class AILoopManager:
         self, config_dict: dict[str, Any]
     ) -> AIExecutionConfig:
         """Create AIExecutionConfig from a configuration dictionary."""
-        import os  # Import at function level to ensure it's available in all branches
+        from .api_key_utils import load_api_key
 
         logger.debug(
             f"_create_config_from_dict called with keys: {list(config_dict.keys())}"
@@ -173,25 +163,8 @@ class AILoopManager:
                 "temperature", generation_params.get("temperature", 0.7)
             )
 
-            # Get API key from various sources
-            api_key = config_dict.get("api_key")
-            if not api_key:
-                # Try environment variable
-                api_key = os.environ.get("OPENROUTER_API_KEY")
-                if api_key:
-                    logger.info(
-                        "Using API key from OPENROUTER_API_KEY environment variable"
-                    )
-            if not api_key:
-                # Try main config openrouter section
-                api_key = self._default_config.get("openrouter", {}).get("api_key")
-                if api_key:
-                    logger.info("Using API key from default config")
-
-            if not api_key:
-                logger.warning(
-                    "No API key found in config_dict, environment, or default config"
-                )
+            # Get API key using shared utility
+            api_key = load_api_key(config_dict, self._default_config)
 
             # Log the model being used from agent config
             logger.info(f"Using model from agent ai_config: {config_dict['model']}")
@@ -215,23 +188,8 @@ class AILoopManager:
             openrouter_config = config_dict.get("openrouter", {})
             params = openrouter_config.get("params", {})
 
-            # Get API key from various sources for main config format too
-            api_key = openrouter_config.get("api_key")
-            if not api_key:
-                api_key = os.environ.get("OPENROUTER_API_KEY")
-                if api_key:
-                    logger.info(
-                        "Using API key from OPENROUTER_API_KEY environment variable"
-                    )
-                else:
-                    logger.warning(
-                        f"OPENROUTER_API_KEY env var is: {repr(os.environ.get('OPENROUTER_API_KEY'))}"
-                    )
-
-            if not api_key:
-                logger.warning(
-                    f"No API key found. Config api_key: {repr(openrouter_config.get('api_key'))}, env: {repr(os.environ.get('OPENROUTER_API_KEY'))}"
-                )
+            # Get API key using shared utility
+            api_key = load_api_key(openrouter_config, self._default_config)
 
             return AIExecutionConfig(
                 model_id=openrouter_config.get("model", "openai/gpt-3.5-turbo"),

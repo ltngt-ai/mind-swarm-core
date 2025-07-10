@@ -1,252 +1,170 @@
-"""Enhanced narrative logging for M-Brain agents.
+"""
+M-brain specific narrative logger.
 
-Extends the base narrative logger to show activities from multiple brains.
+Creates human-readable log files for M-brain agents that track
+brain transitions, thoughts, and actions.
 """
 
-from typing import Any
+import os
+from datetime import datetime
+from pathlib import Path
+from typing import Any, TextIO
 
-from mind_swarm.core.logging import AgentNarrativeLogger
+from mind_swarm.core.logging import get_logger
 
-from .brain_config import BrainRole
+logger = get_logger(__name__)
 
 
-class MBrainNarrativeLogger(AgentNarrativeLogger):
-    """Enhanced narrative logger for multi-brain agents.
+class MBrainNarrativeLogger:
+    """Narrative logger specifically for M-brain agents."""
 
-    This extends the base narrative logger to track and display
-    activities from multiple brains in a coherent way.
-    """
+    def __init__(self, agent_id: str, project_id: str, logs_to: str = "mbrain_agents"):
+        """
+        Initialize M-brain narrative logger.
 
-    def log_brain_awakening(
-        self, agent_id: str, brain_role: BrainRole, reason: str = ""
-    ) -> None:
-        """Log when a specific brain wakes up."""
-        brain_emoji = self._get_brain_emoji(brain_role)
-        separator = self._get_brain_separator(brain_role)
+        Args:
+            agent_id: The M-brain agent ID
+            project_id: Project ID the agent belongs to
+            logs_to: Subdirectory under logs/agents/ for this agent type
+        """
+        self.agent_id = agent_id
+        self.project_id = project_id
+        self.logs_to = logs_to
 
-        # Add separator before awakening
-        self._write_line(agent_id, separator, None)
-
-        message = f"{brain_emoji} {brain_role.value.upper()} BRAIN AWAKENING"
-        if reason:
-            message += f": {reason}"
-
-        self._write_line(agent_id, message, None)
-
-    def log_brain_thinking(
-        self, agent_id: str, brain_role: BrainRole, thought: str
-    ) -> None:
-        """Log what a specific brain is thinking."""
-        brain_emoji = self._get_brain_emoji(brain_role)
-        brain_prefix = f"[{brain_role.value}]"
-
-        # Split into lines and indent
-        lines = thought.strip().split("\n")
-        formatted = f"{brain_emoji} {brain_prefix} {lines[0]}"
-        for line in lines[1:]:
-            formatted += f"\n    {line}"
-
-        self._write_line(agent_id, formatted, None)
-
-    def log_brain_communication(
-        self,
-        agent_id: str,
-        from_brain: BrainRole,
-        to_brain: BrainRole,
-        message_type: str,
-        content: str,
-    ) -> None:
-        """Log communication between brains."""
-        from_emoji = self._get_brain_emoji(from_brain)
-        to_emoji = self._get_brain_emoji(to_brain)
-
-        message = (
-            f"{from_emoji}→{to_emoji} "
-            f"{from_brain.value} to {to_brain.value} ({message_type}): "
-            f"{content}"
-        )
-
-        self._write_line(agent_id, message, None)
-
-    def log_brain_phase(
-        self, agent_id: str, phase: str, brain_role: BrainRole | None = None
-    ) -> None:
-        """Log phase transitions in brain coordination."""
-        if brain_role:
-            brain_emoji = self._get_brain_emoji(brain_role)
-            separator = self._get_brain_separator(brain_role)
-            # Add separator line before phase
-            self._write_line(agent_id, separator, None)
-            message = (
-                f"══════ {brain_emoji} {brain_role.value.upper()} PHASE: {phase} ══════"
-            )
+        # Determine log directory
+        server_port = os.environ.get("MIND_SWARM_PORT", "8000")
+        if server_port != "8000":
+            base_log_dir = Path(os.getcwd()) / "logs" / f"agents_port{server_port}"
         else:
-            message = f"══════ PHASE: {phase} ══════"
+            base_log_dir = Path(os.getcwd()) / "logs" / "agents"
 
-        self._write_line(agent_id, message, None)
+        # Create subdirectory for this agent type
+        self.log_dir = base_log_dir / logs_to
+        self.log_dir.mkdir(parents=True, exist_ok=True)
 
-    def log_feedback_loop(
-        self, agent_id: str, loop_number: int, info_needed: str
+        # Create log file with timestamp
+        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.log_file = self.log_dir / f"agent_{agent_id}_{timestamp}.narrative.log"
+
+        # Open file handle
+        self.file_handle: TextIO | None = None
+        self._open_log_file()
+
+        # Write header
+        self._write_header()
+
+    def _open_log_file(self) -> None:
+        """Open the log file for writing."""
+        try:
+            self.file_handle = open(self.log_file, "w", encoding="utf-8", buffering=1)
+        except Exception as e:
+            logger.error(f"Failed to open narrative log file: {e}")
+
+    def _write_header(self) -> None:
+        """Write the log file header."""
+        header = f"""
+════════════════════════════════════════════════════════════
+   🧠 M-BRAIN AGENT NARRATIVE LOG
+   Agent ID: {self.agent_id}
+   Project: {self.project_id}
+   Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
+════════════════════════════════════════════════════════════
+
+"""
+        self._write_raw(header)
+
+    def _write_raw(self, text: str) -> None:
+        """Write raw text to the log file."""
+        if self.file_handle and not self.file_handle.closed:
+            try:
+                self.file_handle.write(text)
+                self.file_handle.flush()
+            except Exception as e:
+                logger.error(f"Failed to write to narrative log: {e}")
+
+    def _write_line(self, line: str, prefix: str = "") -> None:
+        """Write a single line with timestamp."""
+        timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
+        if prefix:
+            self._write_raw(f"[{timestamp}] {prefix} {line}\n")
+        else:
+            self._write_raw(f"[{timestamp}] {line}\n")
+
+    def log_agent_awakening(self, reason: str) -> None:
+        """Log when the M-brain agent wakes up."""
+        self._write_line(f"🌅 AWAKENING: {reason}", "WAKE")
+
+    def log_agent_monologue(self, thought: str) -> None:
+        """Log what the agent is thinking."""
+        self._write_line(f"💭 {thought}", "THINK")
+
+    def log_brain_activation(
+        self, brain_name: str, transition: int, max_transitions: int
     ) -> None:
-        """Log feedback loop between brains."""
-        message = (
-            f"🔄 FEEDBACK LOOP {loop_number}: "
-            f"Doer needs more info about: {info_needed}"
-        )
-        self._write_line(agent_id, message, None)
-
-    def log_static_memory(
-        self, agent_id: str, brain_role: BrainRole, static_memory_packs: dict[str, Any]
-    ) -> None:
-        """Log the static memory content for a brain."""
-        if not static_memory_packs:
-            return
-
-        brain_emoji = self._get_brain_emoji(brain_role)
-        separator = self._get_brain_separator(brain_role)
-
-        self._write_line(agent_id, separator, None)
+        """Log when a brain is activated."""
         self._write_line(
-            agent_id,
-            f"{brain_emoji} {brain_role.value.upper()} BRAIN STATIC MEMORY:",
-            None,
+            f"🧠 Activating {brain_name} brain (transition {transition}/{max_transitions})",
+            "BRAIN",
         )
 
-        for pack_id, pack in static_memory_packs.items():
-            self._write_line(agent_id, f"\n📦 {pack.get('title', pack_id)}:", None)
-            # Log the first part of the content, similar to system prompt
-            content = pack.get("content", "")
-            if content:
-                # Split by lines and show first 20 lines or 1000 chars, whichever is shorter
-                lines = content.split("\n")
-                preview_lines = lines[:20]
-                preview = "\n".join(preview_lines)
-                if len(preview) > 1000:
-                    preview = preview[:1000] + "..."
-                elif len(lines) > 20:
-                    preview += "\n..."
+    def log_brain_thinking(self, brain_name: str, thought: str) -> None:
+        """Log what a specific brain is thinking."""
+        # Format long text to 80 columns
+        import textwrap
 
-                # Indent the content
-                indented = "\n".join(f"  {line}" for line in preview.split("\n"))
-                self._write_line(agent_id, indented, None)
+        # First line with brain name
+        self._write_line(f"[{brain_name.upper()}] Thinking:", "BRAIN")
 
-        self._write_line(agent_id, separator, None)
+        # Process thought text line by line to preserve formatting
+        lines = thought.split("\n")
+        for original_line in lines:
+            if original_line.strip():  # Non-empty line
+                # Wrap each line separately to preserve paragraph structure
+                wrapped_lines = textwrap.wrap(
+                    original_line,
+                    width=77,
+                    initial_indent="   ",
+                    subsequent_indent="   ",
+                )
+                for wrapped_line in wrapped_lines:
+                    self._write_raw(wrapped_line + "\n")
+            else:
+                # Preserve empty lines
+                self._write_raw("\n")
 
-    def log_brain_summary(self, agent_id: str, brain_states: dict[str, Any]) -> None:
-        """Log summary of all brain states."""
-        self._write_line(agent_id, "\n═══ BRAIN STATUS SUMMARY ═══", None)
-
-        for brain_name, state in brain_states.items():
-            if state.get("registered"):
-                config = state.get("config", {})
-                if hasattr(config, "model_id"):
-                    # It's a BrainConfig object
-                    self._write_line(
-                        agent_id,
-                        f"  • {brain_name}: {config.model_id} "
-                        f"(temp={config.temperature})",
-                        None,
-                    )
-                    # Log static memory if present
-                    if hasattr(config, "static_memory") and config.static_memory:
-                        knowledge_packs = config.static_memory.get(
-                            "knowledge_packs", []
-                        )
-                        if knowledge_packs:
-                            self._write_line(
-                                agent_id,
-                                f"    Static Memory: {', '.join(knowledge_packs)}",
-                                None,
-                            )
-                else:
-                    # It's a dict
-                    self._write_line(
-                        agent_id,
-                        f"  • {brain_name}: {config.get('model_id', 'unknown')} "
-                        f"(temp={config.get('temperature', 0.7)})",
-                        None,
-                    )
-
-    def log_dspy_module_execution(
-        self,
-        agent_id: str,
-        brain_role: BrainRole,
-        module_name: str,
-        input_data: dict[str, Any] | None = None,
-        output_data: dict[str, Any] | None = None,
-    ) -> None:
-        """Log DSPy module execution within a brain."""
-        from mind_swarm.agent.ai_execution.dspy_loop.dspy_log_formatter import (
-            format_dspy_module_execution,
-        )
-
-        brain_emoji = self._get_brain_emoji(brain_role)
-
-        # Format the module execution
-        formatted = format_dspy_module_execution(
-            module_name,
-            input_data or {},
-            output_data or {},
-        )
-
-        # Add brain context to each line
-        lines = formatted.split("\n")
-        first_line = f"{brain_emoji} [{brain_role.value}] {lines[0]}"
-        self._write_line(agent_id, first_line, None)
-
-        # Indent subsequent lines
-        for line in lines[1:]:
-            self._write_line(agent_id, f"    {line}", None)
-
-    def _get_brain_emoji(self, role: BrainRole) -> str:
-        """Get emoji for brain role."""
-        emoji_map = {
-            BrainRole.KNOWLEDGE: "🧠",
-            BrainRole.DOER: "⚡",
-            BrainRole.REVIEWER: "🔍",
-            BrainRole.PLANNER: "📋",
-            BrainRole.MEMORY: "💾",
-        }
-        return emoji_map.get(role, "🤖")
-
-    def _get_brain_separator(self, role: BrainRole) -> str:
-        """Get separator line for brain role."""
-        emoji = self._get_brain_emoji(role)
-        # Create a nice separator with the brain emoji
-        return f"\n{'─' * 20} {emoji} {role.value.upper()} BRAIN {emoji} {'─' * 20}"
-
-    def log_brain_transition(
-        self, agent_id: str, from_role: BrainRole | None, to_role: BrainRole
-    ) -> None:
-        """Log transition between brains with visual separator."""
-        if from_role:
-            # Show transition
-            from_emoji = self._get_brain_emoji(from_role)
-            to_emoji = self._get_brain_emoji(to_role)
-            transition = f"{from_emoji}{'→' * 10}{to_emoji}"
-            self._write_line(agent_id, f"\n{transition * 5}\n", None)
-
-        # Add the new brain's separator
-        separator = self._get_brain_separator(to_role)
-        self._write_line(agent_id, separator, None)
-
-    # Override base methods to add brain context when available
-
-    def log_agent_monologue(
-        self, agent_id: str, monologue: str, agent_name: str | None = None
-    ) -> None:
-        """Log agent's internal monologue."""
-        # For M-brain agents, we use log_brain_thinking for brain-specific logs
-        super().log_agent_monologue(agent_id, monologue, agent_name)
+    def log_brain_transition(self, from_brain: str, to_brain: str) -> None:
+        """Log brain transitions."""
+        self._write_line(f"🔄 Transitioning: {from_brain} → {to_brain}", "TRANS")
 
     def log_tool_use(
-        self,
-        agent_id: str,
-        tool_name: str,
-        purpose: str,
-        args: dict[str, Any],
-        agent_name: str | None = None,
+        self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
     ) -> None:
-        """Log tool usage."""
-        # For M-brain agents, brain context is handled separately
-        super().log_tool_use(agent_id, tool_name, purpose, args, agent_name)
+        """Log tool execution by a brain."""
+        self._write_line(f"🔧 [{brain_name}] Using tool: {tool_name}", "TOOL")
+        self._write_line(f"   Args: {args}", "TOOL")
+        self._write_line(f"   Result: {str(result)[:200]}...", "TOOL")
+
+    def log_mail_received(self, mail_count: int, summary: str) -> None:
+        """Log when mail is received."""
+        self._write_line(f"📬 Received {mail_count} messages", "MAIL")
+        if summary:
+            self._write_line(f"   {summary}", "MAIL")
+
+    def log_completion(self, status: str, transitions: int) -> None:
+        """Log when processing is complete."""
+        self._write_line(
+            f"✅ COMPLETE: Status={status}, Transitions={transitions}", "DONE"
+        )
+
+    def close(self) -> None:
+        """Close the log file."""
+        if self.file_handle and not self.file_handle.closed:
+            self._write_line("🔚 Session ended", "END")
+            self.file_handle.close()
+
+    def __del__(self) -> None:
+        """Ensure file is closed on deletion."""
+        try:
+            self.close()
+        except Exception:
+            pass  # Ignore errors during cleanup

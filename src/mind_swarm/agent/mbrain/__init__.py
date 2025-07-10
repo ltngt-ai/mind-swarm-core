@@ -1,39 +1,25 @@
-"""M-Brain (Multi-Brain) agent architecture.
+"""M-Brain implementation for multi-brain agents.
 
-This module implements agents with multiple specialized brains working
-symbiotically. Each brain has a specific role and cognitive specialization.
+This package provides a clean implementation of M-Brain agents,
+separate from traditional agents, with natural DSPy pipeline execution.
 """
 
-from ..mbrain_agent import MBrainAgent
-from .brain_config import BrainConfig, BrainRole, MBrainConfig
-from .brain_coordinator import BrainCoordinator
-from .brain_dspy_ai_loop import BrainDSPyAILoop
-from .brain_pipeline_factory import (
-    create_brain_pipeline,
-    create_brain_pipeline_from_config,
-    get_brain_module,
-)
-from .mbrain_narrative_logger import MBrainNarrativeLogger
-from .mlflow_integration import (
-    MLflowDSPyTracker,
-    configure_mlflow_for_mbrain,
-    get_mlflow_tracker,
-)
+from .brain_channel import BrainChannel, BrainMessage
+from .mbrain_executor import MBrainExecutor
+from .mbrain_journal import MBrainJournal
+from .mbrain_registry import MBrainConfig, MBrainRegistry, get_mbrain_registry
+from .mbrain_state import MBrainState
+from .tool_executor import ToolExecutor, create_tool_executor
 
 __all__ = [
-    "BrainRole",
-    "BrainConfig",
+    "BrainChannel",
+    "BrainMessage",
+    "MBrainExecutor",
+    "MBrainJournal",
     "MBrainConfig",
-    "BrainCoordinator",
-    "BrainDSPyAILoop",
-    "MBrainAgent",
-    "MBrainNarrativeLogger",
-    # Pipeline creation
-    "create_brain_pipeline",
-    "create_brain_pipeline_from_config",
-    "get_brain_module",
-    # MLflow integration
-    "MLflowDSPyTracker",
-    "configure_mlflow_for_mbrain",
-    "get_mlflow_tracker",
+    "MBrainRegistry",
+    "get_mbrain_registry",
+    "MBrainState",
+    "ToolExecutor",
+    "create_tool_executor",
 ]
