@@ -1,0 +1,615 @@
+"""Enhanced memory system for M-Brain agents.
+
+This module provides intelligent memory curation, priority management,
+and token counting for the M-brain architecture.
+"""
+
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import IntEnum
+from typing import Any
+
+from tiktoken import encoding_for_model
+
+from mind_swarm.agent.memory.hierarchical_memory import (
+    EventType,
+    FeatureStatus,
+    HierarchicalMemory,
+)
+from mind_swarm.core.logging import get_logger
+
+logger = get_logger(__name__)
+
+
+class MemoryPriority(IntEnum):
+    """Priority levels for memory items."""
+
+    CRITICAL = 1  # Must include (task requirements, sender info, etc.)
+    IMPORTANT = 2  # Should include (relevant knowledge, recent decisions)
+    SUPPLEMENTAL = 3  # Nice to have (historical context, examples)
+    ARCHIVAL = 4  # Only if space permits (old events, detailed history)
+
+
+@dataclass
+class MemoryItem:
+    """A single item in memory with priority and metadata."""
+
+    content: str
+    priority: MemoryPriority
+    source: str  # Where this came from (mail, knowledge pack, event, etc.)
+    timestamp: datetime = field(default_factory=datetime.now)
+    token_count: int = 0
+    metadata: dict[str, Any] = field(default_factory=dict)
+    relevance_score: float = 1.0  # 0-1 score for relevance to current task
+
+
+@dataclass
+class MemoryBudget:
+    """Token budget allocation for different memory types."""
+
+    total_tokens: int = 8000  # Default context size
+    system_tokens: int = 2000  # Reserved for system prompts
+    critical_tokens: int = 2000  # Reserved for critical items
+    important_tokens: int = 2000  # Reserved for important items
+    supplemental_tokens: int = 1500  # For supplemental items
+    archival_tokens: int = 500  # For archival items
+
+    @property
+    def user_tokens(self) -> int:
+        """Total tokens available for user memory."""
+        return self.total_tokens - self.system_tokens
+
+
+@dataclass
+class CuratedMemory:
+    """Curated memory ready for a brain."""
+
+    items: list[MemoryItem] = field(default_factory=list)
+    total_tokens: int = 0
+    synopsis: str | None = None
+    curation_metadata: dict[str, Any] = field(default_factory=dict)
+
+    def add_item(self, item: MemoryItem) -> bool:
+        """Add an item if it fits within budget."""
+        self.items.append(item)
+        self.total_tokens += item.token_count
+        return True
+
+    def to_prompt(self) -> str:
+        """Convert to a prompt string."""
+        parts = []
+
+        if self.synopsis:
+            parts.append(f"## Context Synopsis\n{self.synopsis}\n")
+
+        # Group by priority
+        for priority in MemoryPriority:
+            priority_items = [item for item in self.items if item.priority == priority]
+            if priority_items:
+                parts.append(f"\n## {priority.name.title()} Information")
+                for item in priority_items:
+                    parts.append(f"\n{item.content}")
+
+        return "\n".join(parts)
+
+
+class MemoryTokenCounter:
+    """Handles token counting for memory items."""
+
+    def __init__(self, model: str = "gpt-4") -> None:
+        """Initialize with a specific model's tokenizer."""
+        try:
+            self.encoding = encoding_for_model(model)
+        except Exception:
+            # Fallback to cl100k_base encoding
+            import tiktoken
+
+            self.encoding = tiktoken.get_encoding("cl100k_base")
+
+    def count_tokens(self, text: str) -> int:
+        """Count tokens in a text string."""
+        return len(self.encoding.encode(text))
+
+
+class MBrainMemoryCurator:
+    """Intelligent memory curator for M-Brain agents."""
+
+    def __init__(
+        self,
+        hierarchical_memory: HierarchicalMemory | None = None,
+        token_counter: MemoryTokenCounter | None = None,
+    ) -> None:
+        """Initialize the memory curator."""
+        self.hierarchical_memory = hierarchical_memory or HierarchicalMemory()
+        self.token_counter = token_counter or MemoryTokenCounter()
+
+    def curate_for_knowledge_brain(
+        self,
+        task: str,
+        mail_content: dict[str, Any],
+        static_memory: dict[str, Any],
+        mbrain_state: Any,
+        budget: MemoryBudget | None = None,
+    ) -> CuratedMemory:
+        """Curate memory specifically for a knowledge brain."""
+        budget = budget or MemoryBudget()
+        curated = CuratedMemory()
+
+        # 1. Add critical information
+        self._add_critical_items(curated, task, mail_content, budget)
+
+        # 2. Add relevant knowledge from static memory
+        self._add_static_knowledge(curated, static_memory, task, budget)
+
+        # 3. Add working memory context
+        self._add_working_memory(curated, mbrain_state, budget)
+
+        # 4. Add relevant historical context if space permits
+        self._add_historical_context(curated, task, budget)
+
+        # 5. Generate synopsis if needed
+        if curated.total_tokens > budget.user_tokens * 0.8:
+            curated.synopsis = self._generate_synopsis(curated.items)
+
+        return curated
+
+    def curate_for_doer_brain(
+        self,
+        task: str,
+        knowledge_insights: dict[str, Any],
+        static_memory: dict[str, Any],
+        mbrain_state: Any,
+        budget: MemoryBudget | None = None,
+    ) -> CuratedMemory:
+        """Curate memory specifically for a doer brain."""
+        budget = budget or MemoryBudget()
+        curated = CuratedMemory()
+
+        # 1. Add actionable knowledge as critical
+        if knowledge_insights:
+            actionable = knowledge_insights.get("actionable_knowledge", "")
+            if actionable:
+                self._add_memory_item(
+                    curated,
+                    f"## Actionable Knowledge\n{actionable}",
+                    MemoryPriority.CRITICAL,
+                    "knowledge_brain",
+                    budget,
+                )
+
+        # 2. Add required parameters
+        required_params = knowledge_insights.get("required_parameters", {})
+        if required_params:
+            # Handle case where required_parameters might be a string
+            if isinstance(required_params, str):
+                param_text = required_params
+            else:
+                param_text = "\n".join(
+                    [f"- {k}: {v}" for k, v in required_params.items()]
+                )
+            self._add_memory_item(
+                curated,
+                f"## Required Parameters\n{param_text}",
+                MemoryPriority.CRITICAL,
+                "knowledge_brain",
+                budget,
+            )
+
+        # 3. Add execution context from state
+        self._add_execution_context(curated, mbrain_state, budget)
+
+        # 4. Add relevant tools and capabilities
+        self._add_tool_context(curated, static_memory, budget)
+
+        return curated
+
+    def _add_critical_items(
+        self,
+        curated: CuratedMemory,
+        task: str,
+        mail_content: dict[str, Any],
+        budget: MemoryBudget,
+    ) -> None:
+        """Add critical items like task and mail content."""
+        # Task description
+        self._add_memory_item(
+            curated, f"## Task\n{task}", MemoryPriority.CRITICAL, "task", budget
+        )
+
+        # Mail content
+        if mail_content:
+            mail_text = self._format_mail_content(mail_content)
+            self._add_memory_item(
+                curated, mail_text, MemoryPriority.CRITICAL, "mail", budget
+            )
+
+    def _add_memory_item(
+        self,
+        curated: CuratedMemory,
+        content: str,
+        priority: MemoryPriority,
+        source: str,
+        budget: MemoryBudget,
+        relevance: float = 1.0,
+    ) -> bool:
+        """Add a memory item with token counting and budget checking."""
+        token_count = self.token_counter.count_tokens(content)
+
+        # Check if it fits in budget
+        priority_budget = self._get_priority_budget(priority, budget)
+        priority_used = sum(
+            item.token_count for item in curated.items if item.priority == priority
+        )
+
+        if priority_used + token_count > priority_budget:
+            logger.debug(
+                f"Memory item exceeds budget for {priority.name}",
+                tokens_needed=token_count,
+                tokens_available=priority_budget - priority_used,
+            )
+            return False
+
+        item = MemoryItem(
+            content=content,
+            priority=priority,
+            source=source,
+            token_count=token_count,
+            relevance_score=relevance,
+        )
+
+        return curated.add_item(item)
+
+    def _get_priority_budget(
+        self, priority: MemoryPriority, budget: MemoryBudget
+    ) -> int:
+        """Get token budget for a priority level."""
+        if priority == MemoryPriority.CRITICAL:
+            return budget.critical_tokens
+        elif priority == MemoryPriority.IMPORTANT:
+            return budget.important_tokens
+        elif priority == MemoryPriority.SUPPLEMENTAL:
+            return budget.supplemental_tokens
+        else:
+            return budget.archival_tokens
+
+    def _format_mail_content(self, mail_content: dict[str, Any]) -> str:
+        """Format mail content for memory."""
+        parts = ["## Original Mail"]
+        if "from" in mail_content:
+            parts.append(f"From: {mail_content['from']}")
+        if "subject" in mail_content:
+            parts.append(f"Subject: {mail_content['subject']}")
+        if "body" in mail_content:
+            parts.append(f"\n{mail_content['body']}")
+        return "\n".join(parts)
+
+    def _add_static_knowledge(
+        self,
+        curated: CuratedMemory,
+        static_memory: dict[str, Any],
+        task: str,
+        budget: MemoryBudget,
+    ) -> None:
+        """Add relevant static knowledge."""
+        expanded_knowledge = static_memory.get("expanded_knowledge", "")
+        if expanded_knowledge:
+            # In a real implementation, we would score relevance
+            # For now, add as important
+            self._add_memory_item(
+                curated,
+                expanded_knowledge,
+                MemoryPriority.IMPORTANT,
+                "static_knowledge",
+                budget,
+            )
+
+    def _add_working_memory(
+        self, curated: CuratedMemory, mbrain_state: Any, budget: MemoryBudget
+    ) -> None:
+        """Add relevant working memory."""
+        # Add recent knowledge searches
+        if hasattr(mbrain_state, "knowledge") and mbrain_state.knowledge.search_history:
+            recent_searches = mbrain_state.knowledge.search_history[-3:]
+            if recent_searches:
+                search_text = "## Recent Knowledge Searches\n"
+                for search in recent_searches:
+                    search_text += f"- {search.get('query', 'Unknown query')}\n"
+                self._add_memory_item(
+                    curated,
+                    search_text,
+                    MemoryPriority.SUPPLEMENTAL,
+                    "working_memory",
+                    budget,
+                )
+
+    def _add_execution_context(
+        self, curated: CuratedMemory, mbrain_state: Any, budget: MemoryBudget
+    ) -> None:
+        """Add execution context for doer brain."""
+        if hasattr(mbrain_state, "execution"):
+            # Add recent tool executions
+            if mbrain_state.execution.tools_executed:
+                recent_tools = mbrain_state.execution.tools_executed[-5:]
+                tool_text = "## Recent Tool Executions\n"
+                for tool in recent_tools:
+                    tool_text += f"- {tool['tool']}: "
+                    if tool.get("success"):
+                        tool_text += "Success\n"
+                    else:
+                        tool_text += f"Failed - {tool.get('error', 'Unknown error')}\n"
+
+                self._add_memory_item(
+                    curated,
+                    tool_text,
+                    MemoryPriority.IMPORTANT,
+                    "execution_history",
+                    budget,
+                )
+
+    def _add_tool_context(
+        self,
+        curated: CuratedMemory,
+        static_memory: dict[str, Any],
+        budget: MemoryBudget,
+    ) -> None:
+        """Add tool context for execution."""
+        # Get available tools from static memory
+        available_tools = static_memory.get("available_tools", {})
+        if not available_tools:
+            return
+        # Build tool descriptions
+        tool_lines = ["## Available Tools"]
+        for tool_name, tool_info in available_tools.items():
+            if isinstance(tool_info, dict):
+                description = tool_info.get("description", "No description available")
+                tool_lines.append(f"- **{tool_name}**: {description}")
+
+                # Add parameter info if available
+                params_schema = tool_info.get("parameters_schema", {})
+                if params_schema and "properties" in params_schema:
+                    required = params_schema.get("required", [])
+                    param_info = []
+                    for param, schema in params_schema["properties"].items():
+                        param_desc = schema.get("description", "")
+                        is_required = " (required)" if param in required else ""
+                        param_info.append(f"  - {param}{is_required}: {param_desc}")
+                    if param_info:
+                        tool_lines.extend(param_info[:3])  # Limit to first 3 params
+                        if len(param_info) > 3:
+                            tool_lines.append(
+                                f"  - ... and {len(param_info) - 3} more parameters"
+                            )
+
+        # Add the tool context as supplemental information
+        if len(tool_lines) > 1:  # More than just the header
+            tool_text = "\n".join(tool_lines)
+            self._add_memory_item(
+                curated,
+                tool_text,
+                MemoryPriority.SUPPLEMENTAL,
+                "tool_context",
+                budget,
+            )
+
+    def _add_historical_context(
+        self, curated: CuratedMemory, task: str, budget: MemoryBudget
+    ) -> None:
+        """Add relevant historical context if space permits."""
+        # Check if we have hierarchical memory
+        if not self.hierarchical_memory:
+            return
+
+        # Get relevant features from state memory
+        working_features = self.hierarchical_memory.state.get_working_features()
+        if working_features:
+            feature_text = "## Available Features\n"
+            for feature_name in working_features[:5]:  # Limit to 5
+                feature = self.hierarchical_memory.state.features[feature_name]
+                feature_text += f"- **{feature_name}**: {feature.summary}\n"
+
+            self._add_memory_item(
+                curated,
+                feature_text,
+                MemoryPriority.SUPPLEMENTAL,
+                "state_memory",
+                budget,
+            )
+
+    def _generate_synopsis(self, items: list[MemoryItem]) -> str:
+        """Generate a synopsis of memory items."""
+        # Group items by priority and source
+        by_priority: dict[MemoryPriority, list[MemoryItem]] = {}
+        by_source: dict[str, list[MemoryItem]] = {}
+
+        for item in items:
+            # Group by priority
+            if item.priority not in by_priority:
+                by_priority[item.priority] = []
+            by_priority[item.priority].append(item)
+
+            # Group by source
+            if item.source not in by_source:
+                by_source[item.source] = []
+            by_source[item.source].append(item)
+
+        # Build synopsis focusing on critical and important items
+        synopsis_parts = []
+
+        # Add critical items summary
+        if MemoryPriority.CRITICAL in by_priority:
+            critical_items = by_priority[MemoryPriority.CRITICAL]
+            synopsis_parts.append(f"Critical: {len(critical_items)} items")
+            for item in critical_items[:2]:  # Show first 2
+                preview = item.content[:100].replace("\n", " ")
+                synopsis_parts.append(f"  - {preview}...")
+
+        # Add important items summary
+        if MemoryPriority.IMPORTANT in by_priority:
+            important_items = by_priority[MemoryPriority.IMPORTANT]
+            synopsis_parts.append(
+                f"Important: {len(important_items)} items from "
+                + ", ".join({item.source for item in important_items})
+            )
+
+        # Add source distribution
+        source_summary = ", ".join(
+            f"{source}: {len(items)}" for source, items in by_source.items()
+        )
+        synopsis_parts.append(f"Sources: {source_summary}")
+
+        # Add token summary
+        synopsis_parts.append(
+            f"Total tokens: {sum(item.token_count for item in items)}"
+        )
+
+        return "\n".join(synopsis_parts)
+
+
+class HierarchicalMemoryIntegration:
+    """Integrates hierarchical memory system with M-brain architecture."""
+
+    def __init__(self, hierarchical_memory: HierarchicalMemory | None = None) -> None:
+        """Initialize with optional existing hierarchical memory."""
+        self.memory = hierarchical_memory or HierarchicalMemory()
+        self.token_counter = MemoryTokenCounter()
+
+    def sync_with_mbrain_state(self, mbrain_state: Any) -> None:
+        """Sync hierarchical memory with current M-brain state."""
+        # Update working memory from M-brain state
+        if hasattr(mbrain_state, "task") and mbrain_state.task.task_description:
+            self.memory.working.set_task(mbrain_state.task.task_description)
+
+        # Sync knowledge exploration
+        if hasattr(mbrain_state, "knowledge"):
+            for pack_id in mbrain_state.knowledge.expanded_packs:
+                self.memory.working.add_explored_knowledge(
+                    pack_id=pack_id,
+                    relevance=1.0,
+                    summary=f"Expanded knowledge pack: {pack_id}",
+                )
+
+        # Sync tool executions
+        if hasattr(mbrain_state, "execution"):
+            for tool_exec in mbrain_state.execution.tools_executed:
+                self.memory.working.add_tool_result(
+                    tool_name=tool_exec["tool"],
+                    arguments=tool_exec.get("arguments", {}),
+                    result=tool_exec.get("result"),
+                    success=tool_exec.get("success", False),
+                    error=tool_exec.get("error"),
+                )
+
+    def extract_historical_context(self, task: str, limit: int = 5) -> list[MemoryItem]:
+        """Extract relevant historical context as memory items."""
+        items = []
+
+        # Get relevant features
+        working_features = self.memory.state.get_working_features()
+        if working_features:
+            feature_lines = []
+            for feature_name in working_features[:limit]:
+                feature = self.memory.state.features[feature_name]
+                feature_lines.append(f"- **{feature_name}**: {feature.summary}")
+                if feature.usage:
+                    feature_lines.append(f"  Usage: {feature.usage}")
+
+            if feature_lines:
+                content = "## Available Features\n" + "\n".join(feature_lines)
+                items.append(
+                    MemoryItem(
+                        content=content,
+                        priority=MemoryPriority.SUPPLEMENTAL,
+                        source="state_memory",
+                        token_count=self.token_counter.count_tokens(content),
+                        metadata={"type": "features"},
+                    )
+                )
+
+        # Get recent events related to task
+        recent_events = self.memory.events.get_recent_events(limit=limit)
+        if recent_events:
+            event_lines = ["## Recent History"]
+            for event in recent_events:
+                event_lines.append(
+                    f"- {event.summary} ({event.timestamp.strftime('%Y-%m-%d %H:%M')})"
+                )
+
+            content = "\n".join(event_lines)
+            items.append(
+                MemoryItem(
+                    content=content,
+                    priority=MemoryPriority.ARCHIVAL,
+                    source="event_log",
+                    token_count=self.token_counter.count_tokens(content),
+                    metadata={"type": "history"},
+                )
+            )
+
+        return items
+
+    def log_brain_execution(
+        self,
+        brain_name: str,
+        task: str,
+        result: Any,
+        success: bool = True,
+        artifacts: list[str] | None = None,
+    ) -> str:
+        """Log a brain execution event."""
+        details = {
+            "brain": brain_name,
+            "task": task,
+            "success": success,
+            "result_summary": str(result)[:200],  # Truncate long results
+        }
+
+        if success:
+            return self.memory.events.log_task_completed(
+                task=f"{brain_name}: {task}",
+                results=details,
+                artifacts=artifacts,
+            )
+        else:
+            return self.memory.events.log_event(
+                event_type=EventType.TASK_FAILED,
+                summary=f"{brain_name} failed: {task}",
+                details=details,
+                artifacts=artifacts,
+                errors=[str(result)],
+            )
+
+    def update_feature_from_execution(
+        self,
+        feature_name: str,
+        status: FeatureStatus | str,
+        summary: str | None = None,
+        usage: str | None = None,
+        brain_name: str | None = None,
+    ) -> None:
+        """Update a feature based on brain execution results."""
+        self.memory.state.update_feature(
+            name=feature_name,
+            status=status,
+            summary=summary,
+            usage=usage,
+        )
+
+        # Log the update
+        self.memory.events.log_event(
+            event_type=EventType.FEATURE_MODIFIED,
+            summary=f"Feature '{feature_name}' updated by {brain_name or 'system'}",
+            details={
+                "feature": feature_name,
+                "new_status": str(status),
+                "brain": brain_name,
+            },
+        )
+
+    def create_brain_context(
+        self, brain_name: str, include_history: bool = True
+    ) -> list[dict[str, Any]]:
+        """Create LLM context for a specific brain."""
+        return self.memory.to_llm_context(
+            focus=brain_name,
+            include_history=include_history,
+        )
