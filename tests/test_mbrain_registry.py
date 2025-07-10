@@ -1,6 +1,7 @@
 """Tests for M-brain registry functionality."""
 
-from mind_swarm.agent.mbrain.mbrain_registry import MBrainRegistry
+from pathlib import Path
+from mind_swarm.agent.mbrain.mbrain_registry import MBrainRegistry, MBrainConfig
 
 
 class TestMBrainRegistry:
@@ -9,12 +10,10 @@ class TestMBrainRegistry:
     def test_registry_initialization(self):
         """Test registry can be initialized."""
         registry = MBrainRegistry()
-        assert registry.agent_types == {}
+        assert registry.list_configs() == {}
 
-    def test_load_agent_type_from_dict(self):
-        """Test loading agent type from dictionary."""
-        registry = MBrainRegistry()
-
+    def test_mbrain_config_creation(self):
+        """Test creating an MBrainConfig from dictionary."""
         config_dict = {
             "id": "test_agent",
             "name": "Test Agent",
@@ -30,7 +29,7 @@ class TestMBrainRegistry:
             "default_ai_config": {"model": "test/model", "provider": "test"},
         }
 
-        config = registry._load_agent_type_from_dict(config_dict, "test_source")
+        config = MBrainConfig(config_dict, Path("test_source.yaml"))
 
         assert config.id == "test_agent"
         assert config.name == "Test Agent"
@@ -40,8 +39,8 @@ class TestMBrainRegistry:
             "mbrain_modules.knowledge_brain.KnowledgeBrainModule"
         ]
 
-    def test_register_agent_type(self):
-        """Test registering an agent type."""
+    def test_manual_config_registration(self):
+        """Test manually registering a config."""
         registry = MBrainRegistry()
 
         config_dict = {
@@ -59,14 +58,14 @@ class TestMBrainRegistry:
             "default_ai_config": {"model": "test/model", "provider": "test"},
         }
 
-        config = registry._load_agent_type_from_dict(config_dict, "test")
-        registry.register_agent_type("test_agent", config)
+        config = MBrainConfig(config_dict, Path("test.yaml"))
+        registry._configs[config.id] = config
 
-        assert "test_agent" in registry.agent_types
-        assert registry.agent_types["test_agent"].name == "Test Agent"
+        assert "test_agent" in registry.list_configs()
+        assert registry.list_configs()["test_agent"].name == "Test Agent"
 
-    def test_get_agent_type(self):
-        """Test getting an agent type."""
+    def test_get_config(self):
+        """Test getting a config."""
         registry = MBrainRegistry()
 
         config_dict = {
@@ -84,24 +83,24 @@ class TestMBrainRegistry:
             "default_ai_config": {"model": "test/model", "provider": "test"},
         }
 
-        config = registry._load_agent_type_from_dict(config_dict, "test")
-        registry.register_agent_type("test_agent", config)
+        config = MBrainConfig(config_dict, Path("test.yaml"))
+        registry._configs[config.id] = config
 
-        retrieved_config = registry.get_agent_type("test_agent")
+        retrieved_config = registry.get_config("test_agent")
         assert retrieved_config is not None
         assert retrieved_config.name == "Test Agent"
 
         # Test non-existent agent type
-        assert registry.get_agent_type("nonexistent") is None
+        assert registry.get_config("nonexistent") is None
 
-    def test_list_agent_types(self):
-        """Test listing agent types."""
+    def test_has_config(self):
+        """Test checking if config exists."""
         registry = MBrainRegistry()
 
         # Initially empty
-        assert registry.list_agent_types() == []
+        assert not registry.has_config("test_agent")
 
-        # Add a type
+        # Add a config
         config_dict = {
             "id": "test_agent",
             "name": "Test Agent",
@@ -117,9 +116,71 @@ class TestMBrainRegistry:
             "default_ai_config": {"model": "test/model", "provider": "test"},
         }
 
-        config = registry._load_agent_type_from_dict(config_dict, "test")
-        registry.register_agent_type("test_agent", config)
+        config = MBrainConfig(config_dict, Path("test.yaml"))
+        registry._configs[config.id] = config
 
-        types = registry.list_agent_types()
-        assert len(types) == 1
-        assert types[0] == "test_agent"
+        assert registry.has_config("test_agent")
+        assert not registry.has_config("nonexistent")
+
+    def test_list_configs(self):
+        """Test listing configs."""
+        registry = MBrainRegistry()
+
+        # Initially empty
+        assert registry.list_configs() == {}
+
+        # Add a config
+        config_dict = {
+            "id": "test_agent",
+            "name": "Test Agent",
+            "description": "A test agent",
+            "starting_brain": "knowledge",
+            "brains": {
+                "knowledge": {
+                    "modules": ["mbrain_modules.knowledge_brain.KnowledgeBrainModule"],
+                    "tool_sets": ["knowledge"],
+                    "static_memory": {},
+                }
+            },
+            "default_ai_config": {"model": "test/model", "provider": "test"},
+        }
+
+        config = MBrainConfig(config_dict, Path("test.yaml"))
+        registry._configs[config.id] = config
+
+        configs = registry.list_configs()
+        assert len(configs) == 1
+        assert "test_agent" in configs
+        assert configs["test_agent"].name == "Test Agent"
+
+    def test_get_brain_config(self):
+        """Test getting brain configuration."""
+        config_dict = {
+            "id": "test_agent",
+            "name": "Test Agent",
+            "description": "A test agent",
+            "starting_brain": "knowledge",
+            "brains": {
+                "knowledge": {
+                    "modules": ["mbrain_modules.knowledge_brain.KnowledgeBrainModule"],
+                    "tool_sets": ["knowledge"],
+                    "static_memory": {"brain_role": "test"},
+                }
+            },
+            "default_ai_config": {"model": "test/model", "provider": "test"},
+        }
+
+        config = MBrainConfig(config_dict, Path("test.yaml"))
+
+        brain_config = config.get_brain_config("knowledge")
+        assert brain_config["modules"] == [
+            "mbrain_modules.knowledge_brain.KnowledgeBrainModule"
+        ]
+        assert brain_config["static_memory"]["brain_role"] == "test"
+
+        # Test non-existent brain
+        try:
+            config.get_brain_config("nonexistent")
+            assert False, "Should have raised ValueError"
+        except ValueError as e:
+            assert "Brain 'nonexistent' not found" in str(e)

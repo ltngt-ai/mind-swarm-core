@@ -155,11 +155,9 @@ class PythonTool:
         with open(agent_type_file, "w") as f:
             yaml.dump({"name": "Invalid"}, f)
 
-        # Load
-        agent_types = loader.load_agent_types()
-
-        # Invalid agent type should not be loaded
-        assert "invalid" not in agent_types
+        # Load - should raise ValueError for invalid agent type
+        with pytest.raises(ValueError, match="Agent type 'invalid' failed validation"):
+            loader.load_agent_types()
 
     @pytest.mark.skip(
         reason="Tool loading requires runtime schema files - should be tested in runtime repo"
@@ -255,16 +253,10 @@ def execute(**kwargs):
 
     def test_validate_runtime_data(self, loader, temp_runtime_dir):
         """Test validating all loaded data."""
-        # Create mix of valid and invalid components
+        # Create valid component
         self.create_test_agent_type(temp_runtime_dir, "valid-agent")
 
-        # Invalid agent type
-        invalid_file = temp_runtime_dir / "agent_types" / "invalid.yaml"
-        invalid_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(invalid_file, "w") as f:
-            yaml.dump({"name": "Invalid"}, f)
-
-        # Load all
+        # Load all - only valid components
         loader.load_all()
 
         # Validate
