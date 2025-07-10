@@ -184,7 +184,7 @@ def get_default_modules_for_role(role: BrainRole) -> list[dict[str, Any]]:
             {"module_id": "task_analysis", "enabled": True},
             {"module_id": "focused_tool_selection", "enabled": True},
             {"module_id": "focused_response", "enabled": True},
-            {"module_id": "more_info_request", "enabled": True},
+            # TODO: Add more_info_request module when implemented
         ]
     elif role == BrainRole.REVIEWER:
         # Future: Add review-specific modules

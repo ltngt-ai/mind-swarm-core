@@ -97,6 +97,8 @@ class DSPyModuleRegistry:
             composable_dir = directory / "composable"
             if composable_dir.exists() and composable_dir.is_dir():
                 logger.info(f"Loading composable modules from {composable_dir}")
+
+                # Load modules from root of composable directory
                 for module_file in composable_dir.glob("*.py"):
                     if module_file.name.startswith("_"):
                         continue
@@ -107,6 +109,25 @@ class DSPyModuleRegistry:
                         logger.error(
                             f"Failed to load composable module {module_file}: {e}"
                         )
+
+                # Recursively load modules from subdirectories
+                for subdir in composable_dir.iterdir():
+                    if subdir.is_dir() and not subdir.name.startswith("_"):
+                        logger.info(
+                            f"Loading composable modules from subdirectory {subdir}"
+                        )
+                        for module_file in subdir.rglob("*.py"):
+                            if module_file.name.startswith("_") or "__pycache__" in str(
+                                module_file
+                            ):
+                                continue
+
+                            try:
+                                self._load_composable_module_file(module_file)
+                            except Exception as e:
+                                logger.error(
+                                    f"Failed to load composable module {module_file}: {e}"
+                                )
 
         finally:
             # Clean up sys.path
@@ -249,12 +270,24 @@ class DSPyModuleRegistry:
     def _load_composable_module_file(self, file_path: Path) -> None:
         """Load a composable module file."""
         module_name = file_path.stem
-        spec = importlib.util.spec_from_file_location(
-            f"dspy_modules.composable.{module_name}", file_path
-        )
+
+        # Build the module path based on the file's location relative to dspy_modules
+        relative_parts: list[str] = []
+        current = file_path.parent
+        while current.name != "dspy_modules" and current != current.parent:
+            relative_parts.insert(0, current.name)
+            current = current.parent
+
+        # Construct the full module name
+        if relative_parts:
+            full_module_name = f"dspy_modules.{'.'.join(relative_parts)}.{module_name}"
+        else:
+            full_module_name = f"dspy_modules.{module_name}"
+
+        spec = importlib.util.spec_from_file_location(full_module_name, file_path)
         if spec and spec.loader:
             module = importlib.util.module_from_spec(spec)
-            sys.modules[f"dspy_modules.composable.{module_name}"] = module
+            sys.modules[full_module_name] = module
             spec.loader.exec_module(module)
 
             # Look for classes that inherit from ComposableModule
