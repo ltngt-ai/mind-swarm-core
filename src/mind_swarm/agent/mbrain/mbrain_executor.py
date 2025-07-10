@@ -151,8 +151,26 @@ class MBrainExecutor:
 
     async def setup(self) -> None:
         """Setup the M-brain executor."""
-        # Initialize state
-        self.state = MBrainState()
+        # Initialize hierarchical memory if available
+        hierarchical_memory = None
+        if hasattr(self, "hierarchical_memory"):
+            hierarchical_memory = self.hierarchical_memory
+
+        # Initialize state with memory systems
+        from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
+        from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
+
+        # Create hierarchical memory if not provided
+        if not hierarchical_memory:
+            hierarchical_memory = HierarchicalMemory()
+
+        # Create memory curator
+        memory_curator = MBrainMemoryCurator(hierarchical_memory)
+
+        # Initialize state with memory systems
+        self.state = MBrainState(
+            memory_curator=memory_curator, hierarchical_memory=hierarchical_memory
+        )
 
         # Initialize journal
         self.journal = MBrainJournal(self.project_id, self.agent_id)

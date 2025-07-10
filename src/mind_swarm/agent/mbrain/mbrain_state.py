@@ -1,11 +1,25 @@
-"""M-Brain state management.
+"""M-Brain state management with enhanced memory capabilities.
 
-Provides unified state across all brains with specialized views.
+Provides unified state across all brains with specialized views,
+memory curation, and intelligent context management.
 """
 
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
+
+from mind_swarm.agent.mbrain.mbrain_memory import (
+    CuratedMemory,
+    HierarchicalMemoryIntegration,
+    MBrainMemoryCurator,
+    MemoryBudget,
+    MemoryItem,
+    MemoryPriority,
+)
+from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
+from mind_swarm.core.logging import get_logger
+
+logger = get_logger(__name__)
 
 
 @dataclass
@@ -73,10 +87,14 @@ class SharedMemory:
 
 
 class MBrainState:
-    """Unified state for all brains in an M-Brain agent."""
+    """Unified state for all brains in an M-Brain agent with memory curation."""
 
-    def __init__(self) -> None:
-        """Initialize M-Brain state."""
+    def __init__(
+        self,
+        memory_curator: MBrainMemoryCurator | None = None,
+        hierarchical_memory: HierarchicalMemory | None = None,
+    ) -> None:
+        """Initialize M-Brain state with optional memory systems."""
         self.task = TaskState()
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
@@ -90,6 +108,16 @@ class MBrainState:
 
         # Current brain
         self.current_brain: str | None = None
+
+        # Memory management
+        self.memory_curator = memory_curator or MBrainMemoryCurator()
+        self.curated_memories: dict[str, CuratedMemory] = {}
+        self.memory_budget = MemoryBudget()
+
+        # Hierarchical memory integration
+        self.hierarchical_integration = HierarchicalMemoryIntegration(
+            hierarchical_memory
+        )
 
     def get_brain_view(self, brain_role: str) -> dict[str, Any]:
         """Get a focused view of state for a specific brain.
@@ -169,3 +197,149 @@ class MBrainState:
     def is_pack_expanded(self, pack_id: str) -> bool:
         """Check if a pack has been expanded."""
         return pack_id in self.knowledge.expanded_packs
+
+    def curate_memory_for_brain(
+        self,
+        brain_role: str,
+        task: str,
+        mail_content: dict[str, Any] | None = None,
+        static_memory: dict[str, Any] | None = None,
+        include_historical: bool = True,
+    ) -> CuratedMemory:
+        """Curate memory specifically for a brain role."""
+        static_memory = static_memory or {}
+
+        # Sync hierarchical memory with current state
+        self.hierarchical_integration.sync_with_mbrain_state(self)
+
+        # Initialize memory curator with hierarchical memory
+        self.memory_curator.hierarchical_memory = self.hierarchical_integration.memory
+
+        if brain_role == "knowledge":
+            # Knowledge brain needs task, mail, and static knowledge
+            curated = self.memory_curator.curate_for_knowledge_brain(
+                task=task,
+                mail_content=mail_content or {},
+                static_memory=static_memory,
+                mbrain_state=self,
+                budget=self.memory_budget,
+            )
+        elif brain_role == "doer":
+            # Doer brain needs actionable knowledge and execution context
+            knowledge_insights = self.knowledge.relevant_knowledge
+            curated = self.memory_curator.curate_for_doer_brain(
+                task=task,
+                knowledge_insights=knowledge_insights,
+                static_memory=static_memory,
+                mbrain_state=self,
+                budget=self.memory_budget,
+            )
+        else:
+            # Default curation for unknown brain types
+            curated = CuratedMemory()
+            curated.add_item(
+                MemoryItem(
+                    content=f"Task: {task}",
+                    priority=MemoryPriority.CRITICAL,
+                    source="task",
+                    token_count=len(task.split()),  # Simple approximation
+                )
+            )
+
+        # Add historical context if requested and space permits
+        if (
+            include_historical
+            and curated.total_tokens < self.memory_budget.user_tokens * 0.9
+        ):
+            historical_items = self.hierarchical_integration.extract_historical_context(
+                task, limit=3
+            )
+            for item in historical_items:
+                if (
+                    curated.total_tokens + item.token_count
+                    < self.memory_budget.user_tokens
+                ):
+                    curated.add_item(item)
+
+        # Cache the curated memory
+        self.curated_memories[brain_role] = curated
+        return curated
+
+    def get_curated_memory(self, brain_role: str) -> CuratedMemory | None:
+        """Get previously curated memory for a brain."""
+        return self.curated_memories.get(brain_role)
+
+    def update_memory_budget(self, budget: MemoryBudget) -> None:
+        """Update the memory budget for all brains."""
+        self.memory_budget = budget
+
+    def add_memory_item(
+        self,
+        content: str,
+        priority: MemoryPriority,
+        source: str,
+        brain_role: str | None = None,
+    ) -> None:
+        """Add a memory item to the current brain's curated memory."""
+        brain = brain_role or self.current_brain
+        if not brain:
+            logger.warning("No brain specified for memory item")
+            return
+
+        if brain not in self.curated_memories:
+            self.curated_memories[brain] = CuratedMemory()
+
+        item = MemoryItem(
+            content=content,
+            priority=priority,
+            source=source,
+            token_count=self.memory_curator.token_counter.count_tokens(content),
+        )
+        self.curated_memories[brain].add_item(item)
+
+    def get_memory_usage(self) -> dict[str, int]:
+        """Get token usage across all curated memories."""
+        usage = {}
+        for brain_role, memory in self.curated_memories.items():
+            usage[brain_role] = memory.total_tokens
+        usage["total"] = sum(usage.values())
+        usage["budget"] = self.memory_budget.user_tokens
+        usage["remaining"] = usage["budget"] - usage["total"]
+        return usage
+
+    def log_brain_execution(
+        self,
+        brain_name: str,
+        result: Any,
+        success: bool = True,
+        artifacts: list[str] | None = None,
+    ) -> str:
+        """Log a brain execution to hierarchical memory."""
+        task = self.task.task_description or "Unknown task"
+        return self.hierarchical_integration.log_brain_execution(
+            brain_name=brain_name,
+            task=task,
+            result=result,
+            success=success,
+            artifacts=artifacts,
+        )
+
+    def update_feature_state(
+        self,
+        feature_name: str,
+        status: str,
+        summary: str | None = None,
+        usage: str | None = None,
+    ) -> None:
+        """Update a feature in hierarchical memory."""
+        self.hierarchical_integration.update_feature_from_execution(
+            feature_name=feature_name,
+            status=status,
+            summary=summary,
+            usage=usage,
+            brain_name=self.current_brain,
+        )
+
+    def get_hierarchical_memory(self) -> HierarchicalMemory:
+        """Get the hierarchical memory instance."""
+        return self.hierarchical_integration.memory
