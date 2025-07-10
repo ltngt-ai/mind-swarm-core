@@ -5,7 +5,6 @@ directories and provides a single interface for agent creation.
 """
 
 from pathlib import Path
-from typing import Union
 
 from mind_swarm.core.logging import get_logger
 from mind_swarm.runtime.runtime_config import get_runtime_config

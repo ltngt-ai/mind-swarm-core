@@ -1,13 +1,13 @@
 """Tests for M-brain state management."""
 
-import pytest
 from datetime import datetime
+
 from mind_swarm.agent.mbrain.mbrain_state import (
-    MBrainState,
-    TaskState,
-    KnowledgeState,
     ExecutionState,
+    KnowledgeState,
+    MBrainState,
     SharedMemory,
+    TaskState,
 )
 
 

@@ -1,7 +1,5 @@
 """Tests for M-brain registry functionality."""
 
-import pytest
-from pathlib import Path
 from mind_swarm.agent.mbrain.mbrain_registry import MBrainRegistry
 
 

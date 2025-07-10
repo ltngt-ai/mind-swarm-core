@@ -1,13 +1,10 @@
 """Test training data collection integration."""
 
-import asyncio
 import json
-from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import Mock
 
 import pytest
 
-from mind_swarm.agent.ai_execution.ai_config import AgentContext
 from mind_swarm.agent.ai_execution.tool_executor import ToolExecutor
 from mind_swarm.services.service_registry import get_service_registry
 from mind_swarm.services.training_data_service import (

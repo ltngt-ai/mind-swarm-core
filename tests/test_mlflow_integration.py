@@ -1,9 +1,8 @@
 """Tests for MLflow DSPy tracking integration."""
 
-import os
 import tempfile
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import pytest
 
@@ -138,6 +137,5 @@ class TestMLflowIntegration:
                 },
             )
 
-            # Verify artifact files were created
-            artifact_dir = Path(f"/tmp/mlflow_artifacts/test-agent/knowledge")
-            # Note: Files are created but may be cleaned up by MLflow
+            # Note: Artifact files are created but may be cleaned up by MLflow
+            # artifact_dir = Path("/tmp/mlflow_artifacts/test-agent/knowledge")
