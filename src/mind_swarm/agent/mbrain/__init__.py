@@ -4,11 +4,22 @@ This package provides a clean implementation of M-Brain agents,
 separate from traditional agents, with natural DSPy pipeline execution.
 """
 
-from .mbrain_registry import MBrainRegistry, get_mbrain_registry
+from .brain_channel import BrainChannel, BrainMessage
+from .mbrain_executor import MBrainExecutor
+from .mbrain_journal import MBrainJournal
+from .mbrain_registry import MBrainConfig, MBrainRegistry, get_mbrain_registry
 from .mbrain_state import MBrainState
+from .tool_executor import ToolExecutor, create_tool_executor
 
 __all__ = [
+    "BrainChannel",
+    "BrainMessage",
+    "MBrainExecutor",
+    "MBrainJournal",
+    "MBrainConfig",
     "MBrainRegistry",
     "get_mbrain_registry",
     "MBrainState",
+    "ToolExecutor",
+    "create_tool_executor",
 ]

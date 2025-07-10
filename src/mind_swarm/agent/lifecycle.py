@@ -344,7 +344,7 @@ async def get_wake_prompts(session: AgentSession) -> tuple[str, str]:
     """
     # Check if model needs continuation markers
     model_name = None
-    if session.agent.config and hasattr(session.agent.config, "model_name"):
+    if session.agent and session.agent.config and hasattr(session.agent.config, "model_name"):
         model_name = session.agent.config.model_name
 
     # Determine continuation prompt based on model quirks

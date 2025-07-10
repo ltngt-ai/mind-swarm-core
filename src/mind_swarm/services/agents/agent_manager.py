@@ -7,6 +7,7 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 
 import asyncio
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from mind_swarm.agent import Agent, AgentSession, AgentState
@@ -33,6 +34,7 @@ from mind_swarm.agent.registry import AgentRegistry
 from mind_swarm.agent.template_registry import AgentTemplateRegistry
 from mind_swarm.agent.tools_loader import load_runtime_tools
 from mind_swarm.communication.mailbox import (
+    Mail,
     get_mailbox,
     make_email_address,
     parse_email_address,
@@ -90,6 +92,19 @@ class AgentManager:
         )
 
         self.template_registry = AgentTemplateRegistry(self.agent_registry)
+        
+        # Initialize M-brain registry
+        from mind_swarm.agent.mbrain import get_mbrain_registry
+        self.mbrain_registry = get_mbrain_registry()
+        if runtime_paths:
+            self.mbrain_registry.set_runtime_path(Path(runtime_paths[0]))
+            self.mbrain_registry.load_from_runtime()
+            logger.info(
+                f"Loaded {len(self.mbrain_registry.list_configs())} M-brain types from runtime"
+            )
+            
+            # Check for ID conflicts between traditional and M-brain agents
+            self._validate_no_id_conflicts()
 
         self.tool_registry = get_tool_registry()
 
@@ -103,9 +118,14 @@ class AgentManager:
             f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools"
         )
 
-        # AI Loop Manager - initialize with empty config dict
-        # The config will come from agent definitions, not from runtime paths
-        self.ai_loop_manager = AILoopManager({})
+        # AI Loop Manager - initialize with config that includes API key
+        # The AILoopManager expects openrouter config in default_config
+        ai_loop_config = {
+            "openrouter": {
+                "api_key": self.config.get("openrouter_api_key", ""),
+            }
+        }
+        self.ai_loop_manager = AILoopManager(ai_loop_config)
 
         # Mailbox
         self.mailbox = get_mailbox()
@@ -124,6 +144,47 @@ class AgentManager:
         self.mailbox.set_agent_wake_handler(self._wake_agent_if_idle)
 
         # MLflow will be initialized separately for M-Brain agents
+        
+    def _validate_no_id_conflicts(self) -> None:
+        """Validate that ALL agent IDs are unique across all registries."""
+        all_ids = {}
+        
+        # Collect traditional agent IDs
+        for info in self.agent_registry.list_agent_types():
+            agent_id = info.agent_type
+            if agent_id in all_ids:
+                all_ids[agent_id].append("traditional")
+            else:
+                all_ids[agent_id] = ["traditional"]
+        
+        # Collect M-brain agent IDs
+        for agent_id in self.mbrain_registry.list_configs().keys():
+            if agent_id in all_ids:
+                all_ids[agent_id].append("mbrain")
+            else:
+                all_ids[agent_id] = ["mbrain"]
+        
+        # Find ANY duplicates
+        duplicates = {id: sources for id, sources in all_ids.items() if len(sources) > 1}
+        
+        if duplicates:
+            error_details = []
+            for agent_id, sources in duplicates.items():
+                error_details.append(f"'{agent_id}' exists in: {', '.join(sources)}")
+            
+            error_msg = (
+                f"FATAL: Duplicate agent IDs detected! Agent IDs must be globally unique.\n"
+                f"Duplicates found:\n" + "\n".join(f"  - {detail}" for detail in error_details) + "\n"
+                f"This will cause unpredictable behavior. Fix immediately!"
+            )
+            logger.error(error_msg)
+            raise ValueError(error_msg)
+            
+        logger.info(
+            f"Agent ID validation passed. Total unique IDs: {len(all_ids)} "
+            f"(Traditional: {sum(1 for v in all_ids.values() if 'traditional' in v)}, "
+            f"M-brain: {sum(1 for v in all_ids.values() if 'mbrain' in v)})"
+        )
 
     def _resolve_agent_session(self, email_address: str) -> AgentSession | None:
         """Resolve an email address to its session.
@@ -189,7 +250,18 @@ class AgentManager:
         if project_id in self.sessions and agent_id in self.sessions[project_id]:
             raise ValueError(f"Agent {agent_id} already exists in project {project_id}")
 
-        # Get agent template
+        # Check M-brain registry first
+        mbrain_config = self.mbrain_registry.get_config(agent_type)
+        if mbrain_config:
+            return await self._create_mbrain_agent(
+                project_id=project_id,
+                agent_id=agent_id,
+                mbrain_config=mbrain_config,
+                template_vars=template_vars,
+                instance_id=instance_id,
+            )
+            
+        # Get traditional agent template
         agent_info = self.agent_registry.get_agent_type(agent_type)
         if not agent_info:
             raise ValueError(f"Unknown agent type: {agent_type}")
@@ -270,6 +342,78 @@ class AgentManager:
             f"Created agent {agent_id} of type {agent_info.agent_type} in project {project_id}"
         )
 
+        return session
+    
+    async def _create_mbrain_agent(
+        self,
+        project_id: str,
+        agent_id: str,
+        mbrain_config: Any,  # MBrainConfig
+        template_vars: dict[str, Any] | None = None,
+        instance_id: str | None = None,
+    ) -> AgentSession:
+        """Create a new M-brain agent."""
+        from mind_swarm.agent.mbrain import MBrainExecutor
+        from mind_swarm.communication.mailbox import make_email_address
+        
+        # Create M-brain executor
+        runtime_paths = self.config.get("runtime_paths", [])
+        executor = MBrainExecutor(
+            mbrain_config=mbrain_config,
+            project_id=project_id,
+            agent_id=agent_id,
+            runtime_paths=runtime_paths,
+            api_key=self.config.get("openrouter_api_key", ""),
+        )
+        
+        # Setup the executor (initializes state, journal, channel, brains)
+        await executor.setup()
+        
+        # Create a minimal session for registry tracking
+        # M-brain agents don't use traditional Agent class
+        metadata = {
+            "email": make_email_address(agent_id, project_id),
+            "agent_type": mbrain_config.id,
+            "is_mbrain": True,
+            "instance_id": instance_id or agent_id,
+            "mbrain_executor": executor,  # Store executor reference
+        }
+        
+        # Create session without traditional Agent
+        session = AgentSession(
+            agent_id=agent_id,
+            agent_type=mbrain_config.id,
+            project_id=project_id,
+            agent=None,  # M-brain doesn't use traditional Agent
+            ai_loop=None,  # M-brain has its own execution
+            context=None,  # M-brain has its own state management
+            state=AgentState.IDLE,
+            metadata=metadata,
+            enhancement=None,
+        )
+        
+        # Register in project sessions
+        if project_id not in self.sessions:
+            self.sessions[project_id] = {}
+        self.sessions[project_id][agent_id] = session
+        
+        # Register mailbox
+        mailbox = get_mailbox()
+        mailbox.register_mailbox(
+            email_address=metadata["email"],
+            agent_id=agent_id,
+            project_id=project_id,
+            metadata={
+                "agent_type": mbrain_config.id,
+                "is_mbrain": True,
+                "created_at": datetime.now(timezone.utc),
+            },
+        )
+        
+        logger.info(
+            f"Created M-brain agent {agent_id} of type {mbrain_config.id} in project {project_id}"
+        )
+        
         return session
 
     async def stop_agent(self, agent_identifier: str) -> None:
@@ -365,6 +509,69 @@ class AgentManager:
         session.state = AgentState.ACTIVE
         await sync_agent_state(session)
 
+        # Check if this is an M-brain agent
+        if session.metadata.get("is_mbrain"):
+            # M-brain agents have their own execution model
+            executor = session.metadata.get("mbrain_executor")
+            if executor:
+                # Check mail just like traditional agents do
+                mailbox = get_mailbox()
+                
+                # Run synchronous check_mail in thread pool to avoid blocking event loop
+                import asyncio
+                loop = asyncio.get_event_loop()
+                messages = await loop.run_in_executor(None, mailbox.check_mail, email_address)
+                
+                if not messages:
+                    logger.warning(f"Wake called but no unread mail for M-brain agent {email_address}")
+                    session.state = AgentState.IDLE
+                    await sync_agent_state(session)
+                    return
+                
+                # Format the mail messages for the M-brain agent
+                # Just like traditional agents get their mail formatted
+                formatted_messages = []
+                for mail in messages[:10]:  # Limit to 10 like traditional agents
+                    message_info = {
+                        "message_id": mail.message_id,
+                        "from": mail.from_address,
+                        "to": mail.to_address,
+                        "subject": mail.subject,
+                        "body": str(mail.body),
+                        "timestamp": mail.timestamp.isoformat() if mail.timestamp else None,
+                        "priority": mail.priority.value if hasattr(mail.priority, 'value') else str(mail.priority),
+                        "in_reply_to": mail.in_reply_to,
+                    }
+                    if mail.metadata:
+                        message_info["metadata"] = mail.metadata
+                    formatted_messages.append(message_info)
+                
+                # Create initial message that includes all the mail
+                import json
+                mail_content = json.dumps({
+                    "type": "mail_batch",
+                    "messages": formatted_messages,
+                    "count": len(messages),
+                    "total_unread": len(messages)
+                }, indent=2)
+                
+                # Process wake with the formatted mail batch
+                try:
+                    result = await executor.process_wake_with_mail(mail_content)
+                    logger.info(f"M-brain agent {email_address} processed {len(messages)} messages")
+                    
+                    # M-brain agents handle their own replies through tools
+                    # No need to send replies here
+                    
+                except Exception as e:
+                    logger.error(f"M-brain agent {email_address} failed to process mail: {e}", exc_info=True)
+                
+                # Return to idle state
+                session.state = AgentState.IDLE
+                await sync_agent_state(session)
+            return
+            
+        # Traditional agent wake process
         # Agent will log its own awakening
         if hasattr(session.agent, "log_awakening"):
             session.agent.log_awakening("Woken by mail")

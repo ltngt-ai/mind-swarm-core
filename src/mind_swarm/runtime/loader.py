@@ -177,6 +177,7 @@ class RuntimeLoader:
         loaded = {}
         discovered = self.discover_runtime_data()
 
+        # Load traditional agent types
         for agent_type_data in discovered["agent_types"]:
             try:
                 # For agent types, use agent_type as the ID, or derive from filename
@@ -224,11 +225,15 @@ class RuntimeLoader:
                     )
 
             except Exception as e:
+                agent_type_id = agent_type_data.get("agent_type", agent_type_data.get("_source_path", "unknown"))
                 logger.error(
-                    "Failed to load agent type",
-                    agent_type_data=agent_type_data,
+                    f"Failed to load agent type '{agent_type_id}': {str(e)}",
+                    agent_type_id=agent_type_id,
+                    source_path=agent_type_data.get("_source_path"),
                     error=str(e),
                 )
+                # Re-raise to preserve the error
+                raise
 
         logger.info(
             "Agent type loading complete",
