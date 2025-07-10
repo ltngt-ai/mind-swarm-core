@@ -31,7 +31,16 @@ class Task:
     created_at: datetime = field(default_factory=datetime.now)
     updated_at: datetime = field(default_factory=datetime.now)
 
-    # Execution hints from knowledge brain
+    # FULL information package from knowledge brain
+    curated_context: dict[str, Any] = field(default_factory=dict)
+    expanded_knowledge: str = ""
+    relevant_memory: dict[str, Any] = field(default_factory=dict)
+
+    # Execution plan from knowledge brain
+    operation_steps: list[dict[str, Any]] = field(default_factory=list)
+    execution_hints: dict[str, Any] = field(default_factory=dict)
+
+    # Tools and parameters identified by knowledge brain
     suggested_tools: list[str] = field(default_factory=list)
     required_parameters: dict[str, Any] = field(default_factory=dict)
 
@@ -73,12 +82,22 @@ class TaskList:
     def add_task(
         self,
         description: str,
+        curated_context: dict[str, Any] | None = None,
+        expanded_knowledge: str = "",
+        relevant_memory: dict[str, Any] | None = None,
+        operation_steps: list[dict[str, Any]] | None = None,
+        execution_hints: dict[str, Any] | None = None,
         suggested_tools: list[str] | None = None,
         required_parameters: dict[str, Any] | None = None,
     ) -> Task:
-        """Add a new task to the list."""
+        """Add a new task to the list with full knowledge brain context."""
         task = Task(
             description=description,
+            curated_context=curated_context or {},
+            expanded_knowledge=expanded_knowledge,
+            relevant_memory=relevant_memory or {},
+            operation_steps=operation_steps or [],
+            execution_hints=execution_hints or {},
             suggested_tools=suggested_tools or [],
             required_parameters=required_parameters or {},
         )
