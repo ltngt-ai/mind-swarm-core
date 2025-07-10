@@ -505,10 +505,6 @@ class MBrainExecutor:
         self.current_brain = self.mbrain_config.starting_brain
         self.state.current_brain = self.current_brain
 
-        # Update wake context but preserve conversation continuity
-        self.state.task.original_message = mail_content
-        self.state.task.task_status = "processing_mail"
-
         # Log awakening to narrative
         self.narrative_logger.log_agent_awakening("M-brain agent woken by mail")
 
@@ -534,10 +530,6 @@ class MBrainExecutor:
         except (json.JSONDecodeError, KeyError, AttributeError) as e:
             logger.warning(f"Failed to parse mail JSON: {e}")
             self.narrative_logger.log_mail_received(1, "Raw mail content")
-
-        # Initialize processing state
-        self.state.task.original_message = mail_content
-        self.state.task.task_status = "processing_mail"
 
         # Log wake event
         if self.journal:
@@ -588,7 +580,7 @@ class MBrainExecutor:
                 self.narrative_logger.log_agent_monologue(
                     f"✅ {self.current_brain} brain completed mail processing"
                 )
-                self.state.task.task_status = "mail_processed"
+                # The final response from the brain
                 self.state.execution.final_response = response
                 break
 
@@ -598,7 +590,7 @@ class MBrainExecutor:
                     decision_context = {
                         "response": response,
                         "current_brain": self.current_brain,
-                        "task_status": self.state.task.task_status,
+                        "task_summary": self.state.task_list.get_summary(),
                     }
                     next_brain = self._get_next_brain(decision_context)
 
@@ -632,11 +624,11 @@ class MBrainExecutor:
 
         if transitions >= max_transitions:
             logger.warning(f"Max transitions ({max_transitions}) reached")
-            self.state.task.task_status = "max_transitions_reached"
 
         # Log completion to narrative
+        task_summary = self.state.task_list.get_summary()
         self.narrative_logger.log_completion(
-            self.state.task.task_status, len(self.state.transitions)
+            f"Tasks: {task_summary}", len(self.state.transitions)
         )
 
         # Log task completion
@@ -646,7 +638,7 @@ class MBrainExecutor:
                 state_type="task",
                 change_description="Task completed",
                 new_value={
-                    "status": self.state.task.task_status,
+                    "task_summary": self.state.task_list.get_summary(),
                     "final_response": self.state.execution.final_response,
                     "transitions": len(self.state.transitions),
                 },
@@ -657,7 +649,7 @@ class MBrainExecutor:
 
         # Return execution summary
         return {
-            "status": self.state.task.task_status,
+            "task_summary": self.state.task_list.get_summary(),
             "response": self.state.execution.final_response,
             "transitions": len(self.state.transitions),
             "tools_executed": len(self.state.execution.tools_executed),

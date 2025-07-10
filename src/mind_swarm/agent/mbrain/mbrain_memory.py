@@ -177,7 +177,7 @@ class MBrainMemoryCurator:
 
     def curate_for_knowledge_brain(
         self,
-        task: str,
+        context: str,
         mail_content: dict[str, Any],
         static_memory: dict[str, Any],
         mbrain_state: Any,
@@ -188,16 +188,16 @@ class MBrainMemoryCurator:
         curated = CuratedMemory()
 
         # 1. Add critical information
-        self._add_critical_items(curated, task, mail_content, budget)
+        self._add_critical_items(curated, context, mail_content, budget)
 
         # 2. Add relevant knowledge from static memory
-        self._add_static_knowledge(curated, static_memory, task, budget)
+        self._add_static_knowledge(curated, static_memory, context, budget)
 
         # 3. Add working memory context
         self._add_working_memory(curated, mbrain_state, budget)
 
         # 4. Add relevant historical context if space permits
-        self._add_historical_context(curated, task, budget)
+        self._add_historical_context(curated, context, budget)
 
         # 5. Generate synopsis if needed
         if curated.total_tokens > budget.user_tokens * 0.8:
@@ -207,7 +207,7 @@ class MBrainMemoryCurator:
 
     def curate_for_doer_brain(
         self,
-        task: str,
+        context: str,
         knowledge_insights: dict[str, Any],
         static_memory: dict[str, Any],
         mbrain_state: Any,
@@ -258,14 +258,18 @@ class MBrainMemoryCurator:
     def _add_critical_items(
         self,
         curated: CuratedMemory,
-        task: str,
+        context: str,
         mail_content: dict[str, Any],
         budget: MemoryBudget,
     ) -> None:
-        """Add critical items like task and mail content."""
-        # Task description
+        """Add critical items like context and mail content."""
+        # Context description
         self._add_memory_item(
-            curated, f"## Task\n{task}", MemoryPriority.CRITICAL, "task", budget
+            curated,
+            f"## Context\n{context}",
+            MemoryPriority.CRITICAL,
+            "context",
+            budget,
         )
 
         # Mail content
@@ -339,7 +343,7 @@ class MBrainMemoryCurator:
         self,
         curated: CuratedMemory,
         static_memory: dict[str, Any],
-        task: str,
+        context: str,
         budget: MemoryBudget,
     ) -> None:
         """Add relevant static knowledge."""
@@ -444,7 +448,7 @@ class MBrainMemoryCurator:
             )
 
     def _add_historical_context(
-        self, curated: CuratedMemory, task: str, budget: MemoryBudget
+        self, curated: CuratedMemory, context: str, budget: MemoryBudget
     ) -> None:
         """Add relevant historical context if space permits."""
         # Check if we have hierarchical memory
@@ -528,8 +532,10 @@ class HierarchicalMemoryIntegration:
     def sync_with_mbrain_state(self, mbrain_state: Any) -> None:
         """Sync hierarchical memory with current M-brain state."""
         # Update working memory from M-brain state
-        if hasattr(mbrain_state, "task") and mbrain_state.task.task_description:
-            self.memory.working.set_task(mbrain_state.task.task_description)
+        if hasattr(mbrain_state, "task_list"):
+            # Create a summary of current tasks
+            task_summary = mbrain_state.task_list.to_context_string()
+            self.memory.working.set_task(task_summary)
 
         # Sync knowledge exploration
         if hasattr(mbrain_state, "knowledge"):
@@ -551,7 +557,9 @@ class HierarchicalMemoryIntegration:
                     error=tool_exec.get("error"),
                 )
 
-    def extract_historical_context(self, task: str, limit: int = 5) -> list[MemoryItem]:
+    def extract_historical_context(
+        self, context: str, limit: int = 5
+    ) -> list[MemoryItem]:
         """Extract relevant historical context as memory items."""
         items = []
 
@@ -577,7 +585,7 @@ class HierarchicalMemoryIntegration:
                     )
                 )
 
-        # Get recent events related to task
+        # Get recent events related to context
         recent_events = self.memory.events.get_recent_events(limit=limit)
         if recent_events:
             event_lines = ["## Recent History"]

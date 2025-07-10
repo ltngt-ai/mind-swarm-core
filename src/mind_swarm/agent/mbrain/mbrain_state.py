@@ -17,20 +17,11 @@ from mind_swarm.agent.mbrain.mbrain_memory import (
     MemoryItem,
     MemoryPriority,
 )
+from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass
-class TaskState:
-    """State related to the current task."""
-
-    original_message: str = ""
-    task_description: str = ""
-    task_status: str = "new"  # new, in_progress, complete
-    task_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -105,7 +96,7 @@ class MBrainState:
             model_name: The AI model being used (for context size lookup)
             context_length: Override context length if known
         """
-        self.task = TaskState()
+        self.task_list = TaskList()
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
         self.shared = SharedMemory()
@@ -147,11 +138,11 @@ class MBrainState:
         """Get a focused view of state for a specific brain.
 
         Different brains see different aspects of the state:
-        - Knowledge brain: task, knowledge, shared
-        - Doer brain: task, execution, shared, relevant knowledge
+        - Knowledge brain: task_list, knowledge, shared
+        - Doer brain: task_list, execution, shared, relevant knowledge
         """
         view = {
-            "task": self.task,
+            "task_list": self.task_list,
             "shared": self.shared,
             "current_brain": self.current_brain,
         }
@@ -225,7 +216,7 @@ class MBrainState:
     def curate_memory_for_brain(
         self,
         brain_role: str,
-        task: str,
+        context: str,
         mail_content: dict[str, Any] | None = None,
         static_memory: dict[str, Any] | None = None,
         include_historical: bool = True,
@@ -240,9 +231,9 @@ class MBrainState:
         self.memory_curator.hierarchical_memory = self.hierarchical_integration.memory
 
         if brain_role == "knowledge":
-            # Knowledge brain needs task, mail, and static knowledge
+            # Knowledge brain needs context, mail, and static knowledge
             curated = self.memory_curator.curate_for_knowledge_brain(
-                task=task,
+                context=context,
                 mail_content=mail_content or {},
                 static_memory=static_memory,
                 mbrain_state=self,
@@ -252,7 +243,7 @@ class MBrainState:
             # Doer brain needs actionable knowledge and execution context
             knowledge_insights = self.knowledge.relevant_knowledge
             curated = self.memory_curator.curate_for_doer_brain(
-                task=task,
+                context=context,
                 knowledge_insights=knowledge_insights,
                 static_memory=static_memory,
                 mbrain_state=self,
@@ -263,10 +254,10 @@ class MBrainState:
             curated = CuratedMemory()
             curated.add_item(
                 MemoryItem(
-                    content=f"Task: {task}",
+                    content=f"Context: {context}",
                     priority=MemoryPriority.CRITICAL,
-                    source="task",
-                    token_count=self.memory_curator.token_counter.count_tokens(task),
+                    source="context",
+                    token_count=self.memory_curator.token_counter.count_tokens(context),
                 )
             )
 
@@ -277,7 +268,7 @@ class MBrainState:
             < self.memory_budget.user_tokens * 0.9  # 90% threshold to leave space
         ):
             historical_items = self.hierarchical_integration.extract_historical_context(
-                task, limit=3
+                context, limit=3
             )
             for item in historical_items:
                 if (
@@ -340,10 +331,11 @@ class MBrainState:
         artifacts: list[str] | None = None,
     ) -> str:
         """Log a brain execution to hierarchical memory."""
-        task = self.task.task_description or "Unknown task"
+        # Create a summary of current tasks
+        task_summary = self.task_list.to_context_string()
         return self.hierarchical_integration.log_brain_execution(
             brain_name=brain_name,
-            task=task,
+            task=task_summary,
             result=result,
             success=success,
             artifacts=artifacts,

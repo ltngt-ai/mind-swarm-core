@@ -7,8 +7,8 @@ from mind_swarm.agent.mbrain.mbrain_state import (
     KnowledgeState,
     MBrainState,
     SharedMemory,
-    TaskState,
 )
+from mind_swarm.agent.mbrain.mbrain_task_list import TaskList, TaskStatus
 
 
 class TestSharedMemory:
@@ -52,7 +52,7 @@ class TestMBrainState:
         """Test state initialization."""
         state = MBrainState()
 
-        assert isinstance(state.task, TaskState)
+        assert isinstance(state.task_list, TaskList)
         assert isinstance(state.knowledge, KnowledgeState)
         assert isinstance(state.execution, ExecutionState)
         assert isinstance(state.shared, SharedMemory)
@@ -66,7 +66,7 @@ class TestMBrainState:
 
         view = state.get_brain_view("knowledge")
 
-        assert "task" in view
+        assert "task_list" in view
         assert "shared" in view
         assert "knowledge" in view
         assert "working_memory" in view
@@ -78,7 +78,7 @@ class TestMBrainState:
 
         view = state.get_brain_view("doer")
 
-        assert "task" in view
+        assert "task_list" in view
         assert "shared" in view
         assert "execution" in view
         assert "relevant_knowledge" in view
