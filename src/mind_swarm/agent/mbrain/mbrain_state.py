@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
 from mind_swarm.agent.mbrain.mbrain_memory import (
     CuratedMemory,
     HierarchicalMemoryIntegration,
@@ -93,8 +94,17 @@ class MBrainState:
         self,
         memory_curator: MBrainMemoryCurator | None = None,
         hierarchical_memory: HierarchicalMemory | None = None,
+        model_name: str | None = None,
+        context_length: int | None = None,
     ) -> None:
-        """Initialize M-Brain state with optional memory systems."""
+        """Initialize M-Brain state with optional memory systems.
+
+        Args:
+            memory_curator: Optional memory curator instance
+            hierarchical_memory: Optional hierarchical memory instance
+            model_name: The AI model being used (for context size lookup)
+            context_length: Override context length if known
+        """
         self.task = TaskState()
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
@@ -109,10 +119,24 @@ class MBrainState:
         # Current brain
         self.current_brain: str | None = None
 
-        # Memory management
+        # Determine context size from model or use override
+        if context_length:
+            total_context = context_length
+        elif model_name:
+            from mind_swarm.ai_models.model_capabilities import get_model_context_length
+
+            total_context = get_model_context_length(model_name)
+        else:
+            total_context = DEFAULT_CONTEXT_LENGTH  # Default fallback
+
+        # Store model info for logging
+        self.model_name = model_name
+        self.context_length = total_context
+
+        # Memory management with model-specific context size
         self.memory_curator = memory_curator or MBrainMemoryCurator()
         self.curated_memories: dict[str, CuratedMemory] = {}
-        self.memory_budget = MemoryBudget()
+        self.memory_budget = MemoryBudget(total_context_tokens=total_context)
 
         # Hierarchical memory integration
         self.hierarchical_integration = HierarchicalMemoryIntegration(

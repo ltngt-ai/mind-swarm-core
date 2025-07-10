@@ -98,6 +98,10 @@ class MBrainNarrativeLogger:
         """Log what the agent is thinking."""
         self._write_line(f"💭 {thought}", "THINK")
 
+    def log_info(self, info: str) -> None:
+        """Log informational messages."""
+        self._write_line(info, "INFO")
+
     def log_brain_activation(
         self, brain_name: str, transition: int, max_transitions: int
     ) -> None:
