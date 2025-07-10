@@ -353,9 +353,43 @@ class MBrainMemoryCurator:
         budget: MemoryBudget,
     ) -> None:
         """Add tool context for execution."""
-        # This would be enhanced to only show relevant tools
-        # based on the task requirements
-        pass
+        # Get available tools from static memory
+        available_tools = static_memory.get("available_tools", {})
+        if not available_tools:
+            return
+        # Build tool descriptions
+        tool_lines = ["## Available Tools"]
+        for tool_name, tool_info in available_tools.items():
+            if isinstance(tool_info, dict):
+                description = tool_info.get("description", "No description available")
+                tool_lines.append(f"- **{tool_name}**: {description}")
+
+                # Add parameter info if available
+                params_schema = tool_info.get("parameters_schema", {})
+                if params_schema and "properties" in params_schema:
+                    required = params_schema.get("required", [])
+                    param_info = []
+                    for param, schema in params_schema["properties"].items():
+                        param_desc = schema.get("description", "")
+                        is_required = " (required)" if param in required else ""
+                        param_info.append(f"  - {param}{is_required}: {param_desc}")
+                    if param_info:
+                        tool_lines.extend(param_info[:3])  # Limit to first 3 params
+                        if len(param_info) > 3:
+                            tool_lines.append(
+                                f"  - ... and {len(param_info) - 3} more parameters"
+                            )
+
+        # Add the tool context as supplemental information
+        if len(tool_lines) > 1:  # More than just the header
+            tool_text = "\n".join(tool_lines)
+            self._add_memory_item(
+                curated,
+                tool_text,
+                MemoryPriority.SUPPLEMENTAL,
+                "tool_context",
+                budget,
+            )
 
     def _add_historical_context(
         self, curated: CuratedMemory, task: str, budget: MemoryBudget

@@ -242,14 +242,15 @@ class MBrainState:
                     content=f"Task: {task}",
                     priority=MemoryPriority.CRITICAL,
                     source="task",
-                    token_count=len(task.split()),  # Simple approximation
+                    token_count=self.memory_curator.token_counter.count_tokens(task),
                 )
             )
 
         # Add historical context if requested and space permits
         if (
             include_historical
-            and curated.total_tokens < self.memory_budget.user_tokens * 0.9
+            and curated.total_tokens
+            < self.memory_budget.user_tokens * 0.9  # 90% threshold to leave space
         ):
             historical_items = self.hierarchical_integration.extract_historical_context(
                 task, limit=3
