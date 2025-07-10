@@ -135,6 +135,21 @@ class TaskList:
             task for task in self.tasks.values() if task.status == TaskStatus.COMPLETED
         ]
 
+    def remove_task(self, task_id: str) -> bool:
+        """Remove a task by ID.
+
+        Args:
+            task_id: The ID of the task to remove
+
+        Returns:
+            True if task was removed, False if not found
+        """
+        if task_id in self.tasks:
+            del self.tasks[task_id]
+            self._task_order.remove(task_id)
+            return True
+        return False
+
     def clear_completed(self) -> None:
         """Remove completed tasks from the list."""
         completed_ids = [
