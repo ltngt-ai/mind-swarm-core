@@ -45,19 +45,70 @@ class MemoryItem:
 
 @dataclass
 class MemoryBudget:
-    """Token budget allocation for different memory types."""
+    """Token budget allocation using percentages for model flexibility."""
 
-    total_tokens: int = 8000  # Default context size
-    system_tokens: int = 2000  # Reserved for system prompts
-    critical_tokens: int = 2000  # Reserved for critical items
-    important_tokens: int = 2000  # Reserved for important items
-    supplemental_tokens: int = 1500  # For supplemental items
-    archival_tokens: int = 500  # For archival items
+    # Percentage allocations (must sum to 100%)
+    system_percent: float = 25.0  # Reserved for system prompts
+    critical_percent: float = 25.0  # Reserved for critical items
+    important_percent: float = 25.0  # Reserved for important items
+    supplemental_percent: float = 18.75  # For supplemental items
+    archival_percent: float = 6.25  # For archival items
+
+    # Total context window size (can be overridden per model)
+    total_context_tokens: int = 8000  # Default 8k context
+
+    def __post_init__(self) -> None:
+        """Validate percentage allocations."""
+        total = (
+            self.system_percent
+            + self.critical_percent
+            + self.important_percent
+            + self.supplemental_percent
+            + self.archival_percent
+        )
+        if abs(total - 100.0) > 0.01:
+            logger.warning(f"Memory budget percentages sum to {total}%, not 100%")
+
+    @property
+    def system_tokens(self) -> int:
+        """Calculate system token allocation."""
+        return int(self.total_context_tokens * (self.system_percent / 100))
+
+    @property
+    def critical_tokens(self) -> int:
+        """Calculate critical token allocation."""
+        return int(self.total_context_tokens * (self.critical_percent / 100))
+
+    @property
+    def important_tokens(self) -> int:
+        """Calculate important token allocation."""
+        return int(self.total_context_tokens * (self.important_percent / 100))
+
+    @property
+    def supplemental_tokens(self) -> int:
+        """Calculate supplemental token allocation."""
+        return int(self.total_context_tokens * (self.supplemental_percent / 100))
+
+    @property
+    def archival_tokens(self) -> int:
+        """Calculate archival token allocation."""
+        return int(self.total_context_tokens * (self.archival_percent / 100))
 
     @property
     def user_tokens(self) -> int:
         """Total tokens available for user memory."""
-        return self.total_tokens - self.system_tokens
+        return self.total_context_tokens - self.system_tokens
+
+    def with_context_size(self, context_tokens: int) -> "MemoryBudget":
+        """Create a new budget with different context window size."""
+        return MemoryBudget(
+            system_percent=self.system_percent,
+            critical_percent=self.critical_percent,
+            important_percent=self.important_percent,
+            supplemental_percent=self.supplemental_percent,
+            archival_percent=self.archival_percent,
+            total_context_tokens=context_tokens,
+        )
 
 
 @dataclass

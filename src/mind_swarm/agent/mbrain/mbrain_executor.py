@@ -167,9 +167,18 @@ class MBrainExecutor:
         # Create memory curator
         memory_curator = MBrainMemoryCurator(hierarchical_memory)
 
-        # Initialize state with memory systems
+        # Get default model from config for context size
+        default_model = (
+            self.mbrain_config.default_ai_config.get("model")
+            if self.mbrain_config.default_ai_config
+            else None
+        )
+
+        # Initialize state with memory systems and model info
         self.state = MBrainState(
-            memory_curator=memory_curator, hierarchical_memory=hierarchical_memory
+            memory_curator=memory_curator,
+            hierarchical_memory=hierarchical_memory,
+            model_name=default_model,
         )
 
         # Initialize journal
@@ -187,10 +196,8 @@ class MBrainExecutor:
 
         # Log expanded static memory
         if self.narrative_logger:
-            self.narrative_logger.log_agent_monologue("")
-            self.narrative_logger.log_agent_monologue(
-                "📚 Brain Static Memory (after expansion):"
-            )
+            self.narrative_logger.log_info("")
+            self.narrative_logger.log_info("📚 Brain Static Memory (after expansion):")
             for brain_name, brain_context in self.brains.items():
                 brain_config = self.mbrain_config.brains[brain_name]
                 static_memory = brain_config.get("static_memory", {})
@@ -199,17 +206,15 @@ class MBrainExecutor:
                 if hasattr(brain_context.pipeline, "static_memory"):
                     static_memory = brain_context.pipeline.static_memory
 
-                self.narrative_logger.log_agent_monologue(f"   [{brain_name}]:")
+                self.narrative_logger.log_info(f"   [{brain_name}]:")
                 for key, value in static_memory.items():
                     if isinstance(value, list):
-                        self.narrative_logger.log_agent_monologue(
+                        self.narrative_logger.log_info(
                             f"      {key}: {', '.join(value)}"
                         )
                     else:
-                        self.narrative_logger.log_agent_monologue(
-                            f"      {key}: {value}"
-                        )
-            self.narrative_logger.log_agent_monologue("")
+                        self.narrative_logger.log_info(f"      {key}: {value}")
+            self.narrative_logger.log_info("")
 
         logger.info(
             f"M-brain executor setup complete with {len(self.brains)} brains, "
@@ -249,41 +254,63 @@ class MBrainExecutor:
 
         # Log brain configuration summary
         if self.narrative_logger:
-            self.narrative_logger.log_agent_monologue("🧠 M-Brain Configuration:")
-            self.narrative_logger.log_agent_monologue(
+            self.narrative_logger.log_info("🧠 M-Brain Configuration:")
+            self.narrative_logger.log_info(
                 f"   Starting brain: {self.mbrain_config.starting_brain}"
             )
-            self.narrative_logger.log_agent_monologue("")
+
+            # Log model configuration and memory budget
+            if self.state and self.state.model_name:
+                self.narrative_logger.log_info("")
+                self.narrative_logger.log_info("🤖 Model Configuration:")
+                self.narrative_logger.log_info(f"   Model: {self.state.model_name}")
+                self.narrative_logger.log_info(
+                    f"   Context Length: {self.state.context_length:,} tokens"
+                )
+                self.narrative_logger.log_info("")
+                self.narrative_logger.log_info("💾 Memory Budget (Percentages):")
+                budget = self.state.memory_budget
+                self.narrative_logger.log_info(
+                    f"   System: {budget.system_percent}% ({budget.system_tokens:,} tokens)"
+                )
+                self.narrative_logger.log_info(
+                    f"   Critical: {budget.critical_percent}% ({budget.critical_tokens:,} tokens)"
+                )
+                self.narrative_logger.log_info(
+                    f"   Important: {budget.important_percent}% ({budget.important_tokens:,} tokens)"
+                )
+                self.narrative_logger.log_info(
+                    f"   Supplemental: {budget.supplemental_percent}% ({budget.supplemental_tokens:,} tokens)"
+                )
+                self.narrative_logger.log_info(
+                    f"   Archival: {budget.archival_percent}% ({budget.archival_tokens:,} tokens)"
+                )
+
+            self.narrative_logger.log_info("")
 
             # Log static memory for each brain (before expansion)
-            self.narrative_logger.log_agent_monologue(
-                "📚 Brain Static Memory (before expansion):"
-            )
+            self.narrative_logger.log_info("📚 Brain Static Memory (before expansion):")
             for brain_name, brain_config in self.mbrain_config.brains.items():
                 static_memory = brain_config.get("static_memory", {})
-                self.narrative_logger.log_agent_monologue(f"   [{brain_name}]:")
+                self.narrative_logger.log_info(f"   [{brain_name}]:")
                 for key, value in static_memory.items():
                     if isinstance(value, list):
-                        self.narrative_logger.log_agent_monologue(
+                        self.narrative_logger.log_info(
                             f"      {key}: {', '.join(value)}"
                         )
                     else:
-                        self.narrative_logger.log_agent_monologue(
-                            f"      {key}: {value}"
-                        )
-            self.narrative_logger.log_agent_monologue("")
+                        self.narrative_logger.log_info(f"      {key}: {value}")
+            self.narrative_logger.log_info("")
 
             # Log brain tools summary
-            self.narrative_logger.log_agent_monologue("🔧 Brain Tools Summary:")
+            self.narrative_logger.log_info("🔧 Brain Tools Summary:")
             for brain_name, tools in all_brain_tools.items():
                 tool_names = list(tools.keys())
-                self.narrative_logger.log_agent_monologue(
+                self.narrative_logger.log_info(
                     f"   {brain_name}: {len(tools)} tools - {', '.join(tool_names[:5])}"
                     + (" ..." if len(tool_names) > 5 else "")
                 )
-            self.narrative_logger.log_agent_monologue(
-                ""
-            )  # Add blank line for readability
+            self.narrative_logger.log_info("")  # Add blank line for readability
 
         # Second pass: create brain contexts with knowledge of all tools
         for brain_name, brain_config in self.mbrain_config.brains.items():
@@ -373,7 +400,7 @@ class MBrainExecutor:
                     # Log available packs
                     if self.narrative_logger:
                         available_packs = knowledge_service.list_pack_ids()
-                        self.narrative_logger.log_agent_monologue(
+                        self.narrative_logger.log_info(
                             f"   Available knowledge packs: {len(available_packs)} - {', '.join(available_packs[:5])}"
                         )
 
@@ -386,7 +413,7 @@ class MBrainExecutor:
                             expanded_knowledge.append(content)
                         else:
                             if self.narrative_logger:
-                                self.narrative_logger.log_agent_monologue(
+                                self.narrative_logger.log_info(
                                     f"   ⚠️ Knowledge pack '{pack_id}' not found in registry"
                                 )
 
@@ -396,12 +423,12 @@ class MBrainExecutor:
                             expanded_knowledge
                         )
                         if self.narrative_logger:
-                            self.narrative_logger.log_agent_monologue(
+                            self.narrative_logger.log_info(
                                 f"   ✓ Loaded {len(expanded_knowledge)} knowledge packs for {brain_name}"
                             )
                 except Exception as e:
                     if self.narrative_logger:
-                        self.narrative_logger.log_agent_monologue(
+                        self.narrative_logger.log_info(
                             f"   ⚠️ Failed to load knowledge packs: {str(e)}"
                         )
 
@@ -450,7 +477,7 @@ class MBrainExecutor:
 
             # Log final tool count to narrative
             if self.narrative_logger:
-                self.narrative_logger.log_agent_monologue(
+                self.narrative_logger.log_info(
                     f"   Total tools loaded for {brain_name}: {len(brain_tools)}"
                 )
 
