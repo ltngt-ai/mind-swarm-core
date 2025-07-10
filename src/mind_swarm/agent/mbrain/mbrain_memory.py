@@ -11,6 +11,7 @@ from typing import Any
 
 from tiktoken import encoding_for_model
 
+from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
 from mind_swarm.agent.memory.hierarchical_memory import (
     EventType,
     FeatureStatus,
@@ -55,7 +56,7 @@ class MemoryBudget:
     archival_percent: float = 6.25  # For archival items
 
     # Total context window size (can be overridden per model)
-    total_context_tokens: int = 8000  # Default 8k context
+    total_context_tokens: int = DEFAULT_CONTEXT_LENGTH  # Default 8k context
 
     def __post_init__(self) -> None:
         """Validate percentage allocations."""

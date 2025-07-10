@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
 from mind_swarm.agent.mbrain.mbrain_memory import (
     CuratedMemory,
     HierarchicalMemoryIntegration,
@@ -126,7 +127,7 @@ class MBrainState:
 
             total_context = get_model_context_length(model_name)
         else:
-            total_context = 8000  # Default fallback
+            total_context = DEFAULT_CONTEXT_LENGTH  # Default fallback
 
         # Store model info for logging
         self.model_name = model_name
