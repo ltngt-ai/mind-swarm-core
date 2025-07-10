@@ -225,7 +225,9 @@ class RuntimeLoader:
                     )
 
             except Exception as e:
-                agent_type_id = agent_type_data.get("agent_type", agent_type_data.get("_source_path", "unknown"))
+                agent_type_id = agent_type_data.get(
+                    "agent_type", agent_type_data.get("_source_path", "unknown")
+                )
                 logger.error(
                     f"Failed to load agent type '{agent_type_id}': {str(e)}",
                     agent_type_id=agent_type_id,

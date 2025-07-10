@@ -111,9 +111,10 @@ class Mind_SwarmServer:
         # Initialize and register training data service
         training_service = get_training_data_service()
         registry.register(TrainingDataService, training_service)
-        
+
         # Initialize and register knowledge pack service
         from mind_swarm.services.knowledge_pack_service import KnowledgePackService
+
         knowledge_service = KnowledgePackService()
         # The service automatically loads runtime packs from mind-swarm-runtime/knowledge
         # TODO: Fix singleton pattern issue - see https://github.com/ltngt-ai/mind-swarm-core/issues/64

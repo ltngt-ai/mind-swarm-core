@@ -98,39 +98,43 @@ class ErrorEntry(JournalEntry):
 class MBrainJournal:
     """Structured journal for M-brain execution."""
 
-    def __init__(self, project_id: str, agent_id: str, journal_dir: Optional[Path] = None):
+    def __init__(
+        self, project_id: str, agent_id: str, journal_dir: Optional[Path] = None
+    ):
         """Initialize the journal."""
         self.project_id = project_id
         self.agent_id = agent_id
         self.entries: list[JournalEntry] = []
-        
+
         # Set journal directory
         if journal_dir:
             self.journal_dir = journal_dir
         else:
             self.journal_dir = Path.home() / ".mind-swarm" / "journals"
-        
+
         self.journal_dir.mkdir(parents=True, exist_ok=True)
-        
+
         # Create session file
         self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.journal_file = (
             self.journal_dir / f"{project_id}_{agent_id}_{self.session_id}.journal"
         )
-        
+
         logger.info(f"M-Brain journal initialized: {self.journal_file}")
 
     def add_entry(self, entry: JournalEntry) -> None:
         """Add an entry to the journal."""
         self.entries.append(entry)
-        
+
         # Write to file immediately
         self._append_to_file(entry)
-        
+
         # Also log for debugging
         logger.debug(f"Journal entry: {entry.entry_type} - {entry}")
 
-    def brain_activated(self, brain_name: str, message: str, context: dict[str, Any] = None) -> None:
+    def brain_activated(
+        self, brain_name: str, message: str, context: dict[str, Any] = None
+    ) -> None:
         """Record brain activation."""
         entry = BrainActivation(
             brain_name=brain_name,
@@ -244,7 +248,7 @@ class MBrainJournal:
         tool_executions = self.get_entries_by_type("tool_execution")
         brain_decisions = self.get_entries_by_type("brain_decision")
         errors = self.get_entries_by_type("error")
-        
+
         # Calculate tool stats
         tool_stats = {}
         for entry in tool_executions:
@@ -256,14 +260,14 @@ class MBrainJournal:
                 tool_stats[tool_name]["success"] += 1
             else:
                 tool_stats[tool_name]["failed"] += 1
-        
+
         # Get brain activation sequence
         brain_sequence = []
         for entry in self.entries:
             if entry.entry_type == "brain_activation" and entry.brain_name:
                 if not brain_sequence or brain_sequence[-1] != entry.brain_name:
                     brain_sequence.append(entry.brain_name)
-        
+
         return {
             "session_id": self.session_id,
             "total_entries": len(self.entries),
@@ -272,8 +276,12 @@ class MBrainJournal:
             "total_tools_executed": len(tool_executions),
             "total_decisions": len(brain_decisions),
             "total_errors": len(errors),
-            "start_time": self.entries[0].timestamp.isoformat() if self.entries else None,
-            "end_time": self.entries[-1].timestamp.isoformat() if self.entries else None,
+            "start_time": self.entries[0].timestamp.isoformat()
+            if self.entries
+            else None,
+            "end_time": self.entries[-1].timestamp.isoformat()
+            if self.entries
+            else None,
         }
 
     def _append_to_file(self, entry: JournalEntry) -> None:
@@ -289,7 +297,7 @@ class MBrainJournal:
         """Save execution summary to a separate file."""
         summary = self.get_execution_summary()
         summary_file = self.journal_file.with_suffix(".summary.json")
-        
+
         try:
             with open(summary_file, "w") as f:
                 json.dump(summary, f, indent=2)
