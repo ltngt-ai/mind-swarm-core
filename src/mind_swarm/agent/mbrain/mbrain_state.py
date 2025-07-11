@@ -491,16 +491,24 @@ class MBrainState:
             # Get recent messages (both read and unread)
             all_messages = []
 
-            # Get unread messages
+            # Get unread messages first (these are most important)
             unread = mailbox.check_mail(self.agent_email)
             if unread:
                 all_messages.extend(
                     [(msg, False) for msg in unread]
                 )  # (message, is_read)
 
-            # Get read messages (this might need a new mailbox method)
-            # For now, we'll work with what we have
-            # TODO: Add get_recent_messages() to mailbox
+            # Get recent read messages
+            recent_read = mailbox.get_recent_messages(
+                self.agent_email,
+                limit=limit - len(unread),  # Fill up to limit with read messages
+                include_read=True,
+                include_unread=False,  # We already got unread above
+            )
+            if recent_read:
+                all_messages.extend(
+                    [(msg, True) for msg in recent_read]
+                )  # (message, is_read)
 
             return self._format_messages_for_ai(all_messages, format)
 
@@ -527,22 +535,33 @@ class MBrainState:
 
         for msg, is_read in messages:
             try:
-                # Extract message details
-                from_addr = (
-                    msg.get("from", "unknown") if hasattr(msg, "get") else "unknown"
-                )
-                subject = (
-                    msg.get("subject", "no subject") if hasattr(msg, "get") else ""
-                )
-                body = msg.get("body", "") if hasattr(msg, "get") else str(msg)
-                timestamp = msg.get("timestamp", "") if hasattr(msg, "get") else ""
+                # Extract message details - handle Mail dataclass objects
+                if hasattr(msg, "from_address"):  # It's a Mail dataclass
+                    from_addr = msg.from_address
+                    subject = msg.subject
+                    body = msg.body
+                    timestamp = (
+                        msg.timestamp.isoformat()
+                        if hasattr(msg.timestamp, "isoformat")
+                        else str(msg.timestamp)
+                    )
+                elif hasattr(msg, "get"):  # It's a dict
+                    from_addr = msg.get("from", "unknown")
+                    subject = msg.get("subject", "no subject")
+                    body = msg.get("body", "")
+                    timestamp = msg.get("timestamp", "")
+                else:  # Unknown format
+                    from_addr = "unknown"
+                    subject = "unknown format"
+                    body = str(msg)
+                    timestamp = ""
 
                 if format == "simple":
-                    # Concise format for DSPy modules
+                    # Concise format for DSPy modules - but show full body for context
                     status = "[READ]" if is_read else "[UNREAD]"
-                    body_preview = body[:100] + "..." if len(body) > 100 else body
+                    # Don't truncate the body in working memory - the AI needs to see it all
                     formatted_lines.append(
-                        f"{status} From: {from_addr} | {body_preview}"
+                        f"{status} From: {from_addr} | Subject: {subject} | Body: {body}"
                     )
                 else:
                     # Detailed format

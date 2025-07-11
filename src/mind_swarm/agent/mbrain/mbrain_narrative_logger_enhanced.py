@@ -233,6 +233,7 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
             truncated = response[:500] + "\n   ... [truncated] ...\n" + response[-300:]
             self._format_and_write_text(truncated, prefix="   ")
         else:
+            # In verbose mode or for shorter responses, show everything
             self._format_and_write_text(response, prefix="   ")
         self._write_line("   === END LLM CALL ===", "LLM")
 
