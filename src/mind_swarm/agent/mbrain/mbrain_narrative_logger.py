@@ -109,10 +109,15 @@ class MBrainNarrativeLogger:
         self, brain_name: str, transition: int, max_transitions: int
     ) -> None:
         """Log when a brain is activated."""
+        # Add lighter visual separator for activation
+        self._write_line("", "")  # Empty line before
+        self._write_line("─" * 80, "BRAIN")
         self._write_line(
-            f"🧠 Activating {brain_name} brain (transition {transition}/{max_transitions})",
+            f"🧠 ACTIVATING {brain_name.upper()} BRAIN (transition {transition}/{max_transitions})",
             "BRAIN",
         )
+        self._write_line("─" * 80, "BRAIN")
+        self._write_line("", "")  # Empty line after
 
     def log_brain_thinking(self, brain_name: str, thought: str) -> None:
         """Log what a specific brain is thinking."""
@@ -141,7 +146,14 @@ class MBrainNarrativeLogger:
 
     def log_brain_transition(self, from_brain: str, to_brain: str) -> None:
         """Log brain transitions."""
-        self._write_line(f"🔄 Transitioning: {from_brain} → {to_brain}", "TRANS")
+        # Add visual separator for transitions
+        self._write_line("", "")  # Empty line before
+        self._write_line("═" * 80, "TRANS")
+        self._write_line(
+            f"🔄 BRAIN TRANSITION: {from_brain.upper()} → {to_brain.upper()}", "TRANS"
+        )
+        self._write_line("═" * 80, "TRANS")
+        self._write_line("", "")  # Empty line after
 
     def log_tool_use(
         self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
