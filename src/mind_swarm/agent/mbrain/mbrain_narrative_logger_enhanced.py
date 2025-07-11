@@ -234,50 +234,68 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         if self.verbosity == "verbose":
             return prompt  # Show everything in verbose mode
 
-        # Look for knowledge pack blocks using regex patterns
-        import re
-
-        # Pattern to match knowledge pack sections
-        # Look for lines that start knowledge packs and end before DSPy markers
-        pack_pattern = r"(expanded_knowledge:.*?)(?=\[\[|\[I|$)"
-        header_pattern = (
-            r"(# Knowledge.*?Pack.*?pack_id:.*?)(?=\n\s*=|\n\s*-|\[\[|\[I|$)"
-        )
-
-        filtered_prompt = prompt
+        lines = prompt.split("\n")
+        filtered_lines = []
+        in_knowledge_section = False
         pack_count = 0
+        current_pack_name = ""
 
-        # Replace expanded_knowledge sections
-        for match in re.finditer(pack_pattern, prompt, re.DOTALL):
-            pack_count += 1
-            if self.verbosity == "compact":
-                replacement = f"   [Knowledge Pack #{pack_count}: expanded_knowledge]\n"
-            else:  # normal
-                replacement = "   [Knowledge Pack: expanded_knowledge]\n"
-            filtered_prompt = filtered_prompt.replace(match.group(1), replacement)
+        i = 0
+        while i < len(lines):
+            line = lines[i]
 
-        # Replace header-style knowledge packs
-        for match in re.finditer(header_pattern, prompt, re.DOTALL):
-            pack_count += 1
-            header_line = match.group(1).split("\n")[0]
-            # Extract pack_id if present
-            pack_id = ""
-            if "pack_id:" in header_line:
-                pack_id = header_line.split("pack_id:")[1].strip().rstrip(")")
+            # Check if we're starting a knowledge pack section
+            if not in_knowledge_section and (
+                "expanded_knowledge:" in line
+                or ("# Knowledge" in line and "Pack" in line and "pack_id:" in line)
+            ):
+                in_knowledge_section = True
+                pack_count += 1
 
-            if self.verbosity == "compact":
-                replacement = (
-                    f"   [Knowledge Pack #{pack_count}: {pack_id or 'unknown'}]\n"
-                )
-            else:  # normal
-                replacement = f"   [Knowledge Pack: {pack_id or header_line.strip()}]\n"
-            filtered_prompt = filtered_prompt.replace(match.group(1), replacement)
+                # Extract pack name/id
+                if "expanded_knowledge:" in line:
+                    current_pack_name = "expanded_knowledge"
+                elif "pack_id:" in line:
+                    current_pack_name = line.split("pack_id:")[1].strip().rstrip(")")
+                else:
+                    current_pack_name = "unknown"
+
+                # Add replacement
+                if self.verbosity == "compact":
+                    filtered_lines.append(
+                        f"   [Knowledge Pack #{pack_count}: {current_pack_name}]"
+                    )
+                else:  # normal
+                    filtered_lines.append(f"   [Knowledge Pack: {current_pack_name}]")
+
+                # Skip this line and continue
+                i += 1
+                continue
+
+            # Check if we're ending a knowledge pack section
+            elif in_knowledge_section and ("[[" in line or "[I" in line):
+                in_knowledge_section = False
+                # Include this line since it's not part of the pack
+                filtered_lines.append(line)
+                i += 1
+                continue
+
+            # Skip lines while in knowledge pack section
+            elif in_knowledge_section:
+                i += 1
+                continue
+
+            # Regular line - include it
+            else:
+                filtered_lines.append(line)
+                i += 1
 
         # Add summary if we filtered content
+        result = "\n".join(filtered_lines)
         if pack_count > 0:
-            filtered_prompt += f"\n   [Filtered {pack_count} knowledge packs]"
+            result += f"\n   [Filtered {pack_count} knowledge packs]"
 
-        return filtered_prompt
+        return result
 
     def _format_and_write_text(self, text: str, prefix: str = "") -> None:
         """Format and write multi-line text with proper indentation.
