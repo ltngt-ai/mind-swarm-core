@@ -127,7 +127,7 @@ class RuntimeKnowledgePack:
                 content_parts.append(f"- {ref_name}: {ref_target}")
 
         # Add end marker
-        content_parts.append(f"\n-=-=-=- End Knowledge Pack: {self.id} -=-=-=-")
+        content_parts.append(f"\n-=-=-= End Knowledge Pack: {self.id} -=-=-=")
 
         return "\n".join(content_parts)
 
