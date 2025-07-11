@@ -160,6 +160,68 @@ class MBrainNarrativeLogger:
             f"✅ COMPLETE: Status={status}, Transitions={transitions}", "DONE"
         )
 
+    def log_llm_call(
+        self,
+        prompt: str,
+        response: str,
+        model: str | None = None,
+        tokens_used: dict[str, int] | None = None,
+    ) -> None:
+        """Log an LLM call with prompt and response.
+
+        Args:
+            prompt: The prompt sent to the LLM
+            response: The response from the LLM
+            model: The model name (optional)
+            tokens_used: Token usage dict with input/output/total (optional)
+        """
+        # Log the LLM call header
+        if model:
+            self._write_line(f"🤖 LLM Call ({model}):", "LLM")
+        else:
+            self._write_line("🤖 LLM Call:", "LLM")
+
+        # Log token usage if available
+        if tokens_used:
+            usage_str = []
+            if "input" in tokens_used:
+                usage_str.append(f"in={tokens_used['input']}")
+            if "output" in tokens_used:
+                usage_str.append(f"out={tokens_used['output']}")
+            if "total" in tokens_used:
+                usage_str.append(f"total={tokens_used['total']}")
+            if usage_str:
+                self._write_line(f"   Tokens: {', '.join(usage_str)}", "LLM")
+
+        # Log prompt
+        self._write_line("   === PROMPT ===", "LLM")
+        self._format_and_write_text(prompt, prefix="   ")
+
+        # Log response
+        self._write_line("   === RESPONSE ===", "LLM")
+        self._format_and_write_text(response, prefix="   ")
+        self._write_line("   === END LLM CALL ===", "LLM")
+
+    def _format_and_write_text(self, text: str, prefix: str = "") -> None:
+        """Format and write multi-line text with proper indentation."""
+        import textwrap
+
+        lines = text.split("\n")
+        for original_line in lines:
+            if original_line.strip():  # Non-empty line
+                # Wrap each line separately to preserve paragraph structure
+                wrapped_lines = textwrap.wrap(
+                    original_line,
+                    width=77 - len(prefix),
+                    initial_indent="",
+                    subsequent_indent="",
+                )
+                for wrapped_line in wrapped_lines:
+                    self._write_raw(prefix + wrapped_line + "\n")
+            else:
+                # Preserve empty lines
+                self._write_raw(prefix + "\n")
+
     def close(self) -> None:
         """Close the log file."""
         if self.file_handle and not self.file_handle.closed:

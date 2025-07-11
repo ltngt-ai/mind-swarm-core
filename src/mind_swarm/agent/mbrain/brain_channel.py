@@ -5,36 +5,14 @@ Enables brains to communicate directly without going through the executor.
 
 import asyncio
 from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
+from typing import Literal
 
 from mind_swarm.core.logging import get_logger
 
+from .types import BrainMessage as BrainMessageType
+from .types import BrainMessageContent
+
 logger = get_logger(__name__)
-
-
-@dataclass
-class BrainMessage:
-    """Message between brains."""
-
-    from_brain: str
-    to_brain: str
-    message_type: str  # query, response, notification
-    content: dict[str, Any]
-    timestamp: datetime
-    correlation_id: str | None = None
-
-    def to_dict(self) -> dict[str, Any]:
-        """Convert to dictionary."""
-        return {
-            "from_brain": self.from_brain,
-            "to_brain": self.to_brain,
-            "message_type": self.message_type,
-            "content": self.content,
-            "timestamp": self.timestamp.isoformat(),
-            "correlation_id": self.correlation_id,
-        }
 
 
 class BrainChannel:
@@ -42,9 +20,9 @@ class BrainChannel:
 
     def __init__(self) -> None:
         """Initialize brain channel."""
-        self._queues: dict[str, asyncio.Queue] = {}
-        self._message_history: list[BrainMessage] = []
-        self._subscribers: dict[str, list[Callable]] = {}
+        self._queues: dict[str, asyncio.Queue[BrainMessageType]] = {}
+        self._message_history: list[BrainMessageType] = []
+        self._subscribers: dict[str, list[Callable[[BrainMessageType], None]]] = {}
 
     def register_brain(self, brain_name: str) -> None:
         """Register a brain with the channel."""
@@ -62,19 +40,20 @@ class BrainChannel:
         self,
         from_brain: str,
         to_brain: str,
-        message_type: str,
-        content: dict[str, Any],
+        message_type: Literal["query", "response", "notification"],
+        content: BrainMessageContent,
         correlation_id: str | None = None,
     ) -> None:
         """Send a message from one brain to another."""
-        message = BrainMessage(
-            from_brain=from_brain,
-            to_brain=to_brain,
-            message_type=message_type,
-            content=content,
-            timestamp=datetime.now(),
-            correlation_id=correlation_id,
-        )
+        import uuid
+
+        message: BrainMessageType = {
+            "message_type": message_type,
+            "content": content,
+            "source_brain": from_brain,
+            "target_brain": to_brain,
+            "correlation_id": correlation_id or str(uuid.uuid4()),
+        }
 
         # Store in history
         self._message_history.append(message)
@@ -83,8 +62,7 @@ class BrainChannel:
         if to_brain in self._queues:
             await self._queues[to_brain].put(message)
             logger.debug(
-                f"Message sent: {from_brain} -> {to_brain} "
-                f"({message_type}): {list(content.keys())}"
+                f"Message sent: {from_brain} -> {to_brain} " f"({message_type})"
             )
         else:
             logger.warning(f"Target brain '{to_brain}' not registered")
@@ -96,7 +74,7 @@ class BrainChannel:
         self,
         brain_name: str,
         timeout: float | None = None,
-    ) -> BrainMessage | None:
+    ) -> BrainMessageType | None:
         """Receive a message for a brain."""
         if brain_name not in self._queues:
             logger.warning(f"Brain '{brain_name}' not registered")
@@ -104,7 +82,7 @@ class BrainChannel:
 
         try:
             if timeout:
-                message: BrainMessage = await asyncio.wait_for(
+                message: BrainMessageType = await asyncio.wait_for(
                     self._queues[brain_name].get(), timeout=timeout
                 )
             else:
@@ -112,7 +90,7 @@ class BrainChannel:
 
             logger.debug(
                 f"Message received by '{brain_name}': "
-                f"from {message.from_brain} ({message.message_type})"
+                f"from {message['source_brain']} ({message['message_type']})"
             )
             return message
 
@@ -123,9 +101,9 @@ class BrainChannel:
         self,
         from_brain: str,
         to_brain: str,
-        query: dict[str, Any],
+        query: BrainMessageContent,
         timeout: float = 30.0,
-    ) -> dict[str, Any] | None:
+    ) -> BrainMessageContent | None:
         """Send a query and wait for response."""
         import uuid
 
@@ -144,8 +122,8 @@ class BrainChannel:
         start_time = asyncio.get_event_loop().time()
         while (asyncio.get_event_loop().time() - start_time) < timeout:
             message = await self.receive_message(from_brain, timeout=1.0)
-            if message and message.correlation_id == correlation_id:
-                return message.content
+            if message and message["correlation_id"] == correlation_id:
+                return message["content"]
 
         logger.warning(
             f"Timeout waiting for response from '{to_brain}' "
@@ -156,9 +134,9 @@ class BrainChannel:
     def get_message_history(
         self,
         brain_name: str | None = None,
-        message_type: str | None = None,
+        message_type: Literal["query", "response", "notification"] | None = None,
         limit: int = 100,
-    ) -> list[BrainMessage]:
+    ) -> list[BrainMessageType]:
         """Get message history with optional filters."""
         messages = self._message_history
 
@@ -167,32 +145,34 @@ class BrainChannel:
             messages = [
                 m
                 for m in messages
-                if m.from_brain == brain_name or m.to_brain == brain_name
+                if m["source_brain"] == brain_name or m["target_brain"] == brain_name
             ]
 
         # Filter by type
         if message_type:
-            messages = [m for m in messages if m.message_type == message_type]
+            messages = [m for m in messages if m["message_type"] == message_type]
 
         # Return limited results
         return messages[-limit:]
 
-    def subscribe(self, callback: Callable) -> None:
+    def subscribe(self, callback: Callable[[BrainMessageType], None]) -> None:
         """Subscribe to all messages."""
         if "all" not in self._subscribers:
             self._subscribers["all"] = []
         self._subscribers["all"].append(callback)
 
-    def subscribe_to_brain(self, brain_name: str, callback: Callable) -> None:
+    def subscribe_to_brain(
+        self, brain_name: str, callback: Callable[[BrainMessageType], None]
+    ) -> None:
         """Subscribe to messages for a specific brain."""
         if brain_name not in self._subscribers:
             self._subscribers[brain_name] = []
         self._subscribers[brain_name].append(callback)
 
-    async def _notify_subscribers(self, message: BrainMessage) -> None:
+    async def _notify_subscribers(self, message: BrainMessageType) -> None:
         """Notify subscribers of a new message."""
         # Notify brain-specific subscribers
-        for callback in self._subscribers.get(message.to_brain, []):
+        for callback in self._subscribers.get(message["target_brain"] or "", []):
             try:
                 if asyncio.iscoroutinefunction(callback):
                     await callback(message)

@@ -5,12 +5,12 @@ Provides direct tool execution within DSPy pipelines without round trips.
 
 import asyncio
 import time
-from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
 from .mbrain_journal import MBrainJournal
 from .mbrain_state import MBrainState
+from .types import NarrativeLogger, ToolDefinition, ToolResult
 
 logger = get_logger(__name__)
 
@@ -20,14 +20,14 @@ class ToolExecutor:
 
     def __init__(
         self,
-        available_tools: dict[str, Any],
+        available_tools: dict[str, ToolDefinition],
         mbrain_state: MBrainState,
         journal: MBrainJournal | None = None,
         current_brain: str | None = None,
         agent_id: str | None = None,
         project_id: str | None = None,
         agent_email: str | None = None,
-        narrative_logger: Any | None = None,
+        narrative_logger: NarrativeLogger | None = None,
     ):
         """Initialize tool executor."""
         self.available_tools = available_tools
@@ -42,9 +42,9 @@ class ToolExecutor:
     async def execute_tool(
         self,
         tool_name: str,
-        arguments: dict[str, Any],
+        arguments: dict[str, object],
         timeout: float | None = None,
-    ) -> dict[str, Any]:
+    ) -> ToolResult:
         """Execute a tool and return the result.
 
         Args:
@@ -53,7 +53,7 @@ class ToolExecutor:
             timeout: Optional timeout in seconds
 
         Returns:
-            Dict with 'success', 'result', and 'error' keys
+            ToolResult with success, result, error, and duration_ms
         """
         start_time = time.time()
 
@@ -61,7 +61,13 @@ class ToolExecutor:
         if tool_name not in self.available_tools:
             error = f"Tool '{tool_name}' not available"
             logger.error(error)
-            result = {"success": False, "result": None, "error": error}
+            duration_ms = (time.time() - start_time) * 1000
+            result: ToolResult = {
+                "success": False,
+                "result": None,
+                "error": error,
+                "duration_ms": duration_ms,
+            }
 
             # Record in journal
             if self.journal:
@@ -104,29 +110,32 @@ class ToolExecutor:
             )
 
             # Execute with timeout if specified
+            tool_result: object
             if timeout:
-                result = await asyncio.wait_for(
+                tool_result = await asyncio.wait_for(
                     execute_func(tool_context, **arguments), timeout=timeout
                 )
             else:
-                result = await execute_func(tool_context, **arguments)
+                tool_result = await execute_func(tool_context, **arguments)
 
             # Calculate duration
-            duration_ms = int((time.time() - start_time) * 1000)
+            duration_ms = (time.time() - start_time) * 1000
 
             # Wrap result
-            wrapped_result = {
+            wrapped_result: ToolResult = {
                 "success": True,
-                "result": result,
+                "result": tool_result,
                 "error": None,
+                "duration_ms": duration_ms,
             }
 
             # Record in state
             self.mbrain_state.add_tool_execution(
                 tool_name=tool_name,
                 arguments=arguments,
-                result=result,
+                result=tool_result,
                 success=True,
+                duration_ms=duration_ms,
             )
 
             # Record in journal
@@ -135,9 +144,9 @@ class ToolExecutor:
                     brain_name=self.current_brain or "unknown",
                     tool_name=tool_name,
                     arguments=arguments,
-                    result=result,
+                    result=tool_result,
                     success=True,
-                    duration_ms=duration_ms,
+                    duration_ms=int(duration_ms),
                 )
 
             logger.info(f"Tool '{tool_name}' executed successfully in {duration_ms}ms")
@@ -145,7 +154,7 @@ class ToolExecutor:
             # Log to narrative
             if self.narrative_logger:
                 self.narrative_logger.log_tool_use(
-                    self.current_brain or "unknown", tool_name, arguments, result
+                    self.current_brain or "unknown", tool_name, arguments, tool_result
                 )
 
             return wrapped_result
@@ -153,15 +162,22 @@ class ToolExecutor:
         except asyncio.TimeoutError:
             error = f"Tool '{tool_name}' timed out after {timeout}s"
             logger.error(error)
+            duration_ms = (time.time() - start_time) * 1000
 
             # Record failure
-            result = {"success": False, "result": None, "error": error}
+            timeout_result: ToolResult = {
+                "success": False,
+                "result": None,
+                "error": error,
+                "duration_ms": duration_ms,
+            }
 
             self.mbrain_state.add_tool_execution(
                 tool_name=tool_name,
                 arguments=arguments,
                 result=error,
                 success=False,
+                duration_ms=duration_ms,
             )
 
             if self.journal:
@@ -169,7 +185,7 @@ class ToolExecutor:
                     brain_name=self.current_brain or "unknown",
                     tool_name=tool_name,
                     arguments=arguments,
-                    result=result,
+                    result=timeout_result,
                     success=False,
                 )
 
@@ -182,20 +198,27 @@ class ToolExecutor:
                     f"TIMEOUT: {error}",
                 )
 
-            return result
+            return timeout_result
 
         except Exception as e:
             error = f"Tool '{tool_name}' failed: {str(e)}"
             logger.error(error, exc_info=True)
+            duration_ms = (time.time() - start_time) * 1000
 
             # Record failure
-            result = {"success": False, "result": None, "error": error}
+            error_result: ToolResult = {
+                "success": False,
+                "result": None,
+                "error": error,
+                "duration_ms": duration_ms,
+            }
 
             self.mbrain_state.add_tool_execution(
                 tool_name=tool_name,
                 arguments=arguments,
                 result=str(e),
                 success=False,
+                duration_ms=duration_ms,
             )
 
             if self.journal:
@@ -203,7 +226,7 @@ class ToolExecutor:
                     brain_name=self.current_brain or "unknown",
                     tool_name=tool_name,
                     arguments=arguments,
-                    result=result,
+                    result=error_result,
                     success=False,
                 )
 
@@ -216,14 +239,14 @@ class ToolExecutor:
                     f"ERROR: {error}",
                 )
 
-            return result
+            return error_result
 
     def execute_tool_sync(
         self,
         tool_name: str,
-        arguments: dict[str, Any],
+        arguments: dict[str, object],
         timeout: float | None = None,
-    ) -> dict[str, Any]:
+    ) -> ToolResult:
         """Synchronous wrapper for tool execution.
 
         Useful for DSPy modules that don't support async.
@@ -249,9 +272,9 @@ class ToolExecutor:
 
     def batch_execute_tools(
         self,
-        executions: list[tuple[str, dict[str, Any]]],
+        executions: list[tuple[str, dict[str, object]]],
         max_concurrent: int = 5,
-    ) -> list[dict[str, Any]]:
+    ) -> list[ToolResult]:
         """Execute multiple tools concurrently.
 
         Args:
@@ -262,12 +285,12 @@ class ToolExecutor:
             List of results in the same order as executions
         """
 
-        async def _batch_execute() -> list[dict[str, Any]]:
+        async def _batch_execute() -> list[ToolResult]:
             semaphore = asyncio.Semaphore(max_concurrent)
 
             async def _execute_with_semaphore(
-                tool_name: str, arguments: dict[str, Any]
-            ) -> dict[str, Any]:
+                tool_name: str, arguments: dict[str, object]
+            ) -> ToolResult:
                 async with semaphore:
                     return await self.execute_tool(tool_name, arguments)
 
@@ -295,16 +318,24 @@ class ToolExecutor:
             finally:
                 loop.close()
 
+    def get_available_tools(self) -> dict[str, ToolDefinition]:
+        """Get all available tools.
+
+        Returns:
+            Dictionary of tool name to ToolDefinition
+        """
+        return self.available_tools
+
 
 def create_tool_executor(
     brain_name: str,
-    brain_tools: dict[str, Any],
+    brain_tools: dict[str, ToolDefinition],
     mbrain_state: MBrainState,
     journal: MBrainJournal | None = None,
     agent_id: str | None = None,
     project_id: str | None = None,
     agent_email: str | None = None,
-    narrative_logger: Any | None = None,
+    narrative_logger: NarrativeLogger | None = None,
 ) -> ToolExecutor:
     """Create a tool executor for a specific brain.
 

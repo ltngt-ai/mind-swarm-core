@@ -17,20 +17,20 @@ from mind_swarm.agent.mbrain.mbrain_memory import (
     MemoryItem,
     MemoryPriority,
 )
+from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
+from mind_swarm.agent.mbrain.types import (
+    BrainMemoryEntry,
+    ErrorRecord,
+    KnowledgeItem,
+    SearchRecord,
+    StaticMemory,
+    StaticMemoryValue,
+    ToolExecution,
+)
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
-
-
-@dataclass
-class TaskState:
-    """State related to the current task."""
-
-    original_message: str = ""
-    task_description: str = ""
-    task_status: str = "new"  # new, in_progress, complete
-    task_metadata: dict[str, Any] = field(default_factory=dict)
 
 
 @dataclass
@@ -39,18 +39,18 @@ class KnowledgeState:
 
     searched_packs: set[str] = field(default_factory=set)
     expanded_packs: set[str] = field(default_factory=set)
-    relevant_knowledge: dict[str, Any] = field(default_factory=dict)
+    relevant_knowledge: dict[str, KnowledgeItem] = field(default_factory=dict)
     missing_information: list[str] = field(default_factory=list)
-    search_history: list[dict[str, Any]] = field(default_factory=list)
+    search_history: list[SearchRecord] = field(default_factory=list)
 
 
 @dataclass
 class ExecutionState:
     """State related to task execution."""
 
-    tools_executed: list[dict[str, Any]] = field(default_factory=list)
-    execution_results: dict[str, Any] = field(default_factory=dict)
-    errors: list[dict[str, Any]] = field(default_factory=list)
+    tools_executed: list[ToolExecution] = field(default_factory=list)
+    execution_results: dict[str, object] = field(default_factory=dict)
+    errors: list[ErrorRecord] = field(default_factory=list)
     final_response: str | None = None
 
 
@@ -68,17 +68,19 @@ class SharedMemory:
     """Shared memory accessible by all brains."""
 
     def __init__(self) -> None:
-        self._data: dict[str, Any] = {}
+        self._data: dict[str, StaticMemoryValue] = {}
 
-    def set(self, key: str, value: Any) -> None:
+    def set(self, key: str, value: StaticMemoryValue) -> None:
         """Set a value in shared memory."""
         self._data[key] = value
 
-    def get(self, key: str, default: Any = None) -> Any:
+    def get(
+        self, key: str, default: StaticMemoryValue | None = None
+    ) -> StaticMemoryValue | None:
         """Get a value from shared memory."""
         return self._data.get(key, default)
 
-    def update(self, data: dict[str, Any]) -> None:
+    def update(self, data: dict[str, StaticMemoryValue]) -> None:
         """Update multiple values."""
         self._data.update(data)
 
@@ -105,13 +107,13 @@ class MBrainState:
             model_name: The AI model being used (for context size lookup)
             context_length: Override context length if known
         """
-        self.task = TaskState()
+        self.task_list = TaskList()
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
         self.shared = SharedMemory()
 
         # Per-brain working memory
-        self.brain_memory: dict[str, dict[str, Any]] = {}
+        self.brain_memory: dict[str, BrainMemoryEntry] = {}
 
         # Transition history
         self.transitions: list[BrainTransition] = []
@@ -147,25 +149,25 @@ class MBrainState:
         """Get a focused view of state for a specific brain.
 
         Different brains see different aspects of the state:
-        - Knowledge brain: task, knowledge, shared
-        - Doer brain: task, execution, shared, relevant knowledge
+        - Knowledge brain: task_list, knowledge, shared
+        - Doer brain: task_list, execution, shared, relevant knowledge
         """
-        view = {
-            "task": self.task,
+        view: dict[str, Any] = {
+            "task_list": self.task_list,
             "shared": self.shared,
             "current_brain": self.current_brain,
         }
 
         if brain_role == "knowledge":
             view["knowledge"] = self.knowledge
-            view["working_memory"] = self.brain_memory.get("knowledge", {})
+            view["working_memory"] = self.get_brain_memory("knowledge")
         elif brain_role == "doer":
             view["execution"] = self.execution
             view["relevant_knowledge"] = self.knowledge.relevant_knowledge
-            view["working_memory"] = self.brain_memory.get("doer", {})
+            view["working_memory"] = self.get_brain_memory("doer")
         else:
             # Future brain types get appropriate views
-            view["working_memory"] = self.brain_memory.get(brain_role, {})
+            view["working_memory"] = self.get_brain_memory(brain_role)
 
         return view
 
@@ -177,42 +179,55 @@ class MBrainState:
         self.transitions.append(transition)
         self.current_brain = to_brain
 
-    def get_brain_memory(self, brain_role: str) -> dict[str, Any]:
+    def get_brain_memory(self, brain_role: str) -> BrainMemoryEntry:
         """Get working memory for a specific brain."""
         if brain_role not in self.brain_memory:
-            self.brain_memory[brain_role] = {}
+            self.brain_memory[brain_role] = BrainMemoryEntry(
+                last_updated=datetime.now(), entries={}
+            )
         return self.brain_memory[brain_role]
 
     def add_tool_execution(
         self,
         tool_name: str,
-        arguments: dict[str, Any],
-        result: Any,
+        arguments: dict[str, object],
+        result: object,
         success: bool = True,
+        duration_ms: float | None = None,
     ) -> None:
         """Record a tool execution."""
-        self.execution.tools_executed.append(
-            {
-                "tool": tool_name,
-                "arguments": arguments,
-                "result": result,
-                "success": success,
-                "timestamp": datetime.now(),
-            }
-        )
+        from .types import ToolResult
+
+        tool_result: ToolResult = {
+            "success": success,
+            "result": result,
+            "error": None if success else str(result),
+            "duration_ms": duration_ms,
+        }
+
+        execution: ToolExecution = {
+            "tool_name": tool_name,
+            "arguments": arguments,
+            "result": tool_result,
+            "timestamp": datetime.now(),
+            "brain_name": self.current_brain or "unknown",
+        }
+        self.execution.tools_executed.append(execution)
 
     def add_knowledge_search(
-        self, search_type: str, query: str, results: list[Any]
+        self, search_type: str, query: str, results: list[KnowledgeItem]
     ) -> None:
         """Record a knowledge search."""
-        self.knowledge.search_history.append(
-            {
-                "type": search_type,
-                "query": query,
-                "results": results,
-                "timestamp": datetime.now(),
-            }
-        )
+
+        search_record: SearchRecord = {
+            "query": query,
+            "search_type": search_type,  # type: ignore # Will be validated at runtime
+            "results_count": len(results),
+            "results": results,
+            "timestamp": datetime.now(),
+            "duration_ms": 0.0,  # Could be calculated if we track start time
+        }
+        self.knowledge.search_history.append(search_record)
 
     def mark_pack_expanded(self, pack_id: str) -> None:
         """Mark a knowledge pack as expanded."""
@@ -225,13 +240,13 @@ class MBrainState:
     def curate_memory_for_brain(
         self,
         brain_role: str,
-        task: str,
-        mail_content: dict[str, Any] | None = None,
-        static_memory: dict[str, Any] | None = None,
+        context: str,
+        mail_content: dict[str, object] | None = None,
+        static_memory: StaticMemory | None = None,
         include_historical: bool = True,
     ) -> CuratedMemory:
         """Curate memory specifically for a brain role."""
-        static_memory = static_memory or {}
+        static_memory = static_memory or StaticMemory()
 
         # Sync hierarchical memory with current state
         self.hierarchical_integration.sync_with_mbrain_state(self)
@@ -240,9 +255,9 @@ class MBrainState:
         self.memory_curator.hierarchical_memory = self.hierarchical_integration.memory
 
         if brain_role == "knowledge":
-            # Knowledge brain needs task, mail, and static knowledge
+            # Knowledge brain needs context, mail, and static knowledge
             curated = self.memory_curator.curate_for_knowledge_brain(
-                task=task,
+                context=context,
                 mail_content=mail_content or {},
                 static_memory=static_memory,
                 mbrain_state=self,
@@ -252,7 +267,7 @@ class MBrainState:
             # Doer brain needs actionable knowledge and execution context
             knowledge_insights = self.knowledge.relevant_knowledge
             curated = self.memory_curator.curate_for_doer_brain(
-                task=task,
+                context=context,
                 knowledge_insights=knowledge_insights,
                 static_memory=static_memory,
                 mbrain_state=self,
@@ -263,10 +278,10 @@ class MBrainState:
             curated = CuratedMemory()
             curated.add_item(
                 MemoryItem(
-                    content=f"Task: {task}",
+                    content=f"Context: {context}",
                     priority=MemoryPriority.CRITICAL,
-                    source="task",
-                    token_count=self.memory_curator.token_counter.count_tokens(task),
+                    source="context",
+                    token_count=self.memory_curator.token_counter.count_tokens(context),
                 )
             )
 
@@ -277,7 +292,7 @@ class MBrainState:
             < self.memory_budget.user_tokens * 0.9  # 90% threshold to leave space
         ):
             historical_items = self.hierarchical_integration.extract_historical_context(
-                task, limit=3
+                context, limit=3
             )
             for item in historical_items:
                 if (
@@ -340,10 +355,11 @@ class MBrainState:
         artifacts: list[str] | None = None,
     ) -> str:
         """Log a brain execution to hierarchical memory."""
-        task = self.task.task_description or "Unknown task"
+        # Create a summary of current tasks
+        task_summary = self.task_list.to_context_string()
         return self.hierarchical_integration.log_brain_execution(
             brain_name=brain_name,
-            task=task,
+            task=task_summary,
             result=result,
             success=success,
             artifacts=artifacts,
