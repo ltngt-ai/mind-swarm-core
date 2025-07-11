@@ -30,6 +30,9 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         # Verbosity control
         self.verbosity = self._get_verbosity_level()
 
+        # Module context tracking for LLM calls
+        self._current_module_context: str | None = None
+
     def _get_verbosity_level(self) -> str:
         """Get verbosity level from environment."""
         import os
@@ -191,14 +194,18 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         response: str,
         model: str | None = None,
         tokens_used: dict[str, int] | None = None,
+        module_name: str | None = None,
     ) -> None:
         """Log an LLM call with intelligent filtering of knowledge packs."""
 
-        # Log the LLM call header
+        # Log the LLM call header with module context
+        header_parts = ["🤖 LLM Call"]
+        if module_name:
+            header_parts.append(f"[{module_name}]")
         if model:
-            self._write_line(f"🤖 LLM Call ({model}):", "LLM")
-        else:
-            self._write_line("🤖 LLM Call:", "LLM")
+            header_parts.append(f"({model})")
+
+        self._write_line(f"{' '.join(header_parts)}:", "LLM")
 
         # Log token usage if available
         if tokens_used:
@@ -246,8 +253,7 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
 
             # Check if we're starting a knowledge pack section
             if not in_knowledge_section and (
-                "expanded_knowledge:" in line
-                or ("# Knowledge" in line and "Pack" in line and "pack_id:" in line)
+                "expanded_knowledge:" in line or "-=-=-= Knowledge Pack:" in line
             ):
                 in_knowledge_section = True
                 pack_count += 1
@@ -255,8 +261,23 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
                 # Extract pack name/id
                 if "expanded_knowledge:" in line:
                     current_pack_name = "expanded_knowledge"
-                elif "pack_id:" in line:
-                    current_pack_name = line.split("pack_id:")[1].strip().rstrip(")")
+                elif "-=-=-= Knowledge Pack:" in line:
+                    # Extract from "-=-=-= Knowledge Pack: Name (pack_id: id) -=-=-="
+                    try:
+                        start = line.find("pack_id: ") + 9
+                        end = line.find(")", start)
+                        if start > 8 and end > start:
+                            current_pack_name = line[start:end]
+                        else:
+                            # Fallback to extract just the name part
+                            start = line.find("-=-=-= Knowledge Pack: ") + 24
+                            end = line.find(" (pack_id:", start)
+                            if start > 23 and end > start:
+                                current_pack_name = line[start:end]
+                            else:
+                                current_pack_name = "unknown"
+                    except Exception:
+                        current_pack_name = "unknown"
                 else:
                     current_pack_name = "unknown"
 
@@ -273,10 +294,15 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
                 continue
 
             # Check if we're ending a knowledge pack section
-            elif in_knowledge_section and ("[[" in line or "[I" in line):
+            elif in_knowledge_section and (
+                "-=-=-=- End Knowledge Pack:" in line
+                or line.startswith("[[")
+                or line.startswith("[I")
+            ):
                 in_knowledge_section = False
-                # Include this line since it's not part of the pack
-                filtered_lines.append(line)
+                # Skip the end marker line, but include other end markers (like [[)
+                if "-=-=-=- End Knowledge Pack:" not in line:
+                    filtered_lines.append(line)
                 i += 1
                 continue
 

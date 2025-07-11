@@ -4,7 +4,6 @@ This executor manages the execution flow between different brains,
 handles transitions, and coordinates the overall M-brain behavior.
 """
 
-import json
 from enum import Enum
 from pathlib import Path
 from typing import Any, cast
@@ -69,24 +68,14 @@ class BrainContext:
         self.channel = channel
         self.narrative_logger = narrative_logger
 
-    async def execute(self, mail_content: str) -> tuple[BrainDecision, str | None, str]:
+    async def execute(self) -> tuple[BrainDecision, str | None, str]:
         """Execute the brain's pipeline.
-
-        Args:
-            mail_content: JSON formatted mail batch
 
         Returns:
             Tuple of (decision, next_brain, response)
         """
-        # Log brain activation
-        self.journal.brain_activated(
-            brain_name=self.brain_name,
-            message=f"Processing mail batch: {mail_content[:100]}...",
-            context={"mail_length": len(mail_content)},
-        )
-
         # Execute the pipeline
-        result = await self.pipeline.execute(mail_content)
+        result = await self.pipeline.execute()
 
         # Extract decision from result
         response = result.get("response", "")
@@ -181,6 +170,7 @@ class MBrainExecutor:
             memory_curator=memory_curator,
             hierarchical_memory=hierarchical_memory,
             model_name=default_model,
+            agent_email=self.agent_email,
         )
 
         # Initialize journal
@@ -254,6 +244,11 @@ class MBrainExecutor:
                             brain_tools[tool_name] = cast(ToolDefinition, tool)
 
             all_brain_tools[brain_name] = brain_tools
+
+        # Populate tool synopses in mbrain state for quick reference
+        if self.state:
+            for brain_name, tools in all_brain_tools.items():
+                self.state.set_brain_tools_synopsis(brain_name, tools)
 
         # Log brain configuration summary
         self.narrative_logger.log_info("🧠 M-Brain Configuration:")
@@ -482,14 +477,8 @@ class MBrainExecutor:
                 f"from sets: {brain_tool_sets}"
             )
 
-    async def process_wake_with_mail(self, mail_content: str) -> dict[str, Any]:
-        """Process wake event with mail messages.
-
-        This is called when the M-brain agent is woken due to receiving mail.
-        The mail_content contains formatted mail messages that need processing.
-
-        Args:
-            mail_content: JSON formatted mail batch containing messages
+    async def process_wake(self) -> dict[str, Any]:
+        """Process wake event .
 
         Returns:
             Dict with processing results
@@ -506,42 +495,19 @@ class MBrainExecutor:
         # Log awakening to narrative
         self.narrative_logger.log_agent_awakening("M-brain agent woken by mail")
 
-        # Log mail received
-        try:
-            mail_data = json.loads(mail_content)
-            mail_count = mail_data.get("count", 0)
-            messages = mail_data.get("messages", [])
-
-            # Create summary of mail
-            summary_parts = []
-            for msg in messages[:3]:  # First 3 messages
-                summary_parts.append(
-                    f"From: {msg.get('from', 'unknown')}, Subject: {msg.get('subject', 'no subject')}"
-                )
-            summary = "; ".join(summary_parts)
-            if mail_count > 3:
-                summary += f" (and {mail_count - 3} more)"
-
-            self.narrative_logger.log_mail_received(mail_count, summary)
-        except (json.JSONDecodeError, KeyError, AttributeError) as e:
-            logger.warning(f"Failed to parse mail JSON: {e}")
-            self.narrative_logger.log_mail_received(1, "Raw mail content")
-
         # Log wake event
         # self.journal is guaranteed non-None after setup()
         assert self.journal is not None
         self.journal.state_changed(
             brain_name="executor",
             state_type="wake",
-            change_description="Agent woken with mail",
-            new_value={"mail_content": mail_content, "status": "processing"},
+            change_description="Agent woken",
+            new_value={"status": "processing"},
         )
 
         # Execution loop
         max_transitions = 10
         transitions = 0
-        current_message = mail_content
-
         while transitions < max_transitions:
             # Get current brain
             if self.current_brain not in self.brains:
@@ -559,11 +525,7 @@ class MBrainExecutor:
                 self.current_brain, transitions + 1, max_transitions
             )
 
-            # Execute brain with current message (which is mail content)
-            logger.debug(
-                f"Passing message to brain '{self.current_brain}': {current_message[:200]}..."
-            )
-            decision, next_brain, response = await brain.execute(current_message)
+            decision, next_brain, response = await brain.execute()
 
             # Log brain response (format to 80 columns, no truncation)
             response_str = str(response)

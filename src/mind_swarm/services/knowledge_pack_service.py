@@ -51,10 +51,11 @@ class RuntimeKnowledgePack:
         """Convert the knowledge pack to prompt content."""
         content_parts = []
 
-        # Add section divider and title
-        content_parts.append("\n" + "=" * 80)
-        content_parts.append(f"# {self.name} (pack_id: {self.id})")
-        content_parts.append("=" * 80)
+        # Add section divider and title with unique markers
+        content_parts.append(
+            f"\n-=-=-= Knowledge Pack: {self.name} (pack_id: {self.id}) -=-=-="
+        )
+        content_parts.append("-" * 60)
 
         # Check if we have pre_explored sections
         if self.pre_explored:
@@ -124,6 +125,9 @@ class RuntimeKnowledgePack:
             content_parts.append("\n## References")
             for ref_name, ref_target in self.references.items():
                 content_parts.append(f"- {ref_name}: {ref_target}")
+
+        # Add end marker
+        content_parts.append(f"\n-=-=-=- End Knowledge Pack: {self.id} -=-=-=-")
 
         return "\n".join(content_parts)
 

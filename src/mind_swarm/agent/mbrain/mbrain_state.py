@@ -98,6 +98,7 @@ class MBrainState:
         hierarchical_memory: HierarchicalMemory | None = None,
         model_name: str | None = None,
         context_length: int | None = None,
+        agent_email: str | None = None,
     ) -> None:
         """Initialize M-Brain state with optional memory systems.
 
@@ -106,6 +107,7 @@ class MBrainState:
             hierarchical_memory: Optional hierarchical memory instance
             model_name: The AI model being used (for context size lookup)
             context_length: Override context length if known
+            agent_email: The agent's email address for accessing mailbox
         """
         self.task_list = TaskList()
         self.knowledge = KnowledgeState()
@@ -120,6 +122,15 @@ class MBrainState:
 
         # Current brain
         self.current_brain: str | None = None
+
+        # Tool synopses for each brain (for quick reference by other brains)
+        self.brain_tool_synopses: dict[str, str] = {}
+
+        # Agent email for accessing mailbox singleton
+        self.agent_email = agent_email
+        self._conversation_history_cache: tuple[
+            str, int
+        ] | None = None  # (cached_history, message_count)
 
         # Determine context size from model or use override
         if context_length:
@@ -384,3 +395,207 @@ class MBrainState:
     def get_hierarchical_memory(self) -> HierarchicalMemory:
         """Get the hierarchical memory instance."""
         return self.hierarchical_integration.memory
+
+    def set_brain_tools_synopsis(self, brain_name: str, tools: dict[str, Any]) -> None:
+        """Generate and store a synopsis of tools for a brain.
+
+        Args:
+            brain_name: Name of the brain (e.g., "doer", "knowledge")
+            tools: Dictionary of tool definitions for this brain
+        """
+        synopsis_lines = [f"--------- {brain_name} tools ----------"]
+
+        for tool_name, tool_def in tools.items():
+            if isinstance(tool_def, dict):
+                # Extract description
+                description = tool_def.get("description", "No description available")
+
+                # Extract parameters for a quick signature
+                params_schema = tool_def.get("parameters_schema", {})
+                if params_schema and "properties" in params_schema:
+                    required_params = params_schema.get("required", [])
+                    param_parts = []
+
+                    # Show up to 3 key parameters to keep it concise
+                    for param_name, param_info in list(
+                        params_schema["properties"].items()
+                    )[:3]:
+                        param_type = param_info.get("type", "unknown")
+                        is_required = param_name in required_params
+                        if is_required:
+                            param_parts.append(f"{param_name}:{param_type}")
+                        else:
+                            param_parts.append(f"{param_name}:{param_type}?")
+
+                    # Add ellipsis if there are more parameters
+                    if len(params_schema["properties"]) > 3:
+                        param_parts.append("...")
+
+                    param_signature = (
+                        f"({', '.join(param_parts)})" if param_parts else "()"
+                    )
+                else:
+                    param_signature = "()"
+
+                # Create one-line synopsis
+                synopsis_lines.append(
+                    f"{tool_name}{param_signature} - {description[:80]}{'...' if len(description) > 80 else ''}"
+                )
+
+        # Store the complete synopsis
+        self.brain_tool_synopses[brain_name] = "\n".join(synopsis_lines)
+
+    def get_tools_for_brain(self, brain_name: str) -> str:
+        """Get a quick synopsis of tools available to a specific brain.
+
+        Args:
+            brain_name: Name of the brain to get tools for
+
+        Returns:
+            A formatted string showing tool signatures and descriptions
+        """
+        return self.brain_tool_synopses.get(
+            brain_name, f"No tools synopsis available for '{brain_name}' brain"
+        )
+
+    def get_all_brain_tools_synopsis(self) -> str:
+        """Get a synopsis of tools for all brains.
+
+        Returns:
+            A formatted string showing all brain tool capabilities
+        """
+        if not self.brain_tool_synopses:
+            return "No brain tool synopses available"
+
+        return "\n\n".join(self.brain_tool_synopses.values())
+
+    def get_conversation_history(self, limit: int = 10, format: str = "simple") -> str:
+        """Get formatted conversation history from mailbox singleton.
+
+        Args:
+            limit: Maximum number of messages to include
+            format: Format style - "simple" or "detailed"
+
+        Returns:
+            Formatted conversation history string for DSPy modules
+        """
+        if not self.agent_email:
+            return "No agent email configured - cannot access conversation history"
+
+        try:
+            # Import here to avoid circular imports
+            from mind_swarm.communication.mailbox import get_mailbox
+
+            mailbox = get_mailbox()
+
+            # Get recent messages (both read and unread)
+            all_messages = []
+
+            # Get unread messages
+            unread = mailbox.check_mail(self.agent_email)
+            if unread:
+                all_messages.extend(
+                    [(msg, False) for msg in unread]
+                )  # (message, is_read)
+
+            # Get read messages (this might need a new mailbox method)
+            # For now, we'll work with what we have
+            # TODO: Add get_recent_messages() to mailbox
+
+            return self._format_messages_for_ai(all_messages, format)
+
+        except Exception as e:
+            logger.warning(f"Failed to get conversation history: {e}")
+            return f"Error accessing conversation history: {str(e)}"
+
+    def _format_messages_for_ai(
+        self, messages: list[tuple[Any, bool]], format: str = "simple"
+    ) -> str:
+        """Format messages for AI consumption.
+
+        Args:
+            messages: List of (message, is_read) tuples
+            format: "simple" or "detailed"
+
+        Returns:
+            Formatted string suitable for DSPy modules
+        """
+        if not messages:
+            return "No conversation history available"
+
+        formatted_lines = ["=== Conversation History ==="]
+
+        for msg, is_read in messages:
+            try:
+                # Extract message details
+                from_addr = (
+                    msg.get("from", "unknown") if hasattr(msg, "get") else "unknown"
+                )
+                subject = (
+                    msg.get("subject", "no subject") if hasattr(msg, "get") else ""
+                )
+                body = msg.get("body", "") if hasattr(msg, "get") else str(msg)
+                timestamp = msg.get("timestamp", "") if hasattr(msg, "get") else ""
+
+                if format == "simple":
+                    # Concise format for DSPy modules
+                    status = "[READ]" if is_read else "[UNREAD]"
+                    body_preview = body[:100] + "..." if len(body) > 100 else body
+                    formatted_lines.append(
+                        f"{status} From: {from_addr} | {body_preview}"
+                    )
+                else:
+                    # Detailed format
+                    formatted_lines.append(
+                        f"\n--- Message {'(read)' if is_read else '(unread)'} ---"
+                    )
+                    formatted_lines.append(f"From: {from_addr}")
+                    if subject:
+                        formatted_lines.append(f"Subject: {subject}")
+                    if timestamp:
+                        formatted_lines.append(f"Time: {timestamp}")
+                    formatted_lines.append(f"Body: {body}")
+
+            except Exception as e:
+                logger.debug(f"Error formatting message: {e}")
+                formatted_lines.append(f"[Error formatting message: {e}]")
+
+        return "\n".join(formatted_lines)
+
+    def get_messages_by_sender(self, sender_email: str, limit: int = 5) -> str:
+        """Get messages from a specific sender.
+
+        Args:
+            sender_email: Email address of the sender
+            limit: Maximum number of messages
+
+        Returns:
+            Formatted messages from that sender
+        """
+        if not self.agent_email:
+            return "No agent email configured"
+
+        try:
+            from mind_swarm.communication.mailbox import get_mailbox
+
+            mailbox = get_mailbox()
+
+            # Get messages and filter by sender
+            # TODO: This needs mailbox enhancement for filtering
+            messages = mailbox.check_mail(self.agent_email)
+
+            sender_messages = []
+            for msg in messages:
+                if hasattr(msg, "get") and msg.get("from", "") == sender_email:
+                    sender_messages.append((msg, False))
+                    if len(sender_messages) >= limit:
+                        break
+
+            if not sender_messages:
+                return f"No messages from {sender_email}"
+
+            return self._format_messages_for_ai(sender_messages, "simple")
+
+        except Exception as e:
+            logger.warning(f"Failed to get messages by sender: {e}")
+            return f"Error getting messages from {sender_email}: {str(e)}"

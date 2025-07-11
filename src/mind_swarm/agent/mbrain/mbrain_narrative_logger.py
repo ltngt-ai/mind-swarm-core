@@ -31,6 +31,9 @@ class MBrainNarrativeLogger:
         self.project_id = project_id
         self.logs_to = logs_to
 
+        # Module context tracking for LLM calls (used by enhanced logger)
+        self._current_module_context: str | None = None
+
         # Determine log directory
         server_port = os.environ.get("MIND_SWARM_PORT", "8000")
         if server_port != "8000":
@@ -166,6 +169,7 @@ class MBrainNarrativeLogger:
         response: str,
         model: str | None = None,
         tokens_used: dict[str, int] | None = None,
+        module_name: str | None = None,
     ) -> None:
         """Log an LLM call with prompt and response.
 
@@ -175,11 +179,14 @@ class MBrainNarrativeLogger:
             model: The model name (optional)
             tokens_used: Token usage dict with input/output/total (optional)
         """
-        # Log the LLM call header
+        # Log the LLM call header with module context
+        header_parts = ["🤖 LLM Call"]
+        if module_name:
+            header_parts.append(f"[{module_name}]")
         if model:
-            self._write_line(f"🤖 LLM Call ({model}):", "LLM")
-        else:
-            self._write_line("🤖 LLM Call:", "LLM")
+            header_parts.append(f"({model})")
+
+        self._write_line(f"{' '.join(header_parts)}:", "LLM")
 
         # Log token usage if available
         if tokens_used:
