@@ -238,7 +238,6 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         filtered_lines = []
         in_knowledge_pack = False
         knowledge_pack_count = 0
-        pack_start_line = 0
         pack_name = ""
 
         for i, line in enumerate(lines):
@@ -252,7 +251,6 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
             ):
                 in_knowledge_pack = True
                 knowledge_pack_count += 1
-                pack_start_line = i
                 pack_name = line.strip()
 
                 if self.verbosity == "compact":
@@ -261,30 +259,36 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
                         f"   [Knowledge Pack #{knowledge_pack_count}: {pack_name}]"
                     )
                     filtered_lines.append("   [... content hidden in compact mode ...]")
-                else:  # normal mode
-                    # Show pack header and first few lines
+                elif self.verbosity == "normal":
+                    # In normal mode, just show header/pack_id
+                    # Extract pack_id if present
+                    pack_id = ""
+                    if "pack_id:" in line:
+                        pack_id = line.split("pack_id:")[1].strip().rstrip(")")
+                    elif i + 1 < len(lines) and "pack_id:" in lines[i + 1]:
+                        # Sometimes pack_id is on next line
+                        pack_id = lines[i + 1].split("pack_id:")[1].strip().rstrip(")")
+
+                    if pack_id:
+                        filtered_lines.append(f"   [Knowledge Pack: {pack_id}]")
+                    else:
+                        filtered_lines.append(f"   [Knowledge Pack: {pack_name}]")
+                    filtered_lines.append("   [... use pack_id to look up details ...]")
+                else:  # verbose mode
+                    # Show everything
                     filtered_lines.append(line)
             elif in_knowledge_pack and (
                 ("---" in line and len(line.strip()) > 10)  # Section separator
                 or "[I" in line  # Truncation marker
                 or "[[" in line  # DSPy section marker
-                or (i > pack_start_line + 10 and self.verbosity == "normal")
             ):
-                # End of pack or we've shown enough in normal mode
-                if self.verbosity == "normal" and i > pack_start_line + 10:
-                    filtered_lines.append(
-                        "   [... rest of knowledge pack truncated ...]"
-                    )
+                # End of pack detected
                 in_knowledge_pack = False
-            elif in_knowledge_pack and self.verbosity == "compact":
-                # Skip content in compact mode
+            elif in_knowledge_pack and self.verbosity in ["compact", "normal"]:
+                # Skip content in compact and normal modes
                 continue
-            elif (
-                in_knowledge_pack
-                and self.verbosity == "normal"
-                and i <= pack_start_line + 10
-            ):
-                # Show first 10 lines in normal mode
+            elif in_knowledge_pack and self.verbosity == "verbose":
+                # Show everything in verbose mode
                 filtered_lines.append(line)
             elif not in_knowledge_pack:
                 # Regular content, always show
