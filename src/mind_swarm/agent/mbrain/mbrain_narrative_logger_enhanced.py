@@ -246,12 +246,9 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
             if (
                 "Knowledge Pack:" in line
                 or "## Knowledge Pack" in line
-                or "# Knowledge" in line
-                and "Pack" in line
+                or ("# Knowledge" in line and "Pack" in line)
                 or "expanded_knowledge:" in line
-                or "=====" in line
-                and i > 0
-                and "Knowledge" in lines[i - 1]
+                or ("=====" in line and i > 0 and "Knowledge" in lines[i - 1])
             ):
                 in_knowledge_pack = True
                 knowledge_pack_count += 1
