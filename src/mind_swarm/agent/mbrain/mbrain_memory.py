@@ -392,7 +392,12 @@ class MBrainMemoryCurator:
                     tool_text += f"- {tool['tool_name']}: "
                     tool_result = tool.get("result", {})
                     if isinstance(tool_result, dict) and tool_result.get("success"):
-                        tool_text += "Success\n"
+                        tool_text += "Success"
+                        # Add duration if available
+                        duration = tool_result.get("duration_ms")
+                        if duration is not None:
+                            tool_text += f" ({duration:.0f}ms)"
+                        tool_text += "\n"
                     else:
                         error = (
                             tool_result.get("error", "Unknown error")

@@ -193,6 +193,7 @@ class MBrainState:
         arguments: dict[str, object],
         result: object,
         success: bool = True,
+        duration_ms: float | None = None,
     ) -> None:
         """Record a tool execution."""
         from .types import ToolResult
@@ -201,7 +202,7 @@ class MBrainState:
             "success": success,
             "result": result,
             "error": None if success else str(result),
-            "duration_ms": None,
+            "duration_ms": duration_ms,
         }
 
         execution: ToolExecution = {

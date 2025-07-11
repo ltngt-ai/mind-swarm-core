@@ -135,6 +135,7 @@ class ToolExecutor:
                 arguments=arguments,
                 result=tool_result,
                 success=True,
+                duration_ms=duration_ms,
             )
 
             # Record in journal
@@ -176,6 +177,7 @@ class ToolExecutor:
                 arguments=arguments,
                 result=error,
                 success=False,
+                duration_ms=duration_ms,
             )
 
             if self.journal:
@@ -216,6 +218,7 @@ class ToolExecutor:
                 arguments=arguments,
                 result=str(e),
                 success=False,
+                duration_ms=duration_ms,
             )
 
             if self.journal:
