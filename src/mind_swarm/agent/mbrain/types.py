@@ -8,7 +8,34 @@ structured types.
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Literal, Protocol, TypedDict
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypedDict
+
+if TYPE_CHECKING:
+    from mind_swarm.agent.mbrain.brain_channel import BrainChannel
+    from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
+    from mind_swarm.agent.mbrain.mbrain_state import MBrainState
+
+# =============================================================================
+# Agent Context Types
+# =============================================================================
+
+
+class AgentContext(TypedDict):
+    """Context passed to M-brain modules during execution."""
+
+    brain_name: str
+    mbrain_state: "MBrainState"  # Forward reference
+    tools: dict[str, "ToolDefinition"]
+    available_tools: dict[
+        str, "ToolDefinition"
+    ]  # Same as tools, kept for compatibility
+    tool_executor: "ToolExecutor"  # Forward reference
+    mail_content: str
+    brain_channel: "BrainChannel"  # Not optional based on user feedback
+    narrative_logger: "MBrainNarrativeLogger"  # Not optional based on user feedback
+    all_brain_tools: dict[str, dict[str, "ToolDefinition"]]
+    static_memory: "StaticMemory"
+
 
 # =============================================================================
 # Tool Types
@@ -94,16 +121,50 @@ class ErrorRecord(TypedDict):
 StaticMemoryValue = str | int | float | bool | list[str] | dict[str, str]
 
 
-class StaticMemory(TypedDict, total=False):
-    """Static memory configuration for a brain."""
+class SharedStaticMemory(TypedDict, total=False):
+    """Shared static memory for all brains in an agent."""
 
+    # Agent identity
     agent_id: str
-    agent_role: str
+    project_id: str
+    agent_email: str
+    mbrain_type: str
+
+    # Agent-level configuration
+    role: str
+    description: str
+
+    # Shared knowledge
+    shared_knowledge: str  # Expanded shared knowledge packs
+
+    # Tool capabilities across all brains
+    brain_tools: dict[str, str]  # brain_name -> tool synopsis
+
+    # Any other agent-level static data
+    metadata: dict[str, Any]
+
+
+class BrainStaticMemory(TypedDict, total=False):
+    """Brain-specific static memory."""
+
+    # Brain identity
+    brain_role: str
+    brain_type: str
+
+    # Brain-specific configuration
     capabilities: list[str]
-    project_context: dict[str, str]
-    persistent_facts: dict[str, str]
+    focus_area: str
+
+    # Brain-specific knowledge
     knowledge_packs: list[str]
     expanded_knowledge: str
+
+    # Brain-specific facts/config
+    brain_config: dict[str, Any]
+
+
+# Keep the old name as an alias for backward compatibility temporarily
+StaticMemory = BrainStaticMemory
 
 
 # =============================================================================
@@ -359,18 +420,3 @@ class DSPyModuleResult(TypedDict):
     reasoning: str | None
     confidence: float | None
     metadata: dict[str, object]
-
-
-class AgentContext(TypedDict):
-    """Context passed to DSPy modules."""
-
-    brain_name: str
-    mbrain_state: object  # MBrainState instance
-    tools: dict[str, ToolDefinition]
-    available_tools: dict[str, ToolDefinition]  # Duplicate for compatibility
-    tool_executor: ToolExecutor
-    mail_content: str  # JSON string of MailBatch
-    brain_channel: object  # BrainChannel instance
-    narrative_logger: NarrativeLogger
-    all_brain_tools: dict[str, dict[str, ToolDefinition]]
-    static_memory: StaticMemory

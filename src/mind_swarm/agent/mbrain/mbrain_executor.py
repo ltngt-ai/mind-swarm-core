@@ -4,7 +4,6 @@ This executor manages the execution flow between different brains,
 handles transitions, and coordinates the overall M-brain behavior.
 """
 
-import json
 from enum import Enum
 from pathlib import Path
 from typing import Any, cast
@@ -13,7 +12,9 @@ import dspy
 
 from mind_swarm.agent.ai_execution.api_key_utils import load_api_key
 from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
-from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
+from mind_swarm.agent.mbrain.mbrain_narrative_logger_enhanced import (
+    MBrainNarrativeLoggerEnhanced as MBrainNarrativeLogger,
+)
 from mind_swarm.agent.mbrain.mbrain_pipeline import MBrainPipeline
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
@@ -24,6 +25,7 @@ from .mbrain_journal import MBrainJournal
 from .mbrain_registry import MBrainConfig
 from .mbrain_state import MBrainState
 from .tool_executor import create_tool_executor
+from .types import SharedStaticMemory
 
 logger = get_logger(__name__)
 
@@ -67,24 +69,14 @@ class BrainContext:
         self.channel = channel
         self.narrative_logger = narrative_logger
 
-    async def execute(self, mail_content: str) -> tuple[BrainDecision, str | None, str]:
+    async def execute(self) -> tuple[BrainDecision, str | None, str]:
         """Execute the brain's pipeline.
-
-        Args:
-            mail_content: JSON formatted mail batch
 
         Returns:
             Tuple of (decision, next_brain, response)
         """
-        # Log brain activation
-        self.journal.brain_activated(
-            brain_name=self.brain_name,
-            message=f"Processing mail batch: {mail_content[:100]}...",
-            context={"mail_length": len(mail_content)},
-        )
-
         # Execute the pipeline
-        result = await self.pipeline.execute(mail_content)
+        result = await self.pipeline.execute()
 
         # Extract decision from result
         response = result.get("response", "")
@@ -179,7 +171,57 @@ class MBrainExecutor:
             memory_curator=memory_curator,
             hierarchical_memory=hierarchical_memory,
             model_name=default_model,
+            agent_email=self.agent_email,
         )
+
+        # Set up shared static memory for all brains
+        shared_static_memory: SharedStaticMemory = {
+            "agent_id": self.agent_id,
+            "project_id": self.project_id,
+            "agent_email": self.agent_email,
+            "mbrain_type": self.mbrain_config.id,
+        }
+
+        # Add metadata fields if present
+        if self.mbrain_config.metadata:
+            if "role" in self.mbrain_config.metadata:
+                shared_static_memory["role"] = self.mbrain_config.metadata["role"]
+            if "description" in self.mbrain_config.metadata:
+                shared_static_memory["description"] = self.mbrain_config.metadata[
+                    "description"
+                ]
+
+        # Check for shared static memory and knowledge packs in config
+        if hasattr(self.mbrain_config, "shared_static_memory"):
+            shared_static_memory.update(self.mbrain_config.shared_static_memory)
+
+        # Check for shared knowledge packs
+        if hasattr(self.mbrain_config, "shared_knowledge_packs"):
+            shared_knowledge_packs = self.mbrain_config.shared_knowledge_packs
+            # Expand shared knowledge packs
+            from mind_swarm.services.knowledge_pack_service import (
+                get_knowledge_pack_service,
+            )
+
+            try:
+                knowledge_service = get_knowledge_pack_service()
+                expanded_knowledge = []
+
+                for pack_id in shared_knowledge_packs:
+                    pack = knowledge_service.get_knowledge_pack(pack_id)
+                    if pack:
+                        content = pack.to_prompt_content()
+                        expanded_knowledge.append(content)
+
+                if expanded_knowledge:
+                    shared_static_memory["shared_knowledge"] = "\n\n".join(
+                        expanded_knowledge
+                    )
+
+            except Exception as e:
+                logger.warning(f"Failed to load shared knowledge packs: {e}")
+
+        self.state.set_shared_static_memory(shared_static_memory)
 
         # Initialize journal
         self.journal = MBrainJournal(self.project_id, self.agent_id)
@@ -252,6 +294,23 @@ class MBrainExecutor:
                             brain_tools[tool_name] = cast(ToolDefinition, tool)
 
             all_brain_tools[brain_name] = brain_tools
+
+        # Generate tool synopses for each brain
+        if self.state:
+            brain_tool_synopses = {}
+            for brain_name, tools in all_brain_tools.items():
+                # Still set in mbrain_state for backward compatibility
+                self.state.set_brain_tools_synopsis(brain_name, tools)
+
+                # Get the generated synopsis
+                brain_tool_synopses[brain_name] = self.state.get_tools_for_brain(
+                    brain_name
+                )
+
+            # Update shared static memory with tool synopses
+            current_shared_memory = self.state.get_shared_static_memory()
+            current_shared_memory["brain_tools"] = brain_tool_synopses
+            self.state.set_shared_static_memory(current_shared_memory)
 
         # Log brain configuration summary
         self.narrative_logger.log_info("🧠 M-Brain Configuration:")
@@ -480,14 +539,8 @@ class MBrainExecutor:
                 f"from sets: {brain_tool_sets}"
             )
 
-    async def process_wake_with_mail(self, mail_content: str) -> dict[str, Any]:
-        """Process wake event with mail messages.
-
-        This is called when the M-brain agent is woken due to receiving mail.
-        The mail_content contains formatted mail messages that need processing.
-
-        Args:
-            mail_content: JSON formatted mail batch containing messages
+    async def process_wake(self) -> dict[str, Any]:
+        """Process wake event .
 
         Returns:
             Dict with processing results
@@ -504,42 +557,19 @@ class MBrainExecutor:
         # Log awakening to narrative
         self.narrative_logger.log_agent_awakening("M-brain agent woken by mail")
 
-        # Log mail received
-        try:
-            mail_data = json.loads(mail_content)
-            mail_count = mail_data.get("count", 0)
-            messages = mail_data.get("messages", [])
-
-            # Create summary of mail
-            summary_parts = []
-            for msg in messages[:3]:  # First 3 messages
-                summary_parts.append(
-                    f"From: {msg.get('from', 'unknown')}, Subject: {msg.get('subject', 'no subject')}"
-                )
-            summary = "; ".join(summary_parts)
-            if mail_count > 3:
-                summary += f" (and {mail_count - 3} more)"
-
-            self.narrative_logger.log_mail_received(mail_count, summary)
-        except (json.JSONDecodeError, KeyError, AttributeError) as e:
-            logger.warning(f"Failed to parse mail JSON: {e}")
-            self.narrative_logger.log_mail_received(1, "Raw mail content")
-
         # Log wake event
         # self.journal is guaranteed non-None after setup()
         assert self.journal is not None
         self.journal.state_changed(
             brain_name="executor",
             state_type="wake",
-            change_description="Agent woken with mail",
-            new_value={"mail_content": mail_content, "status": "processing"},
+            change_description="Agent woken",
+            new_value={"status": "processing"},
         )
 
         # Execution loop
         max_transitions = 10
         transitions = 0
-        current_message = mail_content
-
         while transitions < max_transitions:
             # Get current brain
             if self.current_brain not in self.brains:
@@ -557,11 +587,7 @@ class MBrainExecutor:
                 self.current_brain, transitions + 1, max_transitions
             )
 
-            # Execute brain with current message (which is mail content)
-            logger.debug(
-                f"Passing message to brain '{self.current_brain}': {current_message[:200]}..."
-            )
-            decision, next_brain, response = await brain.execute(current_message)
+            decision, next_brain, response = await brain.execute()
 
             # Log brain response (format to 80 columns, no truncation)
             response_str = str(response)

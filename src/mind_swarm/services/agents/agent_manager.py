@@ -530,75 +530,7 @@ class AgentManager:
             # M-brain agents have their own execution model
             executor = session.metadata.get("mbrain_executor")
             if executor:
-                # Check mail just like traditional agents do
-                mailbox = get_mailbox()
-
-                # Run synchronous check_mail in thread pool to avoid blocking event loop
-                import asyncio
-
-                loop = asyncio.get_event_loop()
-                messages = await loop.run_in_executor(
-                    None, mailbox.check_mail, email_address
-                )
-
-                if not messages:
-                    logger.warning(
-                        f"Wake called but no unread mail for M-brain agent {email_address}"
-                    )
-                    session.state = AgentState.IDLE
-                    await sync_agent_state(session)
-                    return
-
-                # Format the mail messages for the M-brain agent
-                # Just like traditional agents get their mail formatted
-                formatted_messages = []
-                for mail in messages[:10]:  # Limit to 10 like traditional agents
-                    message_info: dict[str, Any] = {
-                        "message_id": mail.message_id,
-                        "from": mail.from_address,
-                        "to": mail.to_address,
-                        "subject": mail.subject,
-                        "body": str(mail.body),
-                        "timestamp": mail.timestamp.isoformat()
-                        if mail.timestamp
-                        else None,
-                        "priority": mail.priority.value
-                        if hasattr(mail.priority, "value")
-                        else str(mail.priority),
-                        "in_reply_to": mail.in_reply_to,
-                    }
-                    if mail.metadata:
-                        message_info["metadata"] = mail.metadata
-                    formatted_messages.append(message_info)
-
-                # Create initial message that includes all the mail
-                import json
-
-                mail_content = json.dumps(
-                    {
-                        "type": "mail_batch",
-                        "messages": formatted_messages,
-                        "count": len(messages),
-                        "total_unread": len(messages),
-                    },
-                    indent=2,
-                )
-
-                # Process wake with the formatted mail batch
-                try:
-                    await executor.process_wake_with_mail(mail_content)
-                    logger.info(
-                        f"M-brain agent {email_address} processed {len(messages)} messages"
-                    )
-
-                    # M-brain agents handle their own replies through tools
-                    # No need to send replies here
-
-                except Exception as e:
-                    logger.error(
-                        f"M-brain agent {email_address} failed to process mail: {e}",
-                        exc_info=True,
-                    )
+                await executor.process_wake()
 
                 # Return to idle state
                 session.state = AgentState.IDLE

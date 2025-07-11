@@ -31,6 +31,9 @@ class MBrainNarrativeLogger:
         self.project_id = project_id
         self.logs_to = logs_to
 
+        # Module context tracking for LLM calls (used by enhanced logger)
+        self._current_module_context: str | None = None
+
         # Determine log directory
         server_port = os.environ.get("MIND_SWARM_PORT", "8000")
         if server_port != "8000":
@@ -106,10 +109,15 @@ class MBrainNarrativeLogger:
         self, brain_name: str, transition: int, max_transitions: int
     ) -> None:
         """Log when a brain is activated."""
+        # Add lighter visual separator for activation
+        self._write_line("", "")  # Empty line before
+        self._write_line("─" * 80, "BRAIN")
         self._write_line(
-            f"🧠 Activating {brain_name} brain (transition {transition}/{max_transitions})",
+            f"🧠 ACTIVATING {brain_name.upper()} BRAIN (transition {transition}/{max_transitions})",
             "BRAIN",
         )
+        self._write_line("─" * 80, "BRAIN")
+        self._write_line("", "")  # Empty line after
 
     def log_brain_thinking(self, brain_name: str, thought: str) -> None:
         """Log what a specific brain is thinking."""
@@ -138,7 +146,14 @@ class MBrainNarrativeLogger:
 
     def log_brain_transition(self, from_brain: str, to_brain: str) -> None:
         """Log brain transitions."""
-        self._write_line(f"🔄 Transitioning: {from_brain} → {to_brain}", "TRANS")
+        # Add visual separator for transitions
+        self._write_line("", "")  # Empty line before
+        self._write_line("═" * 80, "TRANS")
+        self._write_line(
+            f"🔄 BRAIN TRANSITION: {from_brain.upper()} → {to_brain.upper()}", "TRANS"
+        )
+        self._write_line("═" * 80, "TRANS")
+        self._write_line("", "")  # Empty line after
 
     def log_tool_use(
         self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
@@ -166,6 +181,7 @@ class MBrainNarrativeLogger:
         response: str,
         model: str | None = None,
         tokens_used: dict[str, int] | None = None,
+        module_name: str | None = None,
     ) -> None:
         """Log an LLM call with prompt and response.
 
@@ -175,11 +191,14 @@ class MBrainNarrativeLogger:
             model: The model name (optional)
             tokens_used: Token usage dict with input/output/total (optional)
         """
-        # Log the LLM call header
+        # Log the LLM call header with module context
+        header_parts = ["🤖 LLM Call"]
+        if module_name:
+            header_parts.append(f"[{module_name}]")
         if model:
-            self._write_line(f"🤖 LLM Call ({model}):", "LLM")
-        else:
-            self._write_line("🤖 LLM Call:", "LLM")
+            header_parts.append(f"({model})")
+
+        self._write_line(f"{' '.join(header_parts)}:", "LLM")
 
         # Log token usage if available
         if tokens_used:

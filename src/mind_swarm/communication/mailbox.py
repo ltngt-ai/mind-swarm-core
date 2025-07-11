@@ -481,10 +481,13 @@ class MailboxSystem:
                 if mail.status == MessageStatus.UNREAD:
                     mail.status = MessageStatus.READ
                     unread.append(mail)
+                    new_inbox.append(
+                        mail
+                    )  # Keep the message in inbox after marking as read
                 else:
                     new_inbox.append(mail)
 
-            # Update inbox with only non-unread messages
+            # Update inbox with all messages (both newly read and previously read)
             self._inboxes[recipient] = new_inbox
             inbox_size_before = len(inbox_snapshot)
 
@@ -817,6 +820,110 @@ class MailboxSystem:
         thread.sort(key=lambda m: m.timestamp)
 
         return thread
+
+    def get_recent_messages(
+        self,
+        email_address: str,
+        limit: int = 10,
+        include_read: bool = True,
+        include_unread: bool = True,
+    ) -> list[Mail]:
+        """Get the most recent messages for an agent.
+
+        Args:
+            email_address: Agent's email address
+            limit: Maximum number of messages to return
+            include_read: Include read messages
+            include_unread: Include unread messages
+
+        Returns:
+            List of recent messages, sorted by timestamp (newest first)
+        """
+        if not validate_email_address(email_address):
+            raise ValueError(f"Invalid email address: '{email_address}'")
+
+        with self._lock:
+            inbox = self._inboxes[email_address]
+
+            # Filter based on status
+            filtered = []
+            for mail in inbox:
+                if mail.status == MessageStatus.UNREAD and include_unread:
+                    filtered.append(mail)
+                elif mail.status == MessageStatus.READ and include_read:
+                    filtered.append(mail)
+
+            # Sort by timestamp (newest first) and limit
+            sorted_mail = sorted(filtered, key=lambda m: m.timestamp, reverse=True)
+            return sorted_mail[:limit]
+
+    def search_mail(
+        self,
+        email_address: str,
+        query: str | None = None,
+        from_address: str | None = None,
+        subject_contains: str | None = None,
+        body_contains: str | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        limit: int = 50,
+    ) -> list[Mail]:
+        """Search mail with various filters.
+
+        Args:
+            email_address: Agent's email address
+            query: General search query (searches subject and body)
+            from_address: Filter by sender
+            subject_contains: Filter by subject containing text
+            body_contains: Filter by body containing text
+            start_date: Filter by messages after this date
+            end_date: Filter by messages before this date
+            limit: Maximum number of results
+
+        Returns:
+            List of matching messages, sorted by timestamp (newest first)
+        """
+        if not validate_email_address(email_address):
+            raise ValueError(f"Invalid email address: '{email_address}'")
+
+        with self._lock:
+            inbox = self._inboxes[email_address]
+            results = []
+
+            for mail in inbox:
+                # Apply filters
+                if from_address and mail.from_address != from_address:
+                    continue
+
+                if (
+                    subject_contains
+                    and subject_contains.lower() not in mail.subject.lower()
+                ):
+                    continue
+
+                if body_contains and body_contains.lower() not in mail.body.lower():
+                    continue
+
+                if query:
+                    # General query searches both subject and body
+                    query_lower = query.lower()
+                    if (
+                        query_lower not in mail.subject.lower()
+                        and query_lower not in mail.body.lower()
+                    ):
+                        continue
+
+                if start_date and mail.timestamp < start_date:
+                    continue
+
+                if end_date and mail.timestamp > end_date:
+                    continue
+
+                results.append(mail)
+
+            # Sort by timestamp (newest first) and limit
+            sorted_results = sorted(results, key=lambda m: m.timestamp, reverse=True)
+            return sorted_results[:limit]
 
 
 # Global mailbox instance

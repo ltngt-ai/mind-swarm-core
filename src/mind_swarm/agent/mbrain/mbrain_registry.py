@@ -32,6 +32,9 @@ class MBrainConfig:
         # AI configuration
         self.default_ai_config = config_dict.get("default_ai_config", {})
 
+        # Shared knowledge packs for all brains
+        self.shared_knowledge_packs = config_dict.get("shared_knowledge_packs", [])
+
         # Metadata
         self.metadata = config_dict.get("metadata", {})
         self.tags = config_dict.get("tags", [])
