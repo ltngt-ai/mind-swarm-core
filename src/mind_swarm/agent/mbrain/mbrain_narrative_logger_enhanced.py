@@ -193,6 +193,11 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         tokens_used: dict[str, int] | None = None,
     ) -> None:
         """Log an LLM call with intelligent filtering of knowledge packs."""
+        # Debug: log that we're using the enhanced logger
+        self._write_line(
+            f"[Using Enhanced Logger - Verbosity: {self.verbosity}]", "DEBUG"
+        )
+
         # Log the LLM call header
         if model:
             self._write_line(f"🤖 LLM Call ({model}):", "LLM")
@@ -289,3 +294,12 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
             )
 
         return "\n".join(filtered_lines)
+
+    def _format_and_write_text(self, text: str, prefix: str = "") -> None:
+        """Format and write multi-line text with proper indentation.
+
+        Override to ensure we use our filtered text properly.
+        """
+        # For LLM prompts, the text should already be filtered by our log_llm_call
+        # Just call parent implementation
+        super()._format_and_write_text(text, prefix)
