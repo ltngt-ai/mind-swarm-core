@@ -8,7 +8,34 @@ structured types.
 
 from collections.abc import Awaitable, Callable
 from datetime import datetime
-from typing import Literal, Protocol, TypedDict
+from typing import TYPE_CHECKING, Literal, Protocol, TypedDict
+
+if TYPE_CHECKING:
+    from mind_swarm.agent.mbrain.brain_channel import BrainChannel
+    from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
+    from mind_swarm.agent.mbrain.mbrain_state import MBrainState
+
+# =============================================================================
+# Agent Context Types
+# =============================================================================
+
+
+class AgentContext(TypedDict):
+    """Context passed to M-brain modules during execution."""
+
+    brain_name: str
+    mbrain_state: "MBrainState"  # Forward reference
+    tools: dict[str, "ToolDefinition"]
+    available_tools: dict[
+        str, "ToolDefinition"
+    ]  # Same as tools, kept for compatibility
+    tool_executor: "ToolExecutor"  # Forward reference
+    mail_content: str
+    brain_channel: "BrainChannel"  # Not optional based on user feedback
+    narrative_logger: "MBrainNarrativeLogger"  # Not optional based on user feedback
+    all_brain_tools: dict[str, dict[str, "ToolDefinition"]]
+    static_memory: "StaticMemory"
+
 
 # =============================================================================
 # Tool Types
@@ -359,18 +386,3 @@ class DSPyModuleResult(TypedDict):
     reasoning: str | None
     confidence: float | None
     metadata: dict[str, object]
-
-
-class AgentContext(TypedDict):
-    """Context passed to DSPy modules."""
-
-    brain_name: str
-    mbrain_state: object  # MBrainState instance
-    tools: dict[str, ToolDefinition]
-    available_tools: dict[str, ToolDefinition]  # Duplicate for compatibility
-    tool_executor: ToolExecutor
-    mail_content: str  # JSON string of MailBatch
-    brain_channel: object  # BrainChannel instance
-    narrative_logger: NarrativeLogger
-    all_brain_tools: dict[str, dict[str, ToolDefinition]]
-    static_memory: StaticMemory
