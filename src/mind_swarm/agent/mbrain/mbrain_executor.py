@@ -13,7 +13,9 @@ import dspy
 
 from mind_swarm.agent.ai_execution.api_key_utils import load_api_key
 from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
-from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
+from mind_swarm.agent.mbrain.mbrain_narrative_logger_enhanced import (
+    MBrainNarrativeLoggerEnhanced as MBrainNarrativeLogger,
+)
 from mind_swarm.agent.mbrain.mbrain_pipeline import MBrainPipeline
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
