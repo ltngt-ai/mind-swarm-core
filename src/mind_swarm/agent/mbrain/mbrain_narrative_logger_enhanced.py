@@ -184,3 +184,108 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
                 self._write_line(f"   {key}: {{{len(value)} keys}}", "DSPY")
             else:
                 self._write_line(f"   {key}: {value}", "DSPY")
+
+    def log_llm_call(
+        self,
+        prompt: str,
+        response: str,
+        model: str | None = None,
+        tokens_used: dict[str, int] | None = None,
+    ) -> None:
+        """Log an LLM call with intelligent filtering of knowledge packs."""
+        # Log the LLM call header
+        if model:
+            self._write_line(f"🤖 LLM Call ({model}):", "LLM")
+        else:
+            self._write_line("🤖 LLM Call:", "LLM")
+
+        # Log token usage if available
+        if tokens_used:
+            usage_str = []
+            if "input" in tokens_used:
+                usage_str.append(f"in={tokens_used['input']}")
+            if "output" in tokens_used:
+                usage_str.append(f"out={tokens_used['output']}")
+            if "total" in tokens_used:
+                usage_str.append(f"total={tokens_used['total']}")
+            if usage_str:
+                self._write_line(f"   Tokens: {', '.join(usage_str)}", "LLM")
+
+        # Process and filter the prompt
+        filtered_prompt = self._filter_knowledge_packs(prompt)
+
+        # Log prompt
+        self._write_line("   === PROMPT ===", "LLM")
+        self._format_and_write_text(filtered_prompt, prefix="   ")
+
+        # Log response (usually much shorter, so less filtering needed)
+        self._write_line("   === RESPONSE ===", "LLM")
+        if len(response) > 1000 and self.verbosity == "compact":
+            # For very long responses in compact mode, truncate
+            truncated = response[:500] + "\n   ... [truncated] ...\n" + response[-300:]
+            self._format_and_write_text(truncated, prefix="   ")
+        else:
+            self._format_and_write_text(response, prefix="   ")
+        self._write_line("   === END LLM CALL ===", "LLM")
+
+    def _filter_knowledge_packs(self, prompt: str) -> str:
+        """Filter knowledge pack content based on verbosity."""
+        if self.verbosity == "verbose":
+            return prompt  # Show everything in verbose mode
+
+        lines = prompt.split("\n")
+        filtered_lines = []
+        in_knowledge_pack = False
+        knowledge_pack_count = 0
+        pack_start_line = 0
+        pack_name = ""
+
+        for i, line in enumerate(lines):
+            # Detect knowledge pack boundaries
+            if "Knowledge Pack:" in line or "## Knowledge Pack" in line:
+                in_knowledge_pack = True
+                knowledge_pack_count += 1
+                pack_start_line = i
+                pack_name = line.strip()
+
+                if self.verbosity == "compact":
+                    # In compact mode, just show count
+                    filtered_lines.append(
+                        f"   [Knowledge Pack #{knowledge_pack_count}: {pack_name}]"
+                    )
+                    filtered_lines.append("   [... content hidden in compact mode ...]")
+                else:  # normal mode
+                    # Show pack header and first few lines
+                    filtered_lines.append(line)
+            elif in_knowledge_pack and (
+                "---" in line
+                or "===" in line
+                or (i > pack_start_line + 10 and self.verbosity == "normal")
+            ):
+                # End of pack or we've shown enough in normal mode
+                if self.verbosity == "normal" and i > pack_start_line + 10:
+                    filtered_lines.append(
+                        "   [... rest of knowledge pack truncated ...]"
+                    )
+                in_knowledge_pack = False
+            elif in_knowledge_pack and self.verbosity == "compact":
+                # Skip content in compact mode
+                continue
+            elif (
+                in_knowledge_pack
+                and self.verbosity == "normal"
+                and i <= pack_start_line + 10
+            ):
+                # Show first 10 lines in normal mode
+                filtered_lines.append(line)
+            elif not in_knowledge_pack:
+                # Regular content, always show
+                filtered_lines.append(line)
+
+        # Add summary at the end if we filtered content
+        if knowledge_pack_count > 0 and self.verbosity != "verbose":
+            filtered_lines.append(
+                f"\n   [Filtered {knowledge_pack_count} knowledge packs]"
+            )
+
+        return "\n".join(filtered_lines)

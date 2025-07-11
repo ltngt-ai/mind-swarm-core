@@ -160,3 +160,60 @@ def should_show_detail(detail_type: str, iteration: int = 0) -> bool:
 def reset_smart_logging() -> None:
     """Reset smart logging state for new agent execution."""
     _smart_state.reset()
+
+
+def filter_knowledge_packs(text: str, max_lines_per_pack: int = 5) -> str:
+    """Filter knowledge pack content for cleaner logging.
+
+    Args:
+        text: The text potentially containing knowledge packs
+        max_lines_per_pack: Maximum lines to show per pack (0 = hide all)
+
+    Returns:
+        Filtered text with knowledge packs summarized
+    """
+    if get_verbosity() == "verbose":
+        return text
+
+    lines = text.split("\n")
+    filtered_lines = []
+    in_pack = False
+    pack_lines = 0
+    pack_count = 0
+
+    for line in lines:
+        if any(
+            marker in line
+            for marker in ["Knowledge Pack:", "## Knowledge Pack", "# Knowledge Pack"]
+        ):
+            in_pack = True
+            pack_count += 1
+            pack_lines = 0
+
+            if max_lines_per_pack > 0:
+                filtered_lines.append(line)
+                pack_lines += 1
+            else:
+                filtered_lines.append(f"[Knowledge Pack {pack_count}: {line.strip()}]")
+                filtered_lines.append("[... content hidden ...]")
+        elif (
+            in_pack
+            and any(marker in line for marker in ["---", "===", "## ", "# "])
+            and pack_lines > 0
+        ):
+            # Likely end of pack
+            in_pack = False
+        elif in_pack:
+            if pack_lines < max_lines_per_pack:
+                filtered_lines.append(line)
+                pack_lines += 1
+            elif pack_lines == max_lines_per_pack:
+                filtered_lines.append("[... truncated ...]")
+                pack_lines += 1
+        else:
+            filtered_lines.append(line)
+
+    if pack_count > 0 and get_verbosity() != "verbose":
+        filtered_lines.append(f"\n[Total: {pack_count} knowledge packs filtered]")
+
+    return "\n".join(filtered_lines)
