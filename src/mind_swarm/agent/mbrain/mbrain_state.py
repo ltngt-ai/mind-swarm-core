@@ -23,6 +23,7 @@ from mind_swarm.agent.mbrain.types import (
     ErrorRecord,
     KnowledgeItem,
     SearchRecord,
+    SharedStaticMemory,
     StaticMemory,
     StaticMemoryValue,
     ToolExecution,
@@ -113,6 +114,9 @@ class MBrainState:
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
         self.shared = SharedMemory()
+
+        # Shared static memory for all brains (agent identity, role, etc.)
+        self.shared_static_memory: SharedStaticMemory = {}
 
         # Per-brain working memory
         self.brain_memory: dict[str, BrainMemoryEntry] = {}
@@ -396,6 +400,22 @@ class MBrainState:
         """Get the hierarchical memory instance."""
         return self.hierarchical_integration.memory
 
+    def set_shared_static_memory(self, memory: SharedStaticMemory) -> None:
+        """Set the shared static memory for all brains.
+
+        Args:
+            memory: Static memory containing agent identity, role, shared knowledge
+        """
+        self.shared_static_memory = memory
+
+    def get_shared_static_memory(self) -> SharedStaticMemory:
+        """Get the shared static memory.
+
+        Returns:
+            The shared static memory dict
+        """
+        return self.shared_static_memory
+
     def set_brain_tools_synopsis(self, brain_name: str, tools: dict[str, Any]) -> None:
         """Generate and store a synopsis of tools for a brain.
 
@@ -403,7 +423,7 @@ class MBrainState:
             brain_name: Name of the brain (e.g., "doer", "knowledge")
             tools: Dictionary of tool definitions for this brain
         """
-        synopsis_lines = [f"--------- {brain_name} tools ----------"]
+        synopsis_lines = [f"Tools available to {brain_name} brain:"]
 
         for tool_name, tool_def in tools.items():
             if isinstance(tool_def, dict):
@@ -439,8 +459,12 @@ class MBrainState:
 
                 # Create one-line synopsis
                 synopsis_lines.append(
-                    f"{tool_name}{param_signature} - {description[:80]}{'...' if len(description) > 80 else ''}"
+                    f"  - {tool_name}{param_signature} - {description[:80]}{'...' if len(description) > 80 else ''}"
                 )
+
+        # If no tools, make it explicit
+        if len(tools) == 0:
+            synopsis_lines.append("  (No tools available)")
 
         # Store the complete synopsis
         self.brain_tool_synopses[brain_name] = "\n".join(synopsis_lines)

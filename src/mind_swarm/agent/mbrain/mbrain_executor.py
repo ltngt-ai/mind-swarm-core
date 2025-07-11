@@ -25,6 +25,7 @@ from .mbrain_journal import MBrainJournal
 from .mbrain_registry import MBrainConfig
 from .mbrain_state import MBrainState
 from .tool_executor import create_tool_executor
+from .types import SharedStaticMemory
 
 logger = get_logger(__name__)
 
@@ -173,6 +174,55 @@ class MBrainExecutor:
             agent_email=self.agent_email,
         )
 
+        # Set up shared static memory for all brains
+        shared_static_memory: SharedStaticMemory = {
+            "agent_id": self.agent_id,
+            "project_id": self.project_id,
+            "agent_email": self.agent_email,
+            "mbrain_type": self.mbrain_config.id,
+        }
+
+        # Add metadata fields if present
+        if self.mbrain_config.metadata:
+            if "role" in self.mbrain_config.metadata:
+                shared_static_memory["role"] = self.mbrain_config.metadata["role"]
+            if "description" in self.mbrain_config.metadata:
+                shared_static_memory["description"] = self.mbrain_config.metadata[
+                    "description"
+                ]
+
+        # Check for shared static memory and knowledge packs in config
+        if hasattr(self.mbrain_config, "shared_static_memory"):
+            shared_static_memory.update(self.mbrain_config.shared_static_memory)
+
+        # Check for shared knowledge packs
+        if hasattr(self.mbrain_config, "shared_knowledge_packs"):
+            shared_knowledge_packs = self.mbrain_config.shared_knowledge_packs
+            # Expand shared knowledge packs
+            from mind_swarm.services.knowledge_pack_service import (
+                get_knowledge_pack_service,
+            )
+
+            try:
+                knowledge_service = get_knowledge_pack_service()
+                expanded_knowledge = []
+
+                for pack_id in shared_knowledge_packs:
+                    pack = knowledge_service.get_knowledge_pack(pack_id)
+                    if pack:
+                        content = pack.to_prompt_content()
+                        expanded_knowledge.append(content)
+
+                if expanded_knowledge:
+                    shared_static_memory["shared_knowledge"] = "\n\n".join(
+                        expanded_knowledge
+                    )
+
+            except Exception as e:
+                logger.warning(f"Failed to load shared knowledge packs: {e}")
+
+        self.state.set_shared_static_memory(shared_static_memory)
+
         # Initialize journal
         self.journal = MBrainJournal(self.project_id, self.agent_id)
 
@@ -245,10 +295,22 @@ class MBrainExecutor:
 
             all_brain_tools[brain_name] = brain_tools
 
-        # Populate tool synopses in mbrain state for quick reference
+        # Generate tool synopses for each brain
         if self.state:
+            brain_tool_synopses = {}
             for brain_name, tools in all_brain_tools.items():
+                # Still set in mbrain_state for backward compatibility
                 self.state.set_brain_tools_synopsis(brain_name, tools)
+
+                # Get the generated synopsis
+                brain_tool_synopses[brain_name] = self.state.get_tools_for_brain(
+                    brain_name
+                )
+
+            # Update shared static memory with tool synopses
+            current_shared_memory = self.state.get_shared_static_memory()
+            current_shared_memory["brain_tools"] = brain_tool_synopses
+            self.state.set_shared_static_memory(current_shared_memory)
 
         # Log brain configuration summary
         self.narrative_logger.log_info("🧠 M-Brain Configuration:")
