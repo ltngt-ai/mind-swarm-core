@@ -193,10 +193,6 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
         tokens_used: dict[str, int] | None = None,
     ) -> None:
         """Log an LLM call with intelligent filtering of knowledge packs."""
-        # Debug: log that we're using the enhanced logger
-        self._write_line(
-            f"[Using Enhanced Logger - Verbosity: {self.verbosity}]", "DEBUG"
-        )
 
         # Log the LLM call header
         if model:
@@ -247,7 +243,16 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
 
         for i, line in enumerate(lines):
             # Detect knowledge pack boundaries
-            if "Knowledge Pack:" in line or "## Knowledge Pack" in line:
+            if (
+                "Knowledge Pack:" in line
+                or "## Knowledge Pack" in line
+                or "# Knowledge" in line
+                and "Pack" in line
+                or "expanded_knowledge:" in line
+                or "=====" in line
+                and i > 0
+                and "Knowledge" in lines[i - 1]
+            ):
                 in_knowledge_pack = True
                 knowledge_pack_count += 1
                 pack_start_line = i
@@ -263,8 +268,9 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
                     # Show pack header and first few lines
                     filtered_lines.append(line)
             elif in_knowledge_pack and (
-                "---" in line
-                or "===" in line
+                ("---" in line and len(line.strip()) > 10)  # Section separator
+                or "[I" in line  # Truncation marker
+                or "[[" in line  # DSPy section marker
                 or (i > pack_start_line + 10 and self.verbosity == "normal")
             ):
                 # End of pack or we've shown enough in normal mode
