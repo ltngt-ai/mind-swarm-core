@@ -469,12 +469,15 @@ class MBrainState:
 
         return "\n\n".join(self.brain_tool_synopses.values())
 
-    def get_conversation_history(self, limit: int = 10, format: str = "simple") -> str:
+    def get_conversation_history(
+        self, limit: int = 10, format: str = "simple", mark_as_read: bool = False
+    ) -> str:
         """Get formatted conversation history from mailbox singleton.
 
         Args:
             limit: Maximum number of messages to include
             format: Format style - "simple" or "detailed"
+            mark_as_read: If True, atomically mark unread messages as read
 
         Returns:
             Formatted conversation history string for DSPy modules
@@ -484,31 +487,58 @@ class MBrainState:
 
         try:
             # Import here to avoid circular imports
-            from mind_swarm.communication.mailbox import get_mailbox
+            from mind_swarm.communication.mailbox import MessageStatus, get_mailbox
 
             mailbox = get_mailbox()
 
-            # Get recent messages (both read and unread)
-            all_messages = []
+            if mark_as_read:
+                # Use a dict to prevent duplicates, with message_id as key
+                # Store tuple of (message, was_originally_unread)
+                message_dict: dict[str, tuple[Any, bool]] = {}
 
-            # Get unread messages first (these are most important)
-            unread = mailbox.check_mail(self.agent_email)
-            if unread:
-                all_messages.extend(
-                    [(msg, False) for msg in unread]
-                )  # (message, is_read)
+                # First get unread messages and mark them as read atomically
+                unread_messages = mailbox.check_mail(self.agent_email)
+                for msg in unread_messages:
+                    # These were unread when we got them
+                    message_dict[msg.message_id] = (msg, False)
 
-            # Get recent read messages
-            recent_read = mailbox.get_recent_messages(
-                self.agent_email,
-                limit=limit - len(unread),  # Fill up to limit with read messages
-                include_read=True,
-                include_unread=False,  # We already got unread above
-            )
-            if recent_read:
-                all_messages.extend(
-                    [(msg, True) for msg in recent_read]
-                )  # (message, is_read)
+                # Then get recent messages to fill up to limit
+                # This might include the same messages we just marked as read
+                recent_messages = mailbox.get_recent_messages(
+                    self.agent_email,
+                    limit=limit,
+                    include_read=True,
+                    include_unread=True,
+                )
+
+                for msg in recent_messages:
+                    # Only add if not already in dict (unread status takes precedence)
+                    # OR if this message wasn't in the unread list
+                    if msg.message_id not in message_dict:
+                        # This was already read when we got it
+                        message_dict[msg.message_id] = (msg, True)
+
+                # Convert back to list, maintaining order by timestamp
+                all_messages = list(message_dict.values())
+                # Sort by timestamp to maintain chronological order
+                all_messages.sort(key=lambda x: x[0].timestamp, reverse=True)
+                # Limit to requested number
+                all_messages = all_messages[:limit]
+            else:
+                # Get ALL recent messages (both read and unread) in one call
+                # This avoids the Schrödinger's mail problem where check_mail marks them as read
+                recent_messages = mailbox.get_recent_messages(
+                    self.agent_email,
+                    limit=limit,
+                    include_read=True,
+                    include_unread=True,
+                )
+
+                # Mark each message with its read status
+                all_messages = []
+                for msg in recent_messages:
+                    is_read = msg.status == MessageStatus.READ
+                    all_messages.append((msg, is_read))
 
             return self._format_messages_for_ai(all_messages, format)
 
@@ -605,7 +635,7 @@ class MBrainState:
 
             sender_messages = []
             for msg in messages:
-                if hasattr(msg, "get") and msg.get("from", "") == sender_email:
+                if msg.from_address == sender_email:
                     sender_messages.append((msg, False))
                     if len(sender_messages) >= limit:
                         break

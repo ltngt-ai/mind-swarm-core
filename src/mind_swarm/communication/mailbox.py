@@ -481,10 +481,13 @@ class MailboxSystem:
                 if mail.status == MessageStatus.UNREAD:
                     mail.status = MessageStatus.READ
                     unread.append(mail)
+                    new_inbox.append(
+                        mail
+                    )  # Keep the message in inbox after marking as read
                 else:
                     new_inbox.append(mail)
 
-            # Update inbox with only non-unread messages
+            # Update inbox with all messages (both newly read and previously read)
             self._inboxes[recipient] = new_inbox
             inbox_size_before = len(inbox_snapshot)
 
