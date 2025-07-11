@@ -4,6 +4,7 @@ This executor manages the execution flow between different brains,
 handles transitions, and coordinates the overall M-brain behavior.
 """
 
+import json
 from enum import Enum
 from pathlib import Path
 from typing import Any, cast
@@ -76,12 +77,11 @@ class BrainContext:
             Tuple of (decision, next_brain, response)
         """
         # Log brain activation
-        if self.journal:
-            self.journal.brain_activated(
-                brain_name=self.brain_name,
-                message=f"Processing mail batch: {mail_content[:100]}...",
-                context={"mail_length": len(mail_content)},
-            )
+        self.journal.brain_activated(
+            brain_name=self.brain_name,
+            message=f"Processing mail batch: {mail_content[:100]}...",
+            context={"mail_length": len(mail_content)},
+        )
 
         # Execute the pipeline
         result = await self.pipeline.execute(mail_content)
@@ -104,17 +104,16 @@ class BrainContext:
         decision = BrainDecision.from_str(decision_str)
 
         # Log brain decision
-        if self.journal:
-            self.journal.brain_decision(
-                brain_name=self.brain_name,
-                decision=decision.value,
-                next_brain=next_brain,
-                reasoning=response[:200] if response else "",
-                context={
-                    "decision": decision_str,
-                    "result_context": result.get("context", {}),
-                },
-            )
+        self.journal.brain_decision(
+            brain_name=self.brain_name,
+            decision=decision.value,
+            next_brain=next_brain,
+            reasoning=response[:200] if response else "",
+            context={
+                "decision": decision_str,
+                "result_context": result.get("context", {}),
+            },
+        )
 
         return decision, next_brain, response
 
@@ -196,26 +195,23 @@ class MBrainExecutor:
         self.state.current_brain = self.current_brain
 
         # Log expanded static memory
-        if self.narrative_logger:
-            self.narrative_logger.log_info("")
-            self.narrative_logger.log_info("📚 Brain Static Memory (after expansion):")
-            for brain_name, brain_context in self.brains.items():
-                brain_config = self.mbrain_config.brains[brain_name]
-                static_memory = brain_config.get("static_memory", {})
+        self.narrative_logger.log_info("")
+        self.narrative_logger.log_info("📚 Brain Static Memory (after expansion):")
+        for brain_name, brain_context in self.brains.items():
+            brain_config = self.mbrain_config.brains[brain_name]
+            static_memory = brain_config.get("static_memory", {})
 
-                # Get the static memory from the pipeline which has the expanded knowledge
-                if hasattr(brain_context.pipeline, "static_memory"):
-                    static_memory = brain_context.pipeline.static_memory
+            # Get the static memory from the pipeline which has the expanded knowledge
+            if hasattr(brain_context.pipeline, "static_memory"):
+                static_memory = brain_context.pipeline.static_memory
 
-                self.narrative_logger.log_info(f"   [{brain_name}]:")
-                for key, value in static_memory.items():
-                    if isinstance(value, list):
-                        self.narrative_logger.log_info(
-                            f"      {key}: {', '.join(value)}"
-                        )
-                    else:
-                        self.narrative_logger.log_info(f"      {key}: {value}")
-            self.narrative_logger.log_info("")
+            self.narrative_logger.log_info(f"   [{brain_name}]:")
+            for key, value in static_memory.items():
+                if isinstance(value, list):
+                    self.narrative_logger.log_info(f"      {key}: {', '.join(value)}")
+                else:
+                    self.narrative_logger.log_info(f"      {key}: {value}")
+        self.narrative_logger.log_info("")
 
         logger.info(
             f"M-brain executor setup complete with {len(self.brains)} brains, "
@@ -258,64 +254,63 @@ class MBrainExecutor:
             all_brain_tools[brain_name] = brain_tools
 
         # Log brain configuration summary
-        if self.narrative_logger:
-            self.narrative_logger.log_info("🧠 M-Brain Configuration:")
+        self.narrative_logger.log_info("🧠 M-Brain Configuration:")
+        self.narrative_logger.log_info(
+            f"   Starting brain: {self.mbrain_config.starting_brain}"
+        )
+
+        # Log model configuration and memory budget
+        # self.state is guaranteed non-None here as it's initialized before this method is called
+        assert self.state is not None
+        if self.state.model_name:
+            self.narrative_logger.log_info("")
+            self.narrative_logger.log_info("🤖 Model Configuration:")
+            self.narrative_logger.log_info(f"   Model: {self.state.model_name}")
             self.narrative_logger.log_info(
-                f"   Starting brain: {self.mbrain_config.starting_brain}"
+                f"   Context Length: {self.state.context_length:,} tokens"
+            )
+            self.narrative_logger.log_info("")
+            self.narrative_logger.log_info("💾 Memory Budget (Percentages):")
+            budget = self.state.memory_budget
+            self.narrative_logger.log_info(
+                f"   System: {budget.system_percent}% ({budget.system_tokens:,} tokens)"
+            )
+            self.narrative_logger.log_info(
+                f"   Critical: {budget.critical_percent}% ({budget.critical_tokens:,} tokens)"
+            )
+            self.narrative_logger.log_info(
+                f"   Important: {budget.important_percent}% ({budget.important_tokens:,} tokens)"
+            )
+            self.narrative_logger.log_info(
+                f"   Supplemental: {budget.supplemental_percent}% ({budget.supplemental_tokens:,} tokens)"
+            )
+            self.narrative_logger.log_info(
+                f"   Archival: {budget.archival_percent}% ({budget.archival_tokens:,} tokens)"
             )
 
-            # Log model configuration and memory budget
-            if self.state and self.state.model_name:
-                self.narrative_logger.log_info("")
-                self.narrative_logger.log_info("🤖 Model Configuration:")
-                self.narrative_logger.log_info(f"   Model: {self.state.model_name}")
-                self.narrative_logger.log_info(
-                    f"   Context Length: {self.state.context_length:,} tokens"
-                )
-                self.narrative_logger.log_info("")
-                self.narrative_logger.log_info("💾 Memory Budget (Percentages):")
-                budget = self.state.memory_budget
-                self.narrative_logger.log_info(
-                    f"   System: {budget.system_percent}% ({budget.system_tokens:,} tokens)"
-                )
-                self.narrative_logger.log_info(
-                    f"   Critical: {budget.critical_percent}% ({budget.critical_tokens:,} tokens)"
-                )
-                self.narrative_logger.log_info(
-                    f"   Important: {budget.important_percent}% ({budget.important_tokens:,} tokens)"
-                )
-                self.narrative_logger.log_info(
-                    f"   Supplemental: {budget.supplemental_percent}% ({budget.supplemental_tokens:,} tokens)"
-                )
-                self.narrative_logger.log_info(
-                    f"   Archival: {budget.archival_percent}% ({budget.archival_tokens:,} tokens)"
-                )
+        self.narrative_logger.log_info("")
 
-            self.narrative_logger.log_info("")
+        # Log static memory for each brain (before expansion)
+        self.narrative_logger.log_info("📚 Brain Static Memory (before expansion):")
+        for brain_name, brain_config in self.mbrain_config.brains.items():
+            static_memory = brain_config.get("static_memory", {})
+            self.narrative_logger.log_info(f"   [{brain_name}]:")
+            for key, value in static_memory.items():
+                if isinstance(value, list):
+                    self.narrative_logger.log_info(f"      {key}: {', '.join(value)}")
+                else:
+                    self.narrative_logger.log_info(f"      {key}: {value}")
+        self.narrative_logger.log_info("")
 
-            # Log static memory for each brain (before expansion)
-            self.narrative_logger.log_info("📚 Brain Static Memory (before expansion):")
-            for brain_name, brain_config in self.mbrain_config.brains.items():
-                static_memory = brain_config.get("static_memory", {})
-                self.narrative_logger.log_info(f"   [{brain_name}]:")
-                for key, value in static_memory.items():
-                    if isinstance(value, list):
-                        self.narrative_logger.log_info(
-                            f"      {key}: {', '.join(value)}"
-                        )
-                    else:
-                        self.narrative_logger.log_info(f"      {key}: {value}")
-            self.narrative_logger.log_info("")
-
-            # Log brain tools summary
-            self.narrative_logger.log_info("🔧 Brain Tools Summary:")
-            for brain_name, tools in all_brain_tools.items():
-                tool_names = list(tools.keys())
-                self.narrative_logger.log_info(
-                    f"   {brain_name}: {len(tools)} tools - {', '.join(tool_names[:5])}"
-                    + (" ..." if len(tool_names) > 5 else "")
-                )
-            self.narrative_logger.log_info("")  # Add blank line for readability
+        # Log brain tools summary
+        self.narrative_logger.log_info("🔧 Brain Tools Summary:")
+        for brain_name, tools in all_brain_tools.items():
+            tool_names = list(tools.keys())
+            self.narrative_logger.log_info(
+                f"   {brain_name}: {len(tools)} tools - {', '.join(tool_names[:5])}"
+                + (" ..." if len(tool_names) > 5 else "")
+            )
+        self.narrative_logger.log_info("")  # Add blank line for readability
 
         # Second pass: create brain contexts with knowledge of all tools
         for brain_name, brain_config in self.mbrain_config.brains.items():
@@ -384,6 +379,7 @@ class MBrainExecutor:
 
             # Get tools for this brain from the pre-collected set
             brain_tools = all_brain_tools[brain_name]
+            brain_tool_sets = brain_config.get("tool_sets", [])
 
             # Get static memory from config
             static_memory = brain_config.get("static_memory", {})
@@ -399,11 +395,10 @@ class MBrainExecutor:
                     knowledge_service = get_knowledge_pack_service()
 
                     # Log available packs
-                    if self.narrative_logger:
-                        available_packs = knowledge_service.list_pack_ids()
-                        self.narrative_logger.log_info(
-                            f"   Available knowledge packs: {len(available_packs)} - {', '.join(available_packs[:5])}"
-                        )
+                    available_packs = knowledge_service.list_pack_ids()
+                    self.narrative_logger.log_info(
+                        f"   Available knowledge packs: {len(available_packs)} - {', '.join(available_packs[:5])}"
+                    )
 
                     expanded_knowledge = []
                     for pack_id in knowledge_pack_ids:
@@ -413,25 +408,22 @@ class MBrainExecutor:
                             content = pack.to_prompt_content()
                             expanded_knowledge.append(content)
                         else:
-                            if self.narrative_logger:
-                                self.narrative_logger.log_info(
-                                    f"   ⚠️ Knowledge pack '{pack_id}' not found in registry"
-                                )
+                            self.narrative_logger.log_info(
+                                f"   ⚠️ Knowledge pack '{pack_id}' not found in registry"
+                            )
 
                     # Add expanded knowledge to static memory
                     if expanded_knowledge:
                         static_memory["expanded_knowledge"] = "\n\n".join(
                             expanded_knowledge
                         )
-                        if self.narrative_logger:
-                            self.narrative_logger.log_info(
-                                f"   ✓ Loaded {len(expanded_knowledge)} knowledge packs for {brain_name}"
-                            )
-                except Exception as e:
-                    if self.narrative_logger:
                         self.narrative_logger.log_info(
-                            f"   ⚠️ Failed to load knowledge packs: {str(e)}"
+                            f"   ✓ Loaded {len(expanded_knowledge)} knowledge packs for {brain_name}"
                         )
+                except Exception as e:
+                    self.narrative_logger.log_info(
+                        f"   ⚠️ Failed to load knowledge packs: {str(e)}"
+                    )
 
             # Create M-brain pipeline
             # self.state is guaranteed to be non-None here as it's set in setup()
@@ -474,16 +466,14 @@ class MBrainExecutor:
             )
 
             # Register brain with channel
-            if self.channel:
-                self.channel.register_brain(brain_name)
+            self.channel.register_brain(brain_name)
 
             self.brains[brain_name] = brain_context
 
             # Log final tool count to narrative
-            if self.narrative_logger:
-                self.narrative_logger.log_info(
-                    f"   Total tools loaded for {brain_name}: {len(brain_tools)}"
-                )
+            self.narrative_logger.log_info(
+                f"   Total tools loaded for {brain_name}: {len(brain_tools)}"
+            )
 
             logger.info(
                 f"Created brain '{brain_name}' with {len(brain_tools)} tools "
@@ -502,8 +492,10 @@ class MBrainExecutor:
         Returns:
             Dict with processing results
         """
-        if not self.state or not self.brains:
+        if not self.state:
             raise RuntimeError("M-brain executor not setup. Call setup() first.")
+        if not self.brains:
+            raise RuntimeError("M-brain executor has no configured brains.")
 
         # Reset to starting brain for each wake cycle
         self.current_brain = self.mbrain_config.starting_brain
@@ -514,8 +506,6 @@ class MBrainExecutor:
 
         # Log mail received
         try:
-            import json
-
             mail_data = json.loads(mail_content)
             mail_count = mail_data.get("count", 0)
             messages = mail_data.get("messages", [])
@@ -536,13 +526,14 @@ class MBrainExecutor:
             self.narrative_logger.log_mail_received(1, "Raw mail content")
 
         # Log wake event
-        if self.journal:
-            self.journal.state_changed(
-                brain_name="executor",
-                state_type="wake",
-                change_description="Agent woken with mail",
-                new_value={"mail_content": mail_content, "status": "processing"},
-            )
+        # self.journal is guaranteed non-None after setup()
+        assert self.journal is not None
+        self.journal.state_changed(
+            brain_name="executor",
+            state_type="wake",
+            change_description="Agent woken with mail",
+            new_value={"mail_content": mail_content, "status": "processing"},
+        )
 
         # Execution loop
         max_transitions = 10
@@ -636,20 +627,22 @@ class MBrainExecutor:
         )
 
         # Log task completion
-        if self.journal:
-            self.journal.state_changed(
-                brain_name="executor",
-                state_type="task",
-                change_description="Task completed",
-                new_value={
-                    "task_summary": self.state.task_list.get_summary(),
-                    "final_response": self.state.execution.final_response,
-                    "transitions": len(self.state.transitions),
-                },
-            )
+        # self.journal is guaranteed non-None after setup()
+        assert self.journal is not None
+        self.journal.state_changed(
+            brain_name="executor",
+            state_type="task",
+            change_description="Task completed",
+            new_value={
+                "task_summary": self.state.task_list.get_summary(),
+                "final_response": self.state.execution.final_response,
+                "transitions": len(self.state.transitions),
+            },
+        )
 
-            # Save journal summary
-            self.journal.save_summary()
+        # Save journal summary
+        assert self.journal is not None
+        self.journal.save_summary()
 
         # Return execution summary
         return {
@@ -658,7 +651,7 @@ class MBrainExecutor:
             "transitions": len(self.state.transitions),
             "tools_executed": len(self.state.execution.tools_executed),
             "final_brain": self.current_brain,
-            "journal_file": str(self.journal.journal_file) if self.journal else None,
+            "journal_file": str(self.journal.journal_file),
         }
 
     def _get_next_brain(self, decision_context: dict[str, Any]) -> str | None:
