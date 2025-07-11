@@ -18,6 +18,15 @@ from mind_swarm.agent.mbrain.mbrain_memory import (
     MemoryPriority,
 )
 from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
+from mind_swarm.agent.mbrain.types import (
+    BrainMemoryEntry,
+    ErrorRecord,
+    KnowledgeItem,
+    SearchRecord,
+    StaticMemory,
+    StaticMemoryValue,
+    ToolExecution,
+)
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
 
@@ -30,18 +39,18 @@ class KnowledgeState:
 
     searched_packs: set[str] = field(default_factory=set)
     expanded_packs: set[str] = field(default_factory=set)
-    relevant_knowledge: dict[str, Any] = field(default_factory=dict)
+    relevant_knowledge: dict[str, KnowledgeItem] = field(default_factory=dict)
     missing_information: list[str] = field(default_factory=list)
-    search_history: list[dict[str, Any]] = field(default_factory=list)
+    search_history: list[SearchRecord] = field(default_factory=list)
 
 
 @dataclass
 class ExecutionState:
     """State related to task execution."""
 
-    tools_executed: list[dict[str, Any]] = field(default_factory=list)
-    execution_results: dict[str, Any] = field(default_factory=dict)
-    errors: list[dict[str, Any]] = field(default_factory=list)
+    tools_executed: list[ToolExecution] = field(default_factory=list)
+    execution_results: dict[str, object] = field(default_factory=dict)
+    errors: list[ErrorRecord] = field(default_factory=list)
     final_response: str | None = None
 
 
@@ -59,17 +68,19 @@ class SharedMemory:
     """Shared memory accessible by all brains."""
 
     def __init__(self) -> None:
-        self._data: dict[str, Any] = {}
+        self._data: dict[str, StaticMemoryValue] = {}
 
-    def set(self, key: str, value: Any) -> None:
+    def set(self, key: str, value: StaticMemoryValue) -> None:
         """Set a value in shared memory."""
         self._data[key] = value
 
-    def get(self, key: str, default: Any = None) -> Any:
+    def get(
+        self, key: str, default: StaticMemoryValue | None = None
+    ) -> StaticMemoryValue | None:
         """Get a value from shared memory."""
         return self._data.get(key, default)
 
-    def update(self, data: dict[str, Any]) -> None:
+    def update(self, data: dict[str, StaticMemoryValue]) -> None:
         """Update multiple values."""
         self._data.update(data)
 
@@ -102,7 +113,7 @@ class MBrainState:
         self.shared = SharedMemory()
 
         # Per-brain working memory
-        self.brain_memory: dict[str, dict[str, Any]] = {}
+        self.brain_memory: dict[str, BrainMemoryEntry] = {}
 
         # Transition history
         self.transitions: list[BrainTransition] = []
@@ -141,7 +152,7 @@ class MBrainState:
         - Knowledge brain: task_list, knowledge, shared
         - Doer brain: task_list, execution, shared, relevant knowledge
         """
-        view = {
+        view: dict[str, Any] = {
             "task_list": self.task_list,
             "shared": self.shared,
             "current_brain": self.current_brain,
@@ -149,14 +160,14 @@ class MBrainState:
 
         if brain_role == "knowledge":
             view["knowledge"] = self.knowledge
-            view["working_memory"] = self.brain_memory.get("knowledge", {})
+            view["working_memory"] = self.get_brain_memory("knowledge")
         elif brain_role == "doer":
             view["execution"] = self.execution
             view["relevant_knowledge"] = self.knowledge.relevant_knowledge
-            view["working_memory"] = self.brain_memory.get("doer", {})
+            view["working_memory"] = self.get_brain_memory("doer")
         else:
             # Future brain types get appropriate views
-            view["working_memory"] = self.brain_memory.get(brain_role, {})
+            view["working_memory"] = self.get_brain_memory(brain_role)
 
         return view
 
@@ -168,42 +179,54 @@ class MBrainState:
         self.transitions.append(transition)
         self.current_brain = to_brain
 
-    def get_brain_memory(self, brain_role: str) -> dict[str, Any]:
+    def get_brain_memory(self, brain_role: str) -> BrainMemoryEntry:
         """Get working memory for a specific brain."""
         if brain_role not in self.brain_memory:
-            self.brain_memory[brain_role] = {}
+            self.brain_memory[brain_role] = BrainMemoryEntry(
+                last_updated=datetime.now(), entries={}
+            )
         return self.brain_memory[brain_role]
 
     def add_tool_execution(
         self,
         tool_name: str,
-        arguments: dict[str, Any],
-        result: Any,
+        arguments: dict[str, object],
+        result: object,
         success: bool = True,
     ) -> None:
         """Record a tool execution."""
-        self.execution.tools_executed.append(
-            {
-                "tool": tool_name,
-                "arguments": arguments,
-                "result": result,
-                "success": success,
-                "timestamp": datetime.now(),
-            }
-        )
+        from .types import ToolResult
+
+        tool_result: ToolResult = {
+            "success": success,
+            "result": result,
+            "error": None if success else str(result),
+            "duration_ms": None,
+        }
+
+        execution: ToolExecution = {
+            "tool_name": tool_name,
+            "arguments": arguments,
+            "result": tool_result,
+            "timestamp": datetime.now(),
+            "brain_name": self.current_brain or "unknown",
+        }
+        self.execution.tools_executed.append(execution)
 
     def add_knowledge_search(
-        self, search_type: str, query: str, results: list[Any]
+        self, search_type: str, query: str, results: list[KnowledgeItem]
     ) -> None:
         """Record a knowledge search."""
-        self.knowledge.search_history.append(
-            {
-                "type": search_type,
-                "query": query,
-                "results": results,
-                "timestamp": datetime.now(),
-            }
-        )
+
+        search_record: SearchRecord = {
+            "query": query,
+            "search_type": search_type,  # type: ignore # Will be validated at runtime
+            "results_count": len(results),
+            "results": results,
+            "timestamp": datetime.now(),
+            "duration_ms": 0.0,  # Could be calculated if we track start time
+        }
+        self.knowledge.search_history.append(search_record)
 
     def mark_pack_expanded(self, pack_id: str) -> None:
         """Mark a knowledge pack as expanded."""
@@ -217,12 +240,12 @@ class MBrainState:
         self,
         brain_role: str,
         context: str,
-        mail_content: dict[str, Any] | None = None,
-        static_memory: dict[str, Any] | None = None,
+        mail_content: dict[str, object] | None = None,
+        static_memory: StaticMemory | None = None,
         include_historical: bool = True,
     ) -> CuratedMemory:
         """Curate memory specifically for a brain role."""
-        static_memory = static_memory or {}
+        static_memory = static_memory or StaticMemory()
 
         # Sync hierarchical memory with current state
         self.hierarchical_integration.sync_with_mbrain_state(self)

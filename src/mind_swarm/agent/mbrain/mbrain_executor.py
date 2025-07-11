@@ -6,9 +6,17 @@ handles transitions, and coordinates the overall M-brain behavior.
 
 from enum import Enum
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
+import dspy
+
+from mind_swarm.agent.ai_execution.api_key_utils import load_api_key
+from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
+from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
+from mind_swarm.agent.mbrain.mbrain_pipeline import MBrainPipeline
+from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
+from mind_swarm.tools.tool_registry import get_tool_registry
 
 from .brain_channel import BrainChannel
 from .mbrain_journal import MBrainJournal
@@ -26,6 +34,13 @@ class BrainDecision(Enum):
     TRANSITION = "transition"  # Transition to another brain
     COMPLETE = "complete"  # Task complete
 
+    @classmethod
+    def from_str(cls, value: str) -> "BrainDecision":
+        for member in cls:
+            if member.value == value:
+                return member
+        raise ValueError(f"Unknown BrainDecision: {value}")
+
 
 class BrainContext:
     """Execution context for a single brain."""
@@ -35,11 +50,11 @@ class BrainContext:
         brain_name: str,
         brain_config: dict[str, Any],
         mbrain_state: MBrainState,
-        pipeline: Any,  # MBrainPipeline
+        pipeline: MBrainPipeline,
         tools: dict[str, Any],
-        journal: MBrainJournal | None = None,
-        channel: BrainChannel | None = None,
-        narrative_logger: Any | None = None,
+        journal: MBrainJournal,
+        channel: BrainChannel,
+        narrative_logger: MBrainNarrativeLogger,
     ):
         """Initialize brain context."""
         self.brain_name = brain_name
@@ -86,14 +101,7 @@ class BrainContext:
             # Get the actual text response
             response = response.get("message", str(response))
 
-        # Map string decision to enum
-        decision = BrainDecision.CONTINUE
-        if decision_str == "complete":
-            decision = BrainDecision.COMPLETE
-        elif decision_str == "transition":
-            decision = BrainDecision.TRANSITION
-        elif decision_str == "continue":
-            decision = BrainDecision.CONTINUE
+        decision = BrainDecision.from_str(decision_str)
 
         # Log brain decision
         if self.journal:
@@ -141,9 +149,6 @@ class MBrainExecutor:
         self.brains: dict[str, BrainContext] = {}
         self.current_brain: str | None = None
 
-        # Initialize M-brain narrative logger
-        from .mbrain_narrative_logger import MBrainNarrativeLogger
-
         logs_to = mbrain_config.metadata.get("logs_to", "mbrain_agents")
         self.narrative_logger = MBrainNarrativeLogger(
             agent_id=agent_id, project_id=project_id, logs_to=logs_to
@@ -155,10 +160,6 @@ class MBrainExecutor:
         hierarchical_memory = None
         if hasattr(self, "hierarchical_memory"):
             hierarchical_memory = self.hierarchical_memory
-
-        # Initialize state with memory systems
-        from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
-        from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 
         # Create hierarchical memory if not provided
         if not hierarchical_memory:
@@ -221,24 +222,28 @@ class MBrainExecutor:
             f"starting with '{self.current_brain}'"
         )
 
+        # ASSERT and let the type system know this must be non None now
+        assert self.state is not None, "MBrainExecutor.state not initialized"
+        assert self.journal is not None, "MBrainExecutor.journal not initialized"
+        assert self.channel is not None, "MBrainExecutor.channel not initialized"
+        assert self.brains, "MBrainExecutor.brains is empty"
+        assert self.current_brain is not None, "MBrainExecutor.current_brain not set"
+
     async def _create_brain_contexts(self) -> None:
         """Create contexts for all configured brains."""
-        import dspy
-
-        from mind_swarm.tools.tool_registry import get_tool_registry
-
-        from .mbrain_pipeline import MBrainPipeline
 
         tool_registry = get_tool_registry()
         all_tools = tool_registry.get_all_tools()
 
         # First pass: collect all tools for each brain
         # This allows knowledge brain to know what tools other brains have
-        all_brain_tools = {}
+        from .types import ToolDefinition
+
+        all_brain_tools: dict[str, dict[str, ToolDefinition]] = {}
 
         for brain_name, brain_config in self.mbrain_config.brains.items():
             brain_tool_sets = brain_config.get("tool_sets", [])
-            brain_tools = {}
+            brain_tools: dict[str, ToolDefinition] = {}
 
             if brain_tool_sets:
                 from pathlib import Path
@@ -248,7 +253,7 @@ class MBrainExecutor:
                     if source_path:
                         tool_dir = Path(source_path).parent.name
                         if tool_dir in brain_tool_sets:
-                            brain_tools[tool_name] = tool
+                            brain_tools[tool_name] = cast(ToolDefinition, tool)
 
             all_brain_tools[brain_name] = brain_tools
 
@@ -329,10 +334,6 @@ class MBrainExecutor:
             max_tokens = ai_config.get(
                 "max_tokens", default_ai_config.get("max_tokens", 4096)
             )
-
-            # Use API key from config (passed from AgentManager)
-            # Use the shared utility that checks the same sources as traditional agents
-            from mind_swarm.agent.ai_execution.api_key_utils import load_api_key
 
             # Create a config dict that includes the passed API key
             config_with_key = {"api_key": self.api_key} if self.api_key else {}
@@ -458,6 +459,9 @@ class MBrainExecutor:
             )
 
             # Create brain context
+            # At this point in _create_brain_contexts, journal and channel must exist
+            assert self.journal is not None, "journal not initialized"
+            assert self.channel is not None, "channel not initialized"
             brain_context = BrainContext(
                 brain_name=brain_name,
                 brain_config=brain_config,

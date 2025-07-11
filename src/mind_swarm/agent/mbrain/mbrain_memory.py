@@ -12,6 +12,7 @@ from typing import Any
 from tiktoken import encoding_for_model
 
 from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
+from mind_swarm.agent.mbrain.types import StaticMemory
 from mind_swarm.agent.memory.hierarchical_memory import (
     EventType,
     FeatureStatus,
@@ -179,7 +180,7 @@ class MBrainMemoryCurator:
         self,
         context: str,
         mail_content: dict[str, Any],
-        static_memory: dict[str, Any],
+        static_memory: StaticMemory,
         mbrain_state: Any,
         budget: MemoryBudget | None = None,
     ) -> CuratedMemory:
@@ -209,7 +210,7 @@ class MBrainMemoryCurator:
         self,
         context: str,
         knowledge_insights: dict[str, Any],
-        static_memory: dict[str, Any],
+        static_memory: StaticMemory,
         mbrain_state: Any,
         budget: MemoryBudget | None = None,
     ) -> CuratedMemory:
@@ -342,7 +343,7 @@ class MBrainMemoryCurator:
     def _add_static_knowledge(
         self,
         curated: CuratedMemory,
-        static_memory: dict[str, Any],
+        static_memory: StaticMemory,
         context: str,
         budget: MemoryBudget,
     ) -> None:
@@ -388,11 +389,17 @@ class MBrainMemoryCurator:
                 recent_tools = mbrain_state.execution.tools_executed[-5:]
                 tool_text = "## Recent Tool Executions\n"
                 for tool in recent_tools:
-                    tool_text += f"- {tool['tool']}: "
-                    if tool.get("success"):
+                    tool_text += f"- {tool['tool_name']}: "
+                    tool_result = tool.get("result", {})
+                    if isinstance(tool_result, dict) and tool_result.get("success"):
                         tool_text += "Success\n"
                     else:
-                        tool_text += f"Failed - {tool.get('error', 'Unknown error')}\n"
+                        error = (
+                            tool_result.get("error", "Unknown error")
+                            if isinstance(tool_result, dict)
+                            else "Unknown error"
+                        )
+                        tool_text += f"Failed - {error}\n"
 
                 self._add_memory_item(
                     curated,
@@ -405,13 +412,13 @@ class MBrainMemoryCurator:
     def _add_tool_context(
         self,
         curated: CuratedMemory,
-        static_memory: dict[str, Any],
+        static_memory: StaticMemory,
         budget: MemoryBudget,
     ) -> None:
         """Add tool context for execution."""
         # Get available tools from static memory
         available_tools = static_memory.get("available_tools", {})
-        if not available_tools:
+        if not available_tools or not isinstance(available_tools, dict):
             return
         # Build tool descriptions
         tool_lines = ["## Available Tools"]
@@ -549,12 +556,22 @@ class HierarchicalMemoryIntegration:
         # Sync tool executions
         if hasattr(mbrain_state, "execution"):
             for tool_exec in mbrain_state.execution.tools_executed:
+                tool_result = tool_exec.get("result", {})
+                success = False
+                error = None
+                result_data = None
+
+                if isinstance(tool_result, dict):
+                    success = tool_result.get("success", False)
+                    error = tool_result.get("error")
+                    result_data = tool_result.get("result")
+
                 self.memory.working.add_tool_result(
-                    tool_name=tool_exec["tool"],
+                    tool_name=tool_exec["tool_name"],
                     arguments=tool_exec.get("arguments", {}),
-                    result=tool_exec.get("result"),
-                    success=tool_exec.get("success", False),
-                    error=tool_exec.get("error"),
+                    result=result_data,
+                    success=success,
+                    error=error,
                 )
 
     def extract_historical_context(
