@@ -2,17 +2,14 @@
 """
 Test script to verify DSPy logging integration is working.
 """
+import json
 import os
 import sys
-
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
-
-import json
 import tempfile
-
-# Mock the missing dependencies for testing
 import unittest.mock as mock
 from pathlib import Path
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
 with mock.patch("structlog.get_logger"), mock.patch(
     "mind_swarm.core.logging.get_logger"
@@ -21,7 +18,7 @@ with mock.patch("structlog.get_logger"), mock.patch(
         MBrainHierarchicalLogger,
     )
 
-    def test_dspy_integration():
+    def test_dspy_integration() -> bool:
         """Test that DSPy logging wrapper integrates correctly with hierarchical logger."""
 
         # Create temp directory for journal
@@ -34,7 +31,6 @@ with mock.patch("structlog.get_logger"), mock.patch(
                 agent_id="test_agent",
                 agent_email="test@test.com",
                 agent_type="test",
-                journal_dir=journal_dir,
             )
 
             # Test 1: Check if add_llm_call method exists

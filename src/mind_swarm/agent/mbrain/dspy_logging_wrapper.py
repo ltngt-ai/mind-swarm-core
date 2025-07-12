@@ -25,7 +25,7 @@ class LoggingLM(dspy.LM):
         # Track current module context
         self._current_brain = "unknown"
         self._current_module = "unknown"
-        self._current_exec_id = None
+        self._current_exec_id: str | None = None
 
         logger.info(f"Created LoggingLM wrapper for {base_lm.model}")
 
@@ -35,7 +35,7 @@ class LoggingLM(dspy.LM):
         self._current_module = module_name
         self._current_exec_id = exec_id
 
-    def generate(self, prompt: str, **kwargs) -> Any:
+    def generate(self, prompt: str, **kwargs: Any) -> Any:
         """Generate response and log the call."""
         start_time = time.time()
 
@@ -145,10 +145,10 @@ class DSPyLoggingContext:
         self.brain_name = brain_name
         self.module_name = module_name
         self.exec_id = exec_id
-        self.logging_lm = None
-        self.original_lm = None
+        self.logging_lm: LoggingLM | None = None
+        self.original_lm: dspy.LM | None = None
 
-    def __enter__(self) -> "LoggingLM":
+    def __enter__(self) -> LoggingLM:
         """Set up the logging LM wrapper."""
         self.logging_lm = LoggingLM(self.base_lm, self.hierarchical_logger)
         self.logging_lm.set_context(self.brain_name, self.module_name, self.exec_id)

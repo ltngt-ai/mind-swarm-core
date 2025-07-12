@@ -403,19 +403,19 @@ journal_dir = Path.home() / ".mind-swarm" / "journals"
 journal_service = JournalService(journal_dir)
 
 
-@app.get("/api/agents")
+@app.get("/api/agents")  # type: ignore[misc]
 async def get_agents() -> list[AgentSummary]:
     """Get all agents with summaries."""
     return journal_service.get_agent_summaries()
 
 
-@app.get("/api/journals")
+@app.get("/api/journals")  # type: ignore[misc]
 async def get_journals() -> list[JournalFile]:
     """Get all journal files."""
     return journal_service.scan_journals()
 
 
-@app.get("/api/journal/{file_path:path}/entries")
+@app.get("/api/journal/{file_path:path}/entries")  # type: ignore[misc]
 async def get_journal_entries(
     file_path: str,
     entry_type: str | None = None,
@@ -441,13 +441,13 @@ async def get_journal_entries(
         raise HTTPException(status_code=404, detail=str(e)) from e
 
 
-@app.get("/api/journal/{file_path:path}/summary")
+@app.get("/api/journal/{file_path:path}/summary")  # type: ignore[misc]
 async def get_journal_summary(file_path: str) -> dict[str, Any] | None:
     """Get summary for a journal if available."""
     return journal_service.read_summary(file_path)
 
 
-@app.websocket("/ws/journal/{file_path:path}")
+@app.websocket("/ws/journal/{file_path:path}")  # type: ignore[misc]
 async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
     """WebSocket endpoint for live journal updates."""
     await websocket.accept()
@@ -469,7 +469,7 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
         await websocket.close()
 
 
-@app.get("/api/stats")
+@app.get("/api/stats")  # type: ignore[misc]
 async def get_stats() -> dict[str, Any]:
     """Get overall statistics."""
     journals = journal_service.scan_journals()

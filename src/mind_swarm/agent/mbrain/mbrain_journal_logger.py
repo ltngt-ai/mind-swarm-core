@@ -51,10 +51,10 @@ class MBrainJournalLogger:
 
     def set_session_metadata(
         self,
-        brain_config: list[dict[str, Any]] = None,
-        tool_sets: list[str] = None,
-        knowledge_packs: list[str] = None,
-    ):
+        brain_config: list[dict[str, Any]] | None = None,
+        tool_sets: list[str] | None = None,
+        knowledge_packs: list[str] | None = None,
+    ) -> None:
         """Set session metadata for the journal."""
         if brain_config:
             self._brain_config = brain_config
@@ -75,19 +75,19 @@ class MBrainJournalLogger:
     # ========== Narrative Logger Pass-through Methods ==========
     # These just write to the narrative log, no journal entries
 
-    def log_info(self, message: str):
+    def log_info(self, message: str) -> None:
         """Log info to narrative only."""
         self.narrative_logger.log_info(message)
 
-    def log_agent_monologue(self, thought: str):
+    def log_agent_monologue(self, thought: str) -> None:
         """Log agent thoughts to narrative only."""
         self.narrative_logger.log_agent_monologue(thought)
 
-    def log_brain_thinking(self, brain_name: str, thought: str):
+    def log_brain_thinking(self, brain_name: str, thought: str) -> None:
         """Log brain thoughts to narrative only."""
         self.narrative_logger.log_brain_thinking(brain_name, thought)
 
-    def log_completion(self, status: str, transitions: int | None = None):
+    def log_completion(self, status: str, transitions: int | None = None) -> None:
         """Log completion to narrative and journal."""
         if transitions is not None:
             # Called with (status, transitions)
@@ -118,7 +118,7 @@ class MBrainJournalLogger:
         message_or_transition: Any,
         max_transitions: int | None = None,
         context: dict[str, Any] | None = None,
-    ):
+    ) -> None:
         """Log brain activation to both."""
         # Handle both call signatures
         if isinstance(message_or_transition, str):
@@ -144,11 +144,10 @@ class MBrainJournalLogger:
         next_brain: str | None = None,
         reasoning: str = "",
         context: dict[str, Any] | None = None,
-    ):
-        """Log brain decision to both."""
-        self.narrative_logger.log_brain_decision(
-            brain_name, decision, next_brain, reasoning
-        )
+    ) -> None:
+        """Log brain decision to journal."""
+        # log_brain_decision doesn't exist in parent narrative logger
+        # Just log to journal
         self.journal.brain_decision(
             brain_name, decision, next_brain, reasoning, context
         )
@@ -172,14 +171,25 @@ class MBrainJournalLogger:
         metadata: dict[str, Any] | None = None,
     ) -> None:
         """Log mail to both."""
-        self.narrative_logger.log_mail_received(from_email, subject, body)
+        # Convert to parent's expected format (mail_count: int, summary: str)
+        summary = f"From: {from_email}, Subject: {subject}"
+        self.narrative_logger.log_mail_received(1, summary)
         self.journal.message_received(from_email, to_email, subject, body, metadata)
 
     def log_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Log memory state to both."""
-        self.narrative_logger.log_memory_state(brain_name, memory_type, memory_data)
+        # Extract tokens and budget for narrative logger
+        tokens = (
+            memory_data.get("total_tokens", 0) if isinstance(memory_data, dict) else 0
+        )
+        budget = (
+            memory_data.get("budget_remaining", 0)
+            if isinstance(memory_data, dict)
+            else 0
+        )
+        self.narrative_logger.log_memory_state(memory_type, tokens, budget)
 
         # Extract data for journal
         total_tokens = memory_data.get("total_tokens", 0)
@@ -249,18 +259,13 @@ class MBrainJournalLogger:
         error: str | None = None,
     ) -> None:
         """Log complete LLM call to both."""
-        # Log to narrative
+        # Log to narrative with its expected signature
         self.narrative_logger.log_llm_call(
-            brain_name,
-            model,
-            module_name,
-            prompt,
-            response,
-            temperature,
-            max_tokens,
-            tokens_used,
-            duration_ms,
-            error,
+            prompt=prompt,
+            response=response,
+            model=model,
+            tokens_used=tokens_used,
+            module_name=module_name,
         )
 
         # Log to journal
@@ -279,7 +284,7 @@ class MBrainJournalLogger:
 
     def log_tool_use(
         self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
-    ):
+    ) -> None:
         """Log tool use to both."""
         self.narrative_logger.log_tool_use(brain_name, tool_name, args, result)
 
@@ -294,7 +299,7 @@ class MBrainJournalLogger:
         result: Any,
         success: bool = True,
         duration_ms: int | None = None,
-    ):
+    ) -> None:
         """Log tool execution to journal."""
         self.journal.tool_executed(
             brain_name=brain_name,
@@ -314,7 +319,7 @@ class MBrainJournalLogger:
         old_state: dict[str, Any] | None = None,
         new_state: dict[str, Any] | None = None,
         full_task_list: list[dict[str, Any]] | None = None,
-    ):
+    ) -> None:
         """Log task list update to journal."""
         self.journal.task_list_updated(
             brain_name=brain_name,
@@ -347,7 +352,7 @@ def create_mbrain_journal_logger(
     agent_id: str,
     agent_email: str = "",
     agent_type: str = "",
-    **kwargs,
+    **kwargs: Any,
 ) -> MBrainJournalLogger:
     """Factory function to create an M-brain journal logger."""
     return MBrainJournalLogger(

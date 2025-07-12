@@ -2,27 +2,22 @@
 """
 Script to trigger an M-brain agent execution for testing DSPy logging.
 """
+import glob
+import json
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "src"))
 
-import json
 
-# Use subprocess to trigger via the Mind-Swarm server instead
-import time
-
-
-def trigger_agent_execution():
+def trigger_agent_execution() -> bool:
     """Trigger agent execution by sending mail through the system."""
 
     # For now, let's just wait for a new journal file to appear
     # The user can trigger an agent manually via the UI or other means
 
     print("Monitoring for new journal files...")
-
-    import glob
-    import os
 
     journal_dir = os.path.expanduser("~/.mind-swarm/journals")
     existing_files = set(glob.glob(f"{journal_dir}/*.journal"))
