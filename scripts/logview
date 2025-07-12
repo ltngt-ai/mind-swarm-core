@@ -227,8 +227,17 @@ class LogViewer:
 
     def parse_log_line(self, line: str) -> dict[str, Any] | None:
         """Parse a single log line (JSON format)."""
+        if not line.strip():
+            return None
+
         try:
-            return json.loads(line.strip())  # type: ignore[no-any-return]
+            parsed = json.loads(line.strip())
+            # Ensure we always return a dict
+            if isinstance(parsed, dict):
+                return parsed
+            else:
+                # If JSON parses to non-dict (like a string or list), wrap it
+                return {"message": str(parsed), "level": "INFO", "timestamp": ""}
         except json.JSONDecodeError:
             # For non-JSON logs (like narrative logs), return as message
             return {"message": line.strip(), "level": "INFO", "timestamp": ""}
@@ -300,6 +309,10 @@ class LogViewer:
         self, entry: dict[str, Any], format_type: str = "compact"
     ) -> str:
         """Format a log entry for display."""
+        # Safety check - ensure entry is a dict
+        if not isinstance(entry, dict):
+            return f"[ERROR] Invalid log entry type: {type(entry).__name__} - {str(entry)[:100]}"
+
         if format_type == "compact":
             level = entry.get("level", "?").ljust(8)
             timestamp = self.format_timestamp(entry.get("timestamp", ""))

@@ -403,7 +403,11 @@ class MBrainExecutor:
                 api_key=api_key,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                cache=True,  # Enable caching
             )
+
+            # Store LM in settings immediately so it's available to all modules
+            dspy.settings.configure(lm=lm)
 
             # Load brain modules
             brain_modules = []
