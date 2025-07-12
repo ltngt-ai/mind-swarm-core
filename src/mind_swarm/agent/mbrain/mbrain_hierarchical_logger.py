@@ -52,16 +52,18 @@ class MBrainHierarchicalLogger:
 
     def set_session_metadata(
         self,
-        brain_config: list[dict[str, Any]] = None,
-        tool_sets: list[str] = None,
-        knowledge_packs: list[str] = None,
-    ):
+        brain_config: list[dict[str, Any]] | None = None,
+        tool_sets: list[str] | None = None,
+        knowledge_packs: list[str] | None = None,
+    ) -> None:
         """Set session metadata."""
         self.journal.set_configuration(brain_config, tool_sets, knowledge_packs)
 
     # ========== Module Execution Tracking ==========
 
-    def start_module(self, brain_name: str, module_name: str, inputs: dict[str, Any]):
+    def start_module(
+        self, brain_name: str, module_name: str, inputs: dict[str, Any]
+    ) -> str:
         """Start tracking a DSPy module execution."""
         # Log to narrative
         self.narrative_logger.log_info(
@@ -78,7 +80,7 @@ class MBrainHierarchicalLogger:
 
         return self._current_exec_id
 
-    def end_module(self, outputs: dict[str, Any], success: bool = True):
+    def end_module(self, outputs: dict[str, Any], success: bool = True) -> None:
         """End tracking a DSPy module execution."""
         if not self._current_exec_id:
             logger.warning("No module execution to end")
@@ -104,7 +106,7 @@ class MBrainHierarchicalLogger:
         self._module_start_time = None
         self._reasoning_buffer = []
 
-    def add_module_reasoning(self, reasoning: str):
+    def add_module_reasoning(self, reasoning: str) -> None:
         """Add reasoning to current module execution."""
         if self._current_exec_id:
             self._reasoning_buffer.append(reasoning)
@@ -113,7 +115,7 @@ class MBrainHierarchicalLogger:
 
     def log_memory_before(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Log memory state before module execution."""
         # Log summary to narrative
         total_tokens = memory_data.get("total_tokens", 0)
@@ -128,7 +130,7 @@ class MBrainHierarchicalLogger:
 
     def log_memory_after(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Log memory state after module execution."""
         # Log summary to narrative
         total_tokens = memory_data.get("total_tokens", 0)
@@ -147,14 +149,24 @@ class MBrainHierarchicalLogger:
 
     def log_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Log memory state (for compatibility)."""
         # This is called at various points, capture as appropriate
         if self._current_exec_id and not self._current_memory_before:
             self._current_memory_before = memory_data
 
-        # Still log to narrative
-        self.narrative_logger.log_memory_state(brain_name, memory_type, memory_data)
+        # Extract tokens and budget for narrative logger
+        tokens = (
+            memory_data.get("total_tokens", 0) if isinstance(memory_data, dict) else 0
+        )
+        budget = (
+            memory_data.get("budget_remaining", 0)
+            if isinstance(memory_data, dict)
+            else 0
+        )
+
+        # Call with correct signature
+        self.narrative_logger.log_memory_state(memory_type, tokens, budget)
 
     # ========== LLM Calls ==========
 
@@ -170,7 +182,7 @@ class MBrainHierarchicalLogger:
         tokens_used: dict[str, int] | None = None,
         duration_ms: int | None = None,
         error: str | None = None,
-    ):
+    ) -> None:
         """Log LLM call."""
         # Log summary to narrative
         self.narrative_logger.log_llm_call(
@@ -213,7 +225,7 @@ class MBrainHierarchicalLogger:
         tokens: dict[str, int] | None = None,
         temperature: float = 0.0,
         duration_ms: int | None = None,
-    ):
+    ) -> None:
         """Add LLM call to a specific execution (used by DSPy logging wrapper)."""
         self.journal.add_llm_call(
             exec_id=exec_id,
@@ -235,7 +247,7 @@ class MBrainHierarchicalLogger:
         result: Any,
         success: bool = True,
         duration_ms: int | None = None,
-    ):
+    ) -> None:
         """Log tool execution."""
         # Log to narrative
         self.narrative_logger.log_tool_use(brain_name, tool_name, arguments, result)
@@ -255,21 +267,21 @@ class MBrainHierarchicalLogger:
 
     def log_brain_activation(
         self, brain_name: str, transition: int, max_transitions: int
-    ):
+    ) -> None:
         """Log brain activation."""
         self.narrative_logger.log_brain_activation(
             brain_name, transition, max_transitions
         )
         # Brain activations are session-level, not module-level
 
-    def log_brain_transition(self, from_brain: str, to_brain: str):
+    def log_brain_transition(self, from_brain: str, to_brain: str) -> None:
         """Log brain transition."""
         self.narrative_logger.log_brain_transition(from_brain, to_brain)
         self.journal.add_brain_transition(from_brain, to_brain)
 
     # ========== Passthrough Methods ==========
 
-    def log_info(self, message: str):
+    def log_info(self, message: str) -> None:
         """Log info to narrative only."""
         self.narrative_logger.log_info(message)
         # Could parse for module-relevant info
@@ -278,31 +290,38 @@ class MBrainHierarchicalLogger:
         ):
             self.add_module_reasoning(message)
 
-    def log_agent_monologue(self, thought: str):
+    def log_agent_monologue(self, thought: str) -> None:
         """Log agent thoughts."""
         self.narrative_logger.log_agent_monologue(thought)
         # Add to reasoning if in module
         if self._current_exec_id:
             self.add_module_reasoning(thought)
 
-    def log_brain_thinking(self, brain_name: str, thought: str):
+    def log_brain_thinking(self, brain_name: str, thought: str) -> None:
         """Log brain thoughts."""
         self.narrative_logger.log_brain_thinking(brain_name, thought)
         # Add to reasoning if in module
         if self._current_exec_id:
             self.add_module_reasoning(f"[{brain_name}] {thought}")
 
-    def log_agent_awakening(self, message: str):
+    def log_agent_awakening(self, message: str) -> None:
         """Log awakening."""
         self.narrative_logger.log_agent_awakening(message)
 
-    def log_completion(self, status: str, transitions: int):
+    def log_completion(self, status: str, transitions: int) -> None:
         """Log completion."""
         self.narrative_logger.log_completion(status, transitions)
 
-    def log_mail_received(self, from_email: str, subject: str, body: str):
-        """Log mail received."""
-        self.narrative_logger.log_mail_received(from_email, subject, body)
+    def log_mail_received(self, from_email: str, subject: str, body: str) -> None:
+        """Log mail received with extended info."""
+        # Convert to parent's expected format (mail_count: int, summary: str)
+        summary = f"From: {from_email}, Subject: {subject}"
+        self.narrative_logger.log_mail_received(1, summary)
+
+        # Also store the full mail details for journal if needed
+        if self._current_exec_id:
+            # Could add mail to journal context
+            pass
 
     def log_brain_decision(
         self,
@@ -310,7 +329,7 @@ class MBrainHierarchicalLogger:
         decision: str,
         next_brain: str | None = None,
         reasoning: str = "",
-    ):
+    ) -> None:
         """Log brain decision."""
         # log_brain_decision doesn't exist in parent narrative logger
         # Just log to journal
@@ -320,11 +339,11 @@ class MBrainHierarchicalLogger:
 
     def log_tool_use(
         self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
-    ):
+    ) -> None:
         """Log tool use (compatibility)."""
         self.log_tool_execution(brain_name, tool_name, args, result)
 
-    def close(self):
+    def close(self) -> None:
         """Close both loggers."""
         self.journal.close()
         if hasattr(self.narrative_logger, "close"):
@@ -336,7 +355,7 @@ def create_mbrain_hierarchical_logger(
     agent_id: str,
     agent_email: str = "",
     agent_type: str = "",
-    **kwargs,
+    **kwargs: Any,
 ) -> MBrainHierarchicalLogger:
     """Factory function to create a hierarchical logger."""
     return MBrainHierarchicalLogger(

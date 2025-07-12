@@ -340,9 +340,9 @@ class HierarchicalJournal:
     def add_memory_snapshot(
         self,
         exec_id: str,
-        memory_before: dict[str, Any] = None,
-        memory_after: dict[str, Any] = None,
-    ):
+        memory_before: dict[str, Any] | None = None,
+        memory_after: dict[str, Any] | None = None,
+    ) -> None:
         """Add memory snapshot to current execution."""
         if self._execution_stack:
             execution = self._execution_stack[-1]
@@ -401,8 +401,8 @@ class HierarchicalJournal:
         arguments: dict[str, Any],
         result: Any,
         success: bool = True,
-        duration_ms: int = None,
-    ):
+        duration_ms: int | None = None,
+    ) -> None:
         """Add tool execution to current execution."""
         if self._execution_stack:
             execution = self._execution_stack[-1]

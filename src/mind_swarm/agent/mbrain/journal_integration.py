@@ -105,7 +105,7 @@ class JournalAdapter:
 
     def capture_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Capture memory state from narrative logger format."""
         # Extract token count and entries
         total_tokens = memory_data.get("total_tokens", 0)
@@ -222,9 +222,8 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
     def log_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
     ) -> None:
-        """Override to capture memory state in journal."""
-        # Call parent implementation
-        super().log_memory_state(brain_name, memory_type, memory_data)
+        """Capture memory state in journal."""
+        # log_memory_state doesn't exist in parent, so no super() call
 
         # Capture in enhanced journal
         self.adapter.capture_memory_state(brain_name, memory_type, memory_data)
@@ -360,7 +359,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
 
     def log_tool_use(
         self, brain_name: str, tool_name: str, args: dict[str, Any], result: Any
-    ):
+    ) -> None:
         """Log tool use."""
         if hasattr(super(), "log_tool_use"):
             super().log_tool_use(brain_name, tool_name, args, result)
@@ -386,7 +385,7 @@ def create_mbrain_logger(
     agent_id: str,
     agent_email: str = "",
     agent_type: str = "",
-    **kwargs,
+    **kwargs: Any,
 ) -> EnhancedNarrativeLogger:
     """Factory function to create an enhanced M-brain logger."""
     return EnhancedNarrativeLogger(

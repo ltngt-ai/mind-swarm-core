@@ -109,9 +109,11 @@ class MBrainPipeline:
                             + "...",
                             "available_tools": list(self.tools.keys()),
                         }
-                        exec_id = self.narrative_logger.start_module(
-                            self.brain_name, module_name, inputs
-                        )
+                        exec_id = None
+                        if self.narrative_logger:
+                            exec_id = self.narrative_logger.start_module(
+                                self.brain_name, module_name, inputs
+                            )
 
                     # Log memory before if hierarchical logger
                     if hasattr(self.narrative_logger, "log_memory_before"):
@@ -181,7 +183,11 @@ class MBrainPipeline:
                     )
 
                     # End module execution on failure
-                    if exec_id and hasattr(self.narrative_logger, "end_module"):
+                    if (
+                        exec_id
+                        and self.narrative_logger
+                        and hasattr(self.narrative_logger, "end_module")
+                    ):
                         outputs = {"error": str(e), "status": "failed"}
                         self.narrative_logger.end_module(outputs, success=False)
 
