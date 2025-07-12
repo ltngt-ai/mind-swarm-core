@@ -11,10 +11,11 @@ from typing import Any, cast
 import dspy
 
 from mind_swarm.agent.ai_execution.api_key_utils import load_api_key
-from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
-from mind_swarm.agent.mbrain.mbrain_narrative_logger_enhanced import (
-    MBrainNarrativeLoggerEnhanced as MBrainNarrativeLogger,
+from mind_swarm.agent.mbrain.mbrain_hierarchical_logger import (
+    MBrainHierarchicalLogger,
+    create_mbrain_hierarchical_logger,
 )
+from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
 from mind_swarm.agent.mbrain.mbrain_pipeline import MBrainPipeline
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
@@ -57,7 +58,7 @@ class BrainContext:
         tools: dict[str, Any],
         journal: MBrainJournal,
         channel: BrainChannel,
-        narrative_logger: MBrainNarrativeLogger,
+        narrative_logger: MBrainHierarchicalLogger,
     ):
         """Initialize brain context."""
         self.brain_name = brain_name
@@ -141,8 +142,13 @@ class MBrainExecutor:
         self.current_brain: str | None = None
 
         logs_to = mbrain_config.metadata.get("logs_to", "mbrain_agents")
-        self.narrative_logger = MBrainNarrativeLogger(
-            agent_id=agent_id, project_id=project_id, logs_to=logs_to
+        # Use hierarchical logger
+        self.narrative_logger = create_mbrain_hierarchical_logger(
+            project_id=project_id,
+            agent_id=agent_id,
+            agent_email=self.agent_email,
+            agent_type=mbrain_config.id,
+            logs_to=logs_to,
         )
 
     async def setup(self) -> None:
@@ -235,6 +241,32 @@ class MBrainExecutor:
         # Set starting brain
         self.current_brain = self.mbrain_config.starting_brain
         self.state.current_brain = self.current_brain
+
+        # Set session metadata for journal
+        brain_configs = []
+        tool_sets = []
+        knowledge_packs = []
+
+        for brain_name, brain_config in self.mbrain_config.brains.items():
+            brain_configs.append(
+                {
+                    "name": brain_name,
+                    "tools": brain_config.get("tools", []),
+                    "tool_sets": brain_config.get("tool_sets", []),
+                }
+            )
+            tool_sets.extend(brain_config.get("tool_sets", []))
+
+        # Remove duplicates
+        tool_sets = list(set(tool_sets))
+
+        self.narrative_logger.set_session_metadata(
+            brain_config=brain_configs,
+            tool_sets=tool_sets,
+            knowledge_packs=self.mbrain_config.shared_knowledge_packs
+            if hasattr(self.mbrain_config, "shared_knowledge_packs")
+            else [],
+        )
 
         # Log expanded static memory
         self.narrative_logger.log_info("")
@@ -668,6 +700,10 @@ class MBrainExecutor:
         assert self.journal is not None
         self.journal.save_summary()
 
+        # Close the enhanced narrative logger to save its journal
+        if hasattr(self.narrative_logger, "close"):
+            self.narrative_logger.close()
+
         # Return execution summary
         return {
             "task_summary": self.state.task_list.get_summary(),
@@ -726,4 +762,9 @@ class MBrainExecutor:
     async def shutdown(self) -> None:
         """Shutdown the executor and cleanup resources."""
         logger.info("Shutting down M-brain executor")
+
+        # Close the enhanced narrative logger
+        if hasattr(self.narrative_logger, "close"):
+            self.narrative_logger.close()
+
         # Future: cleanup brain contexts, close connections, etc.

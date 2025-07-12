@@ -90,16 +90,100 @@ class MBrainPipeline:
             # Execute modules in sequence
             result = None
             for module in self.modules:
+                module_name = module.__class__.__name__
                 try:
-                    logger.debug(f"Executing module: {module.__class__.__name__}")
+                    logger.debug(f"Executing module: {module_name}")
 
+                    # Start hierarchical tracking if logger supports it
+                    exec_id = None
+                    if hasattr(self.narrative_logger, "start_module"):
+                        # Extract inputs from context and state
+                        inputs = {
+                            "mail_body": getattr(self.mbrain_state, "mail_body", ""),
+                            "mail_subject": getattr(
+                                self.mbrain_state, "mail_subject", ""
+                            ),
+                            "context_summary": str(
+                                agent_context.get("static_memory", {})
+                            )[:200]
+                            + "...",
+                            "available_tools": list(self.tools.keys()),
+                        }
+                        exec_id = self.narrative_logger.start_module(
+                            self.brain_name, module_name, inputs
+                        )
+
+                    # Log memory before if hierarchical logger
+                    if hasattr(self.narrative_logger, "log_memory_before"):
+                        # Get memory safely
+                        try:
+                            hierarchical_memory = (
+                                self.mbrain_state.get_hierarchical_memory()
+                            )
+                            total_tokens = (
+                                getattr(hierarchical_memory, "total_tokens", 0)
+                                if hierarchical_memory
+                                else 0
+                            )
+                        except:
+                            total_tokens = 0
+
+                        memory_data = {
+                            "total_tokens": total_tokens,
+                            "entries": [],  # Would need actual memory entries
+                        }
+                        self.narrative_logger.log_memory_before(
+                            self.brain_name, "working", memory_data
+                        )
+
+                    # Execute module - let runtime handle LLM logging
                     result = await module.forward(agent_context=agent_context)
+
+                    # End hierarchical tracking
+                    if exec_id and hasattr(self.narrative_logger, "end_module"):
+                        outputs = {
+                            "response": str(result.get("response", ""))[:500] + "..."
+                            if len(str(result.get("response", ""))) > 500
+                            else str(result.get("response", "")),
+                            "decision": result.get("decision", "continue"),
+                            "status": "success",
+                        }
+                        self.narrative_logger.end_module(outputs, success=True)
+
+                    # Log memory after if hierarchical logger
+                    if hasattr(self.narrative_logger, "log_memory_after"):
+                        # Get memory safely
+                        try:
+                            hierarchical_memory = (
+                                self.mbrain_state.get_hierarchical_memory()
+                            )
+                            total_tokens = (
+                                getattr(hierarchical_memory, "total_tokens", 0)
+                                if hierarchical_memory
+                                else 0
+                            )
+                        except:
+                            total_tokens = 0
+
+                        memory_data = {
+                            "total_tokens": total_tokens,
+                            "entries": [],  # Would need actual memory entries
+                        }
+                        self.narrative_logger.log_memory_after(
+                            self.brain_name, "working", memory_data
+                        )
 
                 except Exception as e:
                     logger.error(
-                        f"Error executing module {module.__class__.__name__}: {e}",
+                        f"Error executing module {module_name}: {e}",
                         exc_info=True,
                     )
+
+                    # End module execution on failure
+                    if exec_id and hasattr(self.narrative_logger, "end_module"):
+                        outputs = {"error": str(e), "status": "failed"}
+                        self.narrative_logger.end_module(outputs, success=False)
+
                     raise
 
             # LLM calls are now logged directly within each DSPy module
