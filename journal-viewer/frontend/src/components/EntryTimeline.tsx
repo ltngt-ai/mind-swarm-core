@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Box, Typography, Paper, Chip } from '@mui/material';
 import { format } from 'date-fns';
 import { JournalEntry } from '../App';
@@ -16,6 +16,7 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
   onEntryPreview,
   selectedEntryIndex
 }) => {
+  const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const getEntryColor = (type: string) => {
     const colorMap: Record<string, string> = {
       'brain_activation': '#2196f3',
@@ -74,12 +75,28 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
   };
 
   const handleEntryClick = (entry: JournalEntry, index: number) => {
-    if (onEntryPreview) {
-      onEntryPreview(entry, index);
+    // Clear any existing timeout
+    if (clickTimeoutRef.current) {
+      clearTimeout(clickTimeoutRef.current);
+      clickTimeoutRef.current = null;
     }
+
+    // Delay the preview to allow for double-click
+    clickTimeoutRef.current = setTimeout(() => {
+      if (onEntryPreview) {
+        onEntryPreview(entry, index);
+      }
+      clickTimeoutRef.current = null;
+    }, 250);
   };
 
   const handleEntryDoubleClick = (entry: JournalEntry, index: number) => {
+    // Clear the single-click timeout
+    if (clickTimeoutRef.current) {
+      clearTimeout(clickTimeoutRef.current);
+      clickTimeoutRef.current = null;
+    }
+
     if (onEntrySelect) {
       onEntrySelect(entry, index);
     }

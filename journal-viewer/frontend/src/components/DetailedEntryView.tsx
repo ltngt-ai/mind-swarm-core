@@ -45,18 +45,27 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
         <Typography variant="subtitle1">{title}</Typography>
       </AccordionSummary>
       <AccordionDetails>
-        <Typography
-          component="pre"
+        <Paper
           sx={{
-            fontFamily: 'monospace',
-            fontSize: '0.875rem',
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            margin: 0,
+            p: 2,
+            bgcolor: 'grey.900',
+            overflow: 'auto',
+            maxHeight: '400px',
           }}
         >
-          {content}
-        </Typography>
+          <Typography
+            component="div"
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: '0.875rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+              color: 'text.primary',
+            }}
+          >
+            {content}
+          </Typography>
+        </Paper>
       </AccordionDetails>
     </Accordion>
   );
@@ -85,19 +94,83 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
       return <Typography>No LLM data available</Typography>;
     }
 
-    // Parse prompt to extract sections
-    const promptSections: { [key: string]: string } = {};
+    // Helper function to parse sections from text
+    const parseSections = (text: string): { [key: string]: string } => {
+      const sections: { [key: string]: string } = {};
+
+      // First, check if there's a "Respond with" instruction block and split the text
+      const respondMatch = text.match(/^([\s\S]*?)(Respond with the corresponding output fields[\s\S]*)$/);
+      let textToParse = text;
+      let instructionsText = '';
+
+      if (respondMatch) {
+        textToParse = respondMatch[1];
+        instructionsText = respondMatch[2].trim();
+      }
+
+      // Extract sections using markers like [[ ## section_name ## ]]
+      const sectionRegex = /\[\[\s*##\s*([^#]+)\s*##\s*\]\]/g;
+      let match;
+      let lastIndex = 0;
+      let lastSectionName = '';
+
+      while ((match = sectionRegex.exec(textToParse)) !== null) {
+        // If we have a previous section, capture its content
+        if (lastSectionName) {
+          const content = textToParse.substring(lastIndex, match.index).trim();
+          sections[lastSectionName] = content;
+        }
+
+        lastSectionName = match[1].trim();
+        lastIndex = match.index + match[0].length;
+      }
+
+      // Handle the last section from the main text
+      if (lastSectionName) {
+        sections[lastSectionName] = textToParse.substring(lastIndex).trim();
+      }
+
+      // Add instructions as a separate section if found
+      if (instructionsText) {
+        sections['Instructions'] = instructionsText;
+      }
+
+      return sections;
+    };
+
+    // Parse prompt sections
     const prompt = llmData.prompt || '';
+    const promptSections = parseSections(prompt);
 
-    // Extract sections from prompt using markers like [[ ## section_name ## ]]
-    const sectionRegex = /\[\[\s*##\s*([^#]+)\s*##\s*\]\]([\s\S]*?)(?=\[\[\s*##|$)/g;
-    let match;
+    // Check if this is a system/user prompt format
+    const systemMatch = prompt.match(/\[system\]:\s*([\s\S]*?)(?=\[user\]:|$)/);
+    const userMatch = prompt.match(/\[user\]:\s*([\s\S]*?)$/);
 
-    while ((match = sectionRegex.exec(prompt)) !== null) {
-      const sectionName = match[1].trim();
-      const sectionContent = match[2].trim();
-      promptSections[sectionName] = sectionContent;
+    if (systemMatch && userMatch) {
+      // Extract the system instructions part
+      const systemContent = systemMatch[1].trim();
+
+      // Check if there's a "Respond with" instruction at the end
+      const respondMatch = systemContent.match(/([\s\S]*?)(Respond with[\s\S]*)/);
+      if (respondMatch) {
+        promptSections['_system_prompt'] = respondMatch[1].trim();
+        promptSections['_instructions'] = respondMatch[2].trim();
+      } else {
+        promptSections['_system_prompt'] = systemContent;
+      }
+
+      // Parse sections from user part
+      const userSections = parseSections(userMatch[1]);
+      Object.assign(promptSections, userSections);
     }
+
+    // Parse response sections
+    const response = llmData.response || '';
+    const responseSections = parseSections(response);
+
+    // Debug log to see what sections we found
+    console.log('Found prompt sections:', Object.keys(promptSections));
+    console.log('Found response sections:', Object.keys(responseSections));
 
     return (
       <Box>
@@ -114,13 +187,13 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
         </Box>
 
         {/* Token usage */}
-        {llmData.tokens_used && Object.keys(llmData.tokens_used).length > 0 && (
+        {llmData.tokens && Object.keys(llmData.tokens).length > 0 && (
           <Box sx={{ mb: 2 }}>
             <Typography variant="subtitle2" gutterBottom>
               Token Usage
             </Typography>
             <Box display="flex" gap={1}>
-              {Object.entries(llmData.tokens_used).map(([key, value]) => (
+              {Object.entries(llmData.tokens).map(([key, value]) => (
                 <Chip
                   key={key}
                   label={`${key}: ${value}`}
@@ -143,6 +216,24 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
           <Box>
             {Object.keys(promptSections).length > 0 ? (
               <>
+                {/* System prompt if present */}
+                {promptSections['_system_prompt'] && (
+                  <CollapsibleSection
+                    title="System Prompt"
+                    content={promptSections['_system_prompt']}
+                    defaultExpanded={false}
+                  />
+                )}
+
+                {/* Instructions if present */}
+                {promptSections['_instructions'] && (
+                  <CollapsibleSection
+                    title="Instructions"
+                    content={promptSections['_instructions']}
+                    defaultExpanded={false}
+                  />
+                )}
+
                 {/* Known sections with special handling */}
                 {promptSections['static_memory'] && (
                   <CollapsibleSection
@@ -160,17 +251,24 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
                 )}
                 {/* Other sections */}
                 {Object.entries(promptSections).map(([section, content]) => {
-                  if (section !== 'static_memory' && section !== 'working_memory') {
-                    return (
-                      <CollapsibleSection
-                        key={section}
-                        title={section.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
-                        content={content}
-                        defaultExpanded={true}
-                      />
-                    );
+                  // Skip special sections that are already handled above
+                  if (section === 'static_memory' || section === 'working_memory' || section === 'completed' || section === '_system_prompt' || section === '_instructions') {
+                    return null;
                   }
-                  return null;
+
+                  // Skip empty content
+                  if (!content || content.trim() === '') {
+                    return null;
+                  }
+
+                  return (
+                    <CollapsibleSection
+                      key={section}
+                      title={section.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                      content={content}
+                      defaultExpanded={true}
+                    />
+                  );
                 })}
               </>
             ) : (
@@ -194,25 +292,51 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 
         {/* Response tab */}
         {tab === 1 && (
-          <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+          <Box>
             {llmData.error ? (
-              <Typography color="error">
-                Error: {llmData.error}
-              </Typography>
+              <Paper sx={{ p: 2, bgcolor: 'background.default' }}>
+                <Typography color="error">
+                  Error: {llmData.error}
+                </Typography>
+              </Paper>
             ) : (
-              <Typography
-                component="pre"
-                sx={{
-                  fontFamily: 'monospace',
-                  fontSize: '0.875rem',
-                  whiteSpace: 'pre-wrap',
-                  wordBreak: 'break-word',
-                }}
-              >
-                {llmData.response}
-              </Typography>
+              <>
+                {Object.keys(responseSections).length > 0 ? (
+                  // Show sections if found
+                  Object.entries(responseSections).map(([section, content]) => {
+                    // Skip completed marker
+                    if (section === 'completed' || !content || content.trim() === '') {
+                      return null;
+                    }
+
+                    return (
+                      <CollapsibleSection
+                        key={section}
+                        title={section.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                        content={content}
+                        defaultExpanded={true}
+                      />
+                    );
+                  })
+                ) : (
+                  // Fallback to showing full response if no sections found
+                  <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+                    <Typography
+                      component="pre"
+                      sx={{
+                        fontFamily: 'monospace',
+                        fontSize: '0.875rem',
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {response}
+                    </Typography>
+                  </Paper>
+                )}
+              </>
             )}
-          </Paper>
+          </Box>
         )}
 
         {/* Raw data tab */}
