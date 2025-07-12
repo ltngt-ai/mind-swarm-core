@@ -164,6 +164,28 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
 
     def log_llm_call(
         self,
+        prompt: str,
+        response: str,
+        model: str | None = None,
+        tokens_used: dict[str, int] | None = None,
+        module_name: str | None = None,
+    ) -> None:
+        """Override to capture LLM calls in journal."""
+        # Call parent implementation
+        super().log_llm_call(prompt, response, model, tokens_used, module_name)
+
+        # Capture in enhanced journal with basic info
+        self.enhanced_journal.llm_call(
+            brain_name="unknown",  # We don't have brain_name in this signature
+            model=model or "unknown",
+            module_context=module_name or "unknown",
+            prompt=prompt,
+            response=response,
+            tokens_used=tokens_used,
+        )
+
+    def log_llm_call_extended(
+        self,
         brain_name: str,
         model: str,
         module_name: str | None = None,
@@ -176,30 +198,14 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         duration_ms: int | None = None,
         error: str | None = None,
     ) -> None:
-        """Override to capture LLM calls in journal."""
+        """Extended LLM call logging with additional context."""
         # Handle both module_name and module_context parameters
         context = module_context or module_name or "unknown"
 
-        # Call parent implementation with module_name parameter
-        if hasattr(super(), "log_llm_call"):
-            try:
-                super().log_llm_call(
-                    brain_name,
-                    model,
-                    module_name or context,
-                    prompt,
-                    response,
-                    temperature,
-                    max_tokens,
-                    tokens_used,
-                    duration_ms,
-                    error,
-                )
-            except TypeError:
-                # Fallback if parent has different signature
-                pass
+        # Call the standard log_llm_call for parent compatibility
+        self.log_llm_call(prompt, response, model, tokens_used, context)
 
-        # Capture in enhanced journal
+        # Capture extended info in enhanced journal
         self.enhanced_journal.llm_call(
             brain_name=brain_name,
             model=model,
@@ -242,9 +248,8 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         reasoning: str = "",
         context: dict[str, Any] | None = None,
     ) -> None:
-        """Override to capture brain decision in journal."""
-        # Call parent implementation
-        super().log_brain_decision(brain_name, decision, next_brain, reasoning, context)
+        """Capture brain decision in journal."""
+        # This method doesn't exist in parent, so no super() call
 
         # Capture in enhanced journal
         self.enhanced_journal.brain_decision(
@@ -275,9 +280,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         metadata: dict[str, Any] | None = None,
     ) -> None:
         """Log incoming message."""
-        # Call parent if it has this method
-        if hasattr(super(), "log_message_received"):
-            super().log_message_received(from_agent, to_agent, subject, body, metadata)
+        # This method doesn't exist in parent, so no super() call
 
         # Capture in enhanced journal
         self.adapter.capture_message(from_agent, to_agent, subject, body, metadata)

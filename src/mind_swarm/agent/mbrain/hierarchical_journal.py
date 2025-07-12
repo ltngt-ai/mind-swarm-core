@@ -8,7 +8,7 @@ import json
 import time
 from dataclasses import dataclass, field
 from datetime import datetime
-from enum import Enum
+from enum import IntEnum
 from pathlib import Path
 from typing import Any
 
@@ -17,13 +17,13 @@ from mind_swarm.core.logging import get_logger
 logger = get_logger(__name__)
 
 
-class DetailLevel(Enum):
+class DetailLevel(IntEnum):
     """Levels of detail for journal entries."""
 
-    SUMMARY = "summary"  # Just module name and brain
-    OVERVIEW = "overview"  # Inputs/outputs, truncated reasoning
-    DETAILED = "detailed"  # Full memory states, prompts
-    RAW = "raw"  # Exact API calls
+    SUMMARY = 1  # Just module name and brain
+    OVERVIEW = 2  # Inputs/outputs, truncated reasoning
+    DETAILED = 3  # Full memory states, prompts
+    RAW = 4  # Exact API calls
 
 
 @dataclass
@@ -66,7 +66,7 @@ class ModuleExecution:
             "success": self.success,
         }
 
-        if level.value >= DetailLevel.OVERVIEW.value:
+        if level >= DetailLevel.OVERVIEW:
             result.update(
                 {
                     "inputs": self._truncate_dict(self.inputs),
@@ -77,7 +77,7 @@ class ModuleExecution:
                 }
             )
 
-        if level.value >= DetailLevel.DETAILED.value:
+        if level >= DetailLevel.DETAILED:
             result.update(
                 {
                     "memory_before": self._summarize_memory(self.memory_before),
@@ -250,10 +250,10 @@ class HierarchicalJournal:
 
     def set_configuration(
         self,
-        brain_config: list[dict[str, Any]] = None,
-        tool_sets: list[str] = None,
-        knowledge_packs: list[str] = None,
-    ):
+        brain_config: list[dict[str, Any]] | None = None,
+        tool_sets: list[str] | None = None,
+        knowledge_packs: list[str] | None = None,
+    ) -> None:
         """Set session configuration."""
         if brain_config:
             self.session.brain_config = brain_config
@@ -289,7 +289,7 @@ class HierarchicalJournal:
         outputs: dict[str, Any],
         reasoning_summary: str = "",
         success: bool = True,
-    ):
+    ) -> None:
         """End tracking a module execution."""
         if not self._execution_stack:
             logger.warning(f"No execution to end for {exec_id}")
@@ -357,10 +357,10 @@ class HierarchicalJournal:
         model: str,
         prompt: str,
         response: str,
-        tokens: dict[str, int] = None,
+        tokens: dict[str, int] | None = None,
         temperature: float = 0.0,
-        duration_ms: int = None,
-    ):
+        duration_ms: int | None = None,
+    ) -> None:
         """Add LLM call to execution by ID."""
         # Find the execution by ID - could be on stack or already closed
         execution = None

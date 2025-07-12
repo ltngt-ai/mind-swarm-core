@@ -312,9 +312,8 @@ class MBrainHierarchicalLogger:
         reasoning: str = "",
     ):
         """Log brain decision."""
-        self.narrative_logger.log_brain_decision(
-            brain_name, decision, next_brain, reasoning
-        )
+        # log_brain_decision doesn't exist in parent narrative logger
+        # Just log to journal
 
         if decision == "transition" and next_brain:
             self.journal.add_brain_transition(brain_name, next_brain, reasoning)

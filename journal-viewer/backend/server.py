@@ -8,7 +8,7 @@ import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -71,7 +71,7 @@ class JournalService:
 
     def scan_journals(self) -> list[JournalFile]:
         """Scan directory for all journal files."""
-        journals = []
+        journals: list[JournalFile] = []
 
         if not self.journal_dir.exists():
             return journals
@@ -199,7 +199,8 @@ class JournalService:
         path = Path(journal_path).with_suffix(".summary.json")
         if path.exists():
             with open(path) as f:
-                return json.load(f)
+                data = json.load(f)
+                return cast(dict[str, Any], data)
         return None
 
     def _read_journal_file(self, path: Path) -> list[dict[str, Any]]:

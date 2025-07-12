@@ -166,12 +166,12 @@ class MBrainPipeline:
                         except Exception:
                             total_tokens = 0
 
-                        memory_data: dict[str, Any] = {
+                        memory_data_after: dict[str, Any] = {
                             "total_tokens": total_tokens,
                             "entries": [],  # Would need actual memory entries
                         }
                         self.narrative_logger.log_memory_after(
-                            self.brain_name, "working", memory_data
+                            self.brain_name, "working", memory_data_after
                         )
 
                 except Exception as e:
