@@ -98,7 +98,9 @@ class ErrorEntry(JournalEntry):
 class MBrainJournal:
     """Structured journal for M-brain execution."""
 
-    def __init__(self, project_id: str, agent_id: str, journal_dir: Path | None = None):
+    def __init__(
+        self, project_id: str, agent_id: str, journal_dir: Path | None = None
+    ) -> None:
         """Initialize the journal."""
         self.project_id = project_id
         self.agent_id = agent_id

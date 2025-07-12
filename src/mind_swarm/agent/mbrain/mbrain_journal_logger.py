@@ -5,7 +5,7 @@ structured journal entries for meaningful events only.
 """
 
 import time
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.agent.mbrain.enhanced_journal import EnhancedMBrainJournal
 from mind_swarm.agent.mbrain.mbrain_narrative_logger_enhanced import (
@@ -87,7 +87,7 @@ class MBrainJournalLogger:
         """Log brain thoughts to narrative only."""
         self.narrative_logger.log_brain_thinking(brain_name, thought)
 
-    def log_completion(self, status: str, transitions: Optional[int] = None):
+    def log_completion(self, status: str, transitions: int | None = None):
         """Log completion to narrative and journal."""
         if transitions is not None:
             # Called with (status, transitions)
@@ -105,7 +105,7 @@ class MBrainJournalLogger:
 
     # ========== Events that create journal entries ==========
 
-    def log_agent_awakening(self, message: str):
+    def log_agent_awakening(self, message: str) -> None:
         """Log awakening to both narrative and journal."""
         self.narrative_logger.log_agent_awakening(message)
         self.journal.agent_thought(
@@ -116,8 +116,8 @@ class MBrainJournalLogger:
         self,
         brain_name: str,
         message_or_transition: Any,
-        max_transitions: Optional[int] = None,
-        context: Optional[dict[str, Any]] = None,
+        max_transitions: int | None = None,
+        context: dict[str, Any] | None = None,
     ):
         """Log brain activation to both."""
         # Handle both call signatures
@@ -141,9 +141,9 @@ class MBrainJournalLogger:
         self,
         brain_name: str,
         decision: str,
-        next_brain: Optional[str] = None,
+        next_brain: str | None = None,
         reasoning: str = "",
-        context: Optional[dict[str, Any]] = None,
+        context: dict[str, Any] | None = None,
     ):
         """Log brain decision to both."""
         self.narrative_logger.log_brain_decision(
@@ -153,7 +153,7 @@ class MBrainJournalLogger:
             brain_name, decision, next_brain, reasoning, context
         )
 
-    def log_brain_transition(self, from_brain: str, to_brain: str):
+    def log_brain_transition(self, from_brain: str, to_brain: str) -> None:
         """Log brain transition to both."""
         self.narrative_logger.log_brain_transition(from_brain, to_brain)
         self.journal.brain_decision(
@@ -169,8 +169,8 @@ class MBrainJournalLogger:
         to_email: str,
         subject: str,
         body: str,
-        metadata: Optional[dict[str, Any]] = None,
-    ):
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
         """Log mail to both."""
         self.narrative_logger.log_mail_received(from_email, subject, body)
         self.journal.message_received(from_email, to_email, subject, body, metadata)
@@ -217,7 +217,7 @@ class MBrainJournalLogger:
         module_name: str,
         prompt: str,
         temperature: float = 0.0,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> str:
         """Start tracking an LLM call."""
         call_id = f"{brain_name}_{module_name}_{time.time()}"
@@ -243,11 +243,11 @@ class MBrainJournalLogger:
         prompt: str,
         response: str,
         temperature: float = 0.0,
-        max_tokens: Optional[int] = None,
-        tokens_used: Optional[dict[str, int]] = None,
-        duration_ms: Optional[int] = None,
-        error: Optional[str] = None,
-    ):
+        max_tokens: int | None = None,
+        tokens_used: dict[str, int] | None = None,
+        duration_ms: int | None = None,
+        error: str | None = None,
+    ) -> None:
         """Log complete LLM call to both."""
         # Log to narrative
         self.narrative_logger.log_llm_call(
@@ -293,7 +293,7 @@ class MBrainJournalLogger:
         arguments: dict[str, Any],
         result: Any,
         success: bool = True,
-        duration_ms: Optional[int] = None,
+        duration_ms: int | None = None,
     ):
         """Log tool execution to journal."""
         self.journal.tool_executed(
@@ -309,11 +309,11 @@ class MBrainJournalLogger:
         self,
         brain_name: str,
         operation: str,
-        task_id: Optional[str] = None,
+        task_id: str | None = None,
         task_description: str = "",
-        old_state: Optional[dict[str, Any]] = None,
-        new_state: Optional[dict[str, Any]] = None,
-        full_task_list: Optional[list[dict[str, Any]]] = None,
+        old_state: dict[str, Any] | None = None,
+        new_state: dict[str, Any] | None = None,
+        full_task_list: list[dict[str, Any]] | None = None,
     ):
         """Log task list update to journal."""
         self.journal.task_list_updated(
@@ -326,7 +326,7 @@ class MBrainJournalLogger:
             full_task_list=full_task_list,
         )
 
-    def log_configuration_summary(self, config_data: dict[str, Any]):
+    def log_configuration_summary(self, config_data: dict[str, Any]) -> None:
         """Log configuration as a single journal entry."""
         # This captures all the startup configuration info as one event
         self.journal.agent_thought(
@@ -335,7 +335,7 @@ class MBrainJournalLogger:
             content=f"M-Brain Configuration: {config_data}",
         )
 
-    def close(self):
+    def close(self) -> None:
         """Close both loggers."""
         self.journal.save_summary()
         if hasattr(self.narrative_logger, "close"):

@@ -5,7 +5,7 @@ with the existing narrative logger and M-brain execution flow.
 """
 
 import time
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.agent.mbrain.enhanced_journal import EnhancedMBrainJournal
 from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
@@ -17,7 +17,7 @@ logger = get_logger(__name__)
 class JournalAdapter:
     """Adapter to capture narrative log data into the enhanced journal format."""
 
-    def __init__(self, journal: EnhancedMBrainJournal):
+    def __init__(self, journal: EnhancedMBrainJournal) -> None:
         self.journal = journal
         self._llm_call_start: dict[str, dict[str, Any]] = {}
 
@@ -28,7 +28,7 @@ class JournalAdapter:
         module_context: str,
         prompt: str,
         temperature: float = 0.0,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> str:
         """Record the start of an LLM call."""
         call_id = f"{brain_name}_{time.time()}"
@@ -47,9 +47,9 @@ class JournalAdapter:
         self,
         call_id: str,
         response: str,
-        tokens_used: Optional[dict[str, int]] = None,
-        error: Optional[str] = None,
-    ):
+        tokens_used: dict[str, int] | None = None,
+        error: str | None = None,
+    ) -> None:
         """Record the end of an LLM call."""
         if call_id not in self._llm_call_start:
             logger.warning(f"LLM call end without start: {call_id}")
@@ -77,8 +77,8 @@ class JournalAdapter:
         to_agent: str,
         subject: str,
         body: str,
-        metadata: Optional[dict[str, Any]] = None,
-    ):
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
         """Capture incoming message."""
         self.journal.message_received(
             from_agent=from_agent,
@@ -93,8 +93,8 @@ class JournalAdapter:
         brain_name: str,
         thought_type: str,
         content: str,
-        context: Optional[dict[str, Any]] = None,
-    ):
+        context: dict[str, Any] | None = None,
+    ) -> None:
         """Capture agent thought/reasoning."""
         self.journal.agent_thought(
             brain_name=brain_name,
@@ -140,7 +140,7 @@ class JournalAdapter:
 class EnhancedNarrativeLogger(MBrainNarrativeLogger):
     """Extended narrative logger that also writes to enhanced journal."""
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         # Extract our custom parameters before passing to parent
         agent_email = kwargs.pop("agent_email", "")
         agent_type = kwargs.pop("agent_type", "")
@@ -166,16 +166,16 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         self,
         brain_name: str,
         model: str,
-        module_name: str = None,
-        module_context: str = None,
+        module_name: str | None = None,
+        module_context: str | None = None,
         prompt: str = "",
         response: str = "",
         temperature: float = 0.0,
-        max_tokens: Optional[int] = None,
-        tokens_used: Optional[dict[str, int]] = None,
-        duration_ms: Optional[int] = None,
-        error: Optional[str] = None,
-    ):
+        max_tokens: int | None = None,
+        tokens_used: dict[str, int] | None = None,
+        duration_ms: int | None = None,
+        error: str | None = None,
+    ) -> None:
         """Override to capture LLM calls in journal."""
         # Handle both module_name and module_context parameters
         context = module_context or module_name or "unknown"
@@ -215,7 +215,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
 
     def log_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
-    ):
+    ) -> None:
         """Override to capture memory state in journal."""
         # Call parent implementation
         super().log_memory_state(brain_name, memory_type, memory_data)
@@ -224,23 +224,24 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         self.adapter.capture_memory_state(brain_name, memory_type, memory_data)
 
     def log_brain_activation(
-        self, brain_name: str, message: str, context: Optional[dict[str, Any]] = None
-    ):
+        self, brain_name: str, transition: int, max_transitions: int
+    ) -> None:
         """Override to capture brain activation in journal."""
         # Call parent implementation
-        super().log_brain_activation(brain_name, message, context)
+        super().log_brain_activation(brain_name, transition, max_transitions)
 
         # Capture in enhanced journal
-        self.enhanced_journal.brain_activated(brain_name, message, context)
+        message = f"transition {transition}/{max_transitions}"
+        self.enhanced_journal.brain_activated(brain_name, message, None)
 
     def log_brain_decision(
         self,
         brain_name: str,
         decision: str,
-        next_brain: Optional[str] = None,
+        next_brain: str | None = None,
         reasoning: str = "",
-        context: Optional[dict[str, Any]] = None,
-    ):
+        context: dict[str, Any] | None = None,
+    ) -> None:
         """Override to capture brain decision in journal."""
         # Call parent implementation
         super().log_brain_decision(brain_name, decision, next_brain, reasoning, context)
@@ -257,8 +258,8 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         arguments: dict[str, Any],
         result: Any,
         success: bool = True,
-        duration_ms: Optional[int] = None,
-    ):
+        duration_ms: int | None = None,
+    ) -> None:
         """Log tool execution."""
         # Note: This might not exist in parent, but we can add it
         self.enhanced_journal.tool_executed(
@@ -271,8 +272,8 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         to_agent: str,
         subject: str,
         body: str,
-        metadata: Optional[dict[str, Any]] = None,
-    ):
+        metadata: dict[str, Any] | None = None,
+    ) -> None:
         """Log incoming message."""
         # Call parent if it has this method
         if hasattr(super(), "log_message_received"):
@@ -286,13 +287,13 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
         brain_name: str,
         thought_type: str,
         content: str,
-        context: Optional[dict[str, Any]] = None,
-    ):
+        context: dict[str, Any] | None = None,
+    ) -> None:
         """Log agent thought/reasoning."""
         # Capture in enhanced journal
         self.adapter.capture_thought(brain_name, thought_type, content, context)
 
-    def log_agent_awakening(self, message: str):
+    def log_agent_awakening(self, message: str) -> None:
         """Log agent awakening."""
         if hasattr(super(), "log_agent_awakening"):
             super().log_agent_awakening(message)
@@ -301,7 +302,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             brain_name="system", thought_type="awakening", content=message
         )
 
-    def log_agent_monologue(self, message: str, brain_name: Optional[str] = None):
+    def log_agent_monologue(self, message: str, brain_name: str | None = None) -> None:
         """Log agent monologue/thoughts."""
         if hasattr(super(), "log_agent_monologue"):
             # Parent only accepts one argument
@@ -311,7 +312,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             brain_name=brain_name or "system", thought_type="monologue", content=message
         )
 
-    def log_info(self, message: str):
+    def log_info(self, message: str) -> None:
         """Log general info."""
         if hasattr(super(), "log_info"):
             super().log_info(message)
@@ -320,7 +321,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             brain_name="system", thought_type="info", content=message
         )
 
-    def log_brain_thinking(self, brain_name: str, message: str):
+    def log_brain_thinking(self, brain_name: str, message: str) -> None:
         """Log brain thinking."""
         if hasattr(super(), "log_brain_thinking"):
             super().log_brain_thinking(brain_name, message)
@@ -329,7 +330,9 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             brain_name=brain_name, thought_type="thinking", content=message
         )
 
-    def log_brain_transition(self, from_brain: str, to_brain: str, reason: str = ""):
+    def log_brain_transition(
+        self, from_brain: str, to_brain: str, reason: str = ""
+    ) -> None:
         """Log brain transition."""
         if hasattr(super(), "log_brain_transition"):
             # Parent only accepts from_brain and to_brain
@@ -342,11 +345,12 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             reasoning=reason,
         )
 
-    def log_completion(self, message: str):
+    def log_completion(self, status: str, transitions: int) -> None:
         """Log completion."""
         if hasattr(super(), "log_completion"):
-            super().log_completion(message)
+            super().log_completion(status, transitions)
 
+        message = f"{status} (transitions: {transitions})"
         self.enhanced_journal.agent_thought(
             brain_name="system", thought_type="completion", content=message
         )
@@ -367,7 +371,7 @@ class EnhancedNarrativeLogger(MBrainNarrativeLogger):
             success=True,
         )
 
-    def close(self):
+    def close(self) -> None:
         """Save journal summary on close."""
         self.enhanced_journal.save_summary()
         if hasattr(super(), "close"):

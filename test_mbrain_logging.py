@@ -7,7 +7,7 @@ import json
 import aiohttp
 
 
-async def send_mail_to_agent():
+async def send_mail_to_agent() -> None:
     """Send a test mail to trigger M-brain execution."""
     agent_email = "ui_2e5ed7bf@ui_agents.local.mind-swarm.ai"
 

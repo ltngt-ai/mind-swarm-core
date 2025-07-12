@@ -8,7 +8,7 @@ import asyncio
 import json
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -33,8 +33,8 @@ class JournalFile(BaseModel):
     agent_id: str
     session_id: str
     file_path: str
-    start_time: Optional[datetime]
-    end_time: Optional[datetime]
+    start_time: datetime | None
+    end_time: datetime | None
     entry_count: int
     has_summary: bool
 
@@ -44,7 +44,7 @@ class JournalEntry(BaseModel):
 
     timestamp: datetime
     entry_type: str
-    brain_name: Optional[str]
+    brain_name: str | None
     data: dict[str, Any]
 
 
@@ -53,11 +53,11 @@ class AgentSummary(BaseModel):
 
     project_id: str
     agent_id: str
-    agent_email: Optional[str]
-    agent_type: Optional[str]
+    agent_email: str | None
+    agent_type: str | None
     session_count: int
     total_entries: int
-    last_active: Optional[datetime]
+    last_active: datetime | None
     sessions: list[JournalFile]
 
 
@@ -194,7 +194,7 @@ class JournalService:
 
         return entries
 
-    def read_summary(self, journal_path: str) -> Optional[dict[str, Any]]:
+    def read_summary(self, journal_path: str) -> dict[str, Any] | None:
         """Read summary file if it exists."""
         path = Path(journal_path).with_suffix(".summary.json")
         if path.exists():
@@ -347,10 +347,10 @@ class JournalService:
         """Parse ISO format timestamp."""
         try:
             return datetime.fromisoformat(timestamp_str.replace("Z", "+00:00"))
-        except:
+        except Exception:
             return datetime.now()
 
-    async def watch_journal(self, file_path: str, websocket: WebSocket):
+    async def watch_journal(self, file_path: str, websocket: WebSocket) -> None:
         """Watch a journal file for changes and send updates via WebSocket."""
         path = Path(file_path)
         last_size = path.stat().st_size if path.exists() else 0
@@ -385,7 +385,7 @@ class JournalService:
                                 await websocket.send_json(
                                     {"type": "new_entry", "entry": entry.dict()}
                                 )
-                            except:
+                            except Exception:
                                 pass
 
                     last_size = current_size
@@ -417,8 +417,8 @@ async def get_journals() -> list[JournalFile]:
 @app.get("/api/journal/{file_path:path}/entries")
 async def get_journal_entries(
     file_path: str,
-    entry_type: Optional[str] = None,
-    brain_name: Optional[str] = None,
+    entry_type: str | None = None,
+    brain_name: str | None = None,
     limit: int = 1000,
 ) -> list[JournalEntry]:
     """Get entries from a specific journal."""
@@ -437,17 +437,17 @@ async def get_journal_entries(
         return entries[:limit]
 
     except Exception as e:
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=404, detail=str(e)) from e
 
 
 @app.get("/api/journal/{file_path:path}/summary")
-async def get_journal_summary(file_path: str) -> Optional[dict[str, Any]]:
+async def get_journal_summary(file_path: str) -> dict[str, Any] | None:
     """Get summary for a journal if available."""
     return journal_service.read_summary(file_path)
 
 
 @app.websocket("/ws/journal/{file_path:path}")
-async def websocket_journal(websocket: WebSocket, file_path: str):
+async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
     """WebSocket endpoint for live journal updates."""
     await websocket.accept()
 
@@ -469,7 +469,7 @@ async def websocket_journal(websocket: WebSocket, file_path: str):
 
 
 @app.get("/api/stats")
-async def get_stats():
+async def get_stats() -> dict[str, Any]:
     """Get overall statistics."""
     journals = journal_service.scan_journals()
     agents = journal_service.get_agent_summaries()

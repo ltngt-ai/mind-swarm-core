@@ -245,7 +245,6 @@ class MBrainExecutor:
         # Set session metadata for journal
         brain_configs = []
         tool_sets = []
-        knowledge_packs = []
 
         for brain_name, brain_config in self.mbrain_config.brains.items():
             brain_configs.append(

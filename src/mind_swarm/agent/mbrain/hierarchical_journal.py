@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -34,7 +34,7 @@ class ModuleExecution:
     module_name: str
     brain_name: str
     timestamp: datetime = field(default_factory=datetime.now)
-    duration_ms: Optional[int] = None
+    duration_ms: int | None = None
     success: bool = True
 
     # Overview level - inputs/outputs
@@ -43,8 +43,8 @@ class ModuleExecution:
     reasoning_summary: str = ""  # Truncated reasoning
 
     # Detailed level - memory and context
-    memory_before: Optional[dict[str, Any]] = None  # Memory state before
-    memory_after: Optional[dict[str, Any]] = None  # Memory state after
+    memory_before: dict[str, Any] | None = None  # Memory state before
+    memory_after: dict[str, Any] | None = None  # Memory state after
     knowledge_used: list[str] = field(default_factory=list)  # Knowledge pack IDs
     tools_called: list[dict[str, Any]] = field(default_factory=list)  # Tool executions
 
@@ -58,7 +58,7 @@ class ModuleExecution:
 
     def to_dict(self, level: DetailLevel = DetailLevel.SUMMARY) -> dict[str, Any]:
         """Convert to dict with specified detail level."""
-        result = {
+        result: dict[str, Any] = {
             "module_name": self.module_name,
             "brain_name": self.brain_name,
             "timestamp": self.timestamp.isoformat(),
@@ -119,9 +119,7 @@ class ModuleExecution:
                 result[k] = v
         return result
 
-    def _summarize_memory(
-        self, memory: Optional[dict[str, Any]]
-    ) -> Optional[dict[str, Any]]:
+    def _summarize_memory(self, memory: dict[str, Any] | None) -> dict[str, Any] | None:
         """Summarize memory state."""
         if not memory:
             return None
@@ -130,7 +128,7 @@ class ModuleExecution:
             "total_tokens": memory.get("total_tokens", 0),
             "entry_count": len(memory.get("entries", [])),
             "types": list(
-                set(e.get("type", "unknown") for e in memory.get("entries", []))
+                {e.get("type", "unknown") for e in memory.get("entries", [])}
             ),
         }
 
@@ -170,7 +168,7 @@ class AgentSession:
     agent_email: str
     agent_type: str
     start_time: datetime = field(default_factory=datetime.now)
-    end_time: Optional[datetime] = None
+    end_time: datetime | None = None
 
     # Session configuration
     brain_config: list[dict[str, Any]] = field(default_factory=list)
@@ -319,12 +317,12 @@ class HierarchicalJournal:
         # Write to file
         self._save_current_state()
 
-    def _find_execution_by_id(self, exec_id: str) -> Optional[ModuleExecution]:
+    def _find_execution_by_id(self, exec_id: str) -> ModuleExecution | None:
         """Find an execution by ID in all sessions (including nested ones)."""
 
         def search_executions(
             executions: list[ModuleExecution],
-        ) -> Optional[ModuleExecution]:
+        ) -> ModuleExecution | None:
             for execution in executions:
                 # Check if this execution matches the ID pattern
                 if exec_id.startswith(
@@ -418,7 +416,9 @@ class HierarchicalJournal:
             }
             execution.tools_called.append(tool_exec)
 
-    def add_brain_transition(self, from_brain: str, to_brain: str, reason: str = ""):
+    def add_brain_transition(
+        self, from_brain: str, to_brain: str, reason: str = ""
+    ) -> None:
         """Add brain transition."""
         transition = BrainTransition(
             from_brain=from_brain, to_brain=to_brain, reason=reason
@@ -426,7 +426,7 @@ class HierarchicalJournal:
         self.session.transitions.append(transition)
         self._save_current_state()
 
-    def _save_current_state(self):
+    def _save_current_state(self) -> None:
         """Save current journal state to file."""
         try:
             # Write full journal with all details - let the viewer decide what to show
@@ -435,7 +435,7 @@ class HierarchicalJournal:
         except Exception as e:
             logger.error(f"Failed to save journal: {e}")
 
-    def close(self):
+    def close(self) -> None:
         """Close the journal and save final state."""
         self.session.end_time = datetime.now()
         self._save_current_state()

@@ -125,10 +125,10 @@ class MBrainPipeline:
                                 if hierarchical_memory
                                 else 0
                             )
-                        except:
+                        except Exception:
                             total_tokens = 0
 
-                        memory_data = {
+                        memory_data: dict[str, Any] = {
                             "total_tokens": total_tokens,
                             "entries": [],  # Would need actual memory entries
                         }
@@ -148,7 +148,8 @@ class MBrainPipeline:
                             "decision": result.get("decision", "continue"),
                             "status": "success",
                         }
-                        self.narrative_logger.end_module(outputs, success=True)
+                        if self.narrative_logger:
+                            self.narrative_logger.end_module(outputs, success=True)
 
                     # Log memory after if hierarchical logger
                     if hasattr(self.narrative_logger, "log_memory_after"):
@@ -162,10 +163,10 @@ class MBrainPipeline:
                                 if hierarchical_memory
                                 else 0
                             )
-                        except:
+                        except Exception:
                             total_tokens = 0
 
-                        memory_data = {
+                        memory_data: dict[str, Any] = {
                             "total_tokens": total_tokens,
                             "entries": [],  # Would need actual memory entries
                         }

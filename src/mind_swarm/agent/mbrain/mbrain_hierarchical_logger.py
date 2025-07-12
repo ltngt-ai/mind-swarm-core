@@ -5,7 +5,7 @@ hierarchical journal entries for module executions.
 """
 
 import time
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.agent.mbrain.hierarchical_journal import HierarchicalJournal
 from mind_swarm.agent.mbrain.mbrain_narrative_logger_enhanced import (
@@ -42,12 +42,12 @@ class MBrainHierarchicalLogger:
         )
 
         # Track module execution context
-        self._current_exec_id: Optional[str] = None
-        self._module_start_time: Optional[float] = None
+        self._current_exec_id: str | None = None
+        self._module_start_time: float | None = None
 
         # Buffer for collecting module data
         self._current_inputs: dict[str, Any] = {}
-        self._current_memory_before: Optional[dict[str, Any]] = None
+        self._current_memory_before: dict[str, Any] | None = None
         self._reasoning_buffer: list[str] = []
 
     def set_session_metadata(
@@ -166,10 +166,10 @@ class MBrainHierarchicalLogger:
         prompt: str,
         response: str,
         temperature: float = 0.0,
-        max_tokens: Optional[int] = None,
-        tokens_used: Optional[dict[str, int]] = None,
-        duration_ms: Optional[int] = None,
-        error: Optional[str] = None,
+        max_tokens: int | None = None,
+        tokens_used: dict[str, int] | None = None,
+        duration_ms: int | None = None,
+        error: str | None = None,
     ):
         """Log LLM call."""
         # Log summary to narrative
@@ -210,9 +210,9 @@ class MBrainHierarchicalLogger:
         model: str,
         prompt: str,
         response: str,
-        tokens: Optional[dict[str, int]] = None,
+        tokens: dict[str, int] | None = None,
         temperature: float = 0.0,
-        duration_ms: Optional[int] = None,
+        duration_ms: int | None = None,
     ):
         """Add LLM call to a specific execution (used by DSPy logging wrapper)."""
         self.journal.add_llm_call(
@@ -234,7 +234,7 @@ class MBrainHierarchicalLogger:
         arguments: dict[str, Any],
         result: Any,
         success: bool = True,
-        duration_ms: Optional[int] = None,
+        duration_ms: int | None = None,
     ):
         """Log tool execution."""
         # Log to narrative
@@ -308,7 +308,7 @@ class MBrainHierarchicalLogger:
         self,
         brain_name: str,
         decision: str,
-        next_brain: Optional[str] = None,
+        next_brain: str | None = None,
         reasoning: str = "",
     ):
         """Log brain decision."""

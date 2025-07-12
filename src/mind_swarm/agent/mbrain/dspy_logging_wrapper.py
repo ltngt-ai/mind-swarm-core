@@ -13,7 +13,7 @@ logger = get_logger(__name__)
 class LoggingLM(dspy.LM):
     """Wrapper around DSPy LM that automatically logs all LLM calls."""
 
-    def __init__(self, base_lm: dspy.LM, hierarchical_logger: Any):
+    def __init__(self, base_lm: dspy.LM, hierarchical_logger: Any) -> None:
         """Initialize the logging wrapper."""
         # Copy all attributes from base LM
         super().__init__(model=base_lm.model, **getattr(base_lm, "kwargs", {}))
@@ -29,7 +29,7 @@ class LoggingLM(dspy.LM):
 
         logger.info(f"Created LoggingLM wrapper for {base_lm.model}")
 
-    def set_context(self, brain_name: str, module_name: str, exec_id: str):
+    def set_context(self, brain_name: str, module_name: str, exec_id: str) -> None:
         """Set the current execution context."""
         self._current_brain = brain_name
         self._current_module = module_name
@@ -124,7 +124,7 @@ class LoggingLM(dspy.LM):
 
             raise
 
-    def __getattr__(self, name):
+    def __getattr__(self, name: str) -> Any:
         """Delegate any other method calls to the base LM."""
         return getattr(self.base_lm, name)
 
@@ -148,7 +148,7 @@ class DSPyLoggingContext:
         self.logging_lm = None
         self.original_lm = None
 
-    def __enter__(self):
+    def __enter__(self) -> "LoggingLM":
         """Set up the logging LM wrapper."""
         self.logging_lm = LoggingLM(self.base_lm, self.hierarchical_logger)
         self.logging_lm.set_context(self.brain_name, self.module_name, self.exec_id)
@@ -159,7 +159,7 @@ class DSPyLoggingContext:
 
         return self.logging_lm
 
-    def __exit__(self, exc_type, exc_val, exc_tb):
+    def __exit__(self, exc_type: Any, exc_val: Any, exc_tb: Any) -> None:
         """Restore original LM."""
         if self.original_lm:
             dspy.settings.configure(lm=self.original_lm)
