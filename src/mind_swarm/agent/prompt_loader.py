@@ -112,31 +112,20 @@ async def load_knowledge_packs(
     # ========================================================================
     # CORE KNOWLEDGE PACKS - Always included for all agents
     # ========================================================================
-    # Load ALL packs from knowledge/core directory - these are essential
-    try:
-        core_packs = service.get_core_knowledge_packs()
-        core_pack_ids = [pack.id for pack in core_packs]
-        if core_pack_ids:
-            logger.info(
-                f"Loading {len(core_pack_ids)} core knowledge packs: {core_pack_ids}"
-            )
-            pack_ids.extend(core_pack_ids)
-        else:
-            # Fallback to known core packs if the service method doesn't exist
-            logger.warning("No core packs found via service, using fallback list")
-            fallback_core_pack_ids = [
-                "agent-operating-fundamentals",  # Core agent behavior and patterns
-                "mindswarm-basics",  # Basic Mind-Swarm concepts
-            ]
-            pack_ids.extend(fallback_core_pack_ids)
-    except AttributeError:
-        # If the service doesn't have get_core_knowledge_packs method yet
-        logger.info("Using hardcoded core knowledge pack list")
-        fallback_core_pack_ids = [
-            "agent-operating-fundamentals",  # Core agent behavior and patterns
-            "mindswarm-basics",  # Basic Mind-Swarm concepts
-        ]
-        pack_ids.extend(fallback_core_pack_ids)
+    # Get packs from "fundamentals" or "core" categories
+    core_results = service.browse_by_category("fundamentals", limit=20)
+    if not core_results:
+        # Try "core" category as fallback
+        core_results = service.browse_by_category("core", limit=20)
+
+    if core_results:
+        core_pack_ids = [result.pack_id for result in core_results]
+        logger.info(
+            f"Loading {len(core_pack_ids)} core knowledge packs: {core_pack_ids}"
+        )
+        pack_ids.extend(core_pack_ids)
+    else:
+        logger.warning("No core/fundamental packs found, knowledge may be limited")
 
     # ========================================================================
     # AGENT TYPE SPECIFIC PACKS
@@ -199,42 +188,56 @@ async def load_knowledge_packs(
         header = "\n" + "#" * 80 + "\n# TAGGED KNOWLEDGE\n" + "#" * 80
         knowledge_packs.append(header)
 
-        tagged_packs = service.get_packs_by_tags(pack_tags)
-        for pack in tagged_packs:
-            if pack.to_prompt_content() not in knowledge_packs:
-                knowledge_packs.append(pack.to_prompt_content())
-                logger.info(f"Loaded tagged pack '{pack.id}' for agent {agent_id}")
+        # Search for packs with matching tags
+        for tag in pack_tags:
+            search_results = service.search_knowledge(tag, limit=10)
+            for result in search_results:
+                pack = result.pack
+                if pack and pack.to_prompt_content() not in knowledge_packs:
+                    knowledge_packs.append(pack.to_prompt_content())
+                    logger.info(f"Loaded tagged pack '{pack.id}' for agent {agent_id}")
 
     # ========================================================================
     # CAPABILITY-BASED KNOWLEDGE PACKS
     # ========================================================================
     # Load agent-type specific knowledge (unless disabled)
     if agent_info.agent_type and not template_vars.get("skip_agent_knowledge"):
-        # Get packs that provide capabilities for this agent type
-        agent_packs = service.get_packs_by_capabilities(
-            [agent_info.agent_type, "agents"]
-        )
+        # Search for packs relevant to this agent type
+        agent_results = service.search_knowledge(agent_info.agent_type, limit=10)
+
+        # Also try browsing the "agents" category for agent-specific packs
+        agent_category_results = service.browse_by_category("agents", limit=20)
+
+        # Combine and deduplicate results
+        all_agent_packs = []
+        seen_ids = set()
+
+        for result in agent_results + agent_category_results:
+            if result.pack_id not in seen_ids:
+                all_agent_packs.append(result.pack)
+                seen_ids.add(result.pack_id)
 
         # Only add header if we have packs to include
         header_added = False
-        for pack in agent_packs:
-            pack_content = pack.to_prompt_content()
-            if pack_content not in knowledge_packs:
-                # Add header before first pack
-                if not header_added:
-                    header = (
-                        "\n"
-                        + "#" * 80
-                        + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n"
-                        + "#" * 80
-                    )
-                    knowledge_packs.append(header)
-                    header_added = True
+        for pack in all_agent_packs:
+            if pack:
+                pack_content = pack.to_prompt_content()
+                if pack_content not in knowledge_packs:
+                    # Add header before first pack
+                    if not header_added:
+                        header = (
+                            "\n"
+                            + "#" * 80
+                            + "\n# AGENT TYPE SPECIFIC KNOWLEDGE\n"
+                            + "#" * 80
+                        )
+                        knowledge_packs.append(header)
+                        header_added = True
 
-                knowledge_packs.append(pack_content)
-                logger.info(
-                    f"Loaded agent-specific pack '{pack.id}' for agent type '{agent_info.agent_type}'"
-                )
+                    knowledge_packs.append(pack_content)
+                    logger.info(
+                        f"Loaded agent-specific pack '{pack.id}' for agent type '{agent_info.agent_type}'"
+                    )
 
     # ========================================================================
     # PROJECT/TASK SPECIFIC RULES

@@ -403,7 +403,11 @@ class MBrainExecutor:
                 api_key=api_key,
                 temperature=temperature,
                 max_tokens=max_tokens,
+                cache=True,  # Enable caching
             )
+
+            # Store LM in settings immediately so it's available to all modules
+            dspy.settings.configure(lm=lm)
 
             # Load brain modules
             brain_modules = []
@@ -452,12 +456,6 @@ class MBrainExecutor:
 
                 try:
                     knowledge_service = get_knowledge_pack_service()
-
-                    # Log available packs
-                    available_packs = knowledge_service.list_pack_ids()
-                    self.narrative_logger.log_info(
-                        f"   Available knowledge packs: {len(available_packs)} - {', '.join(available_packs[:5])}"
-                    )
 
                     expanded_knowledge = []
                     for pack_id in knowledge_pack_ids:
