@@ -69,7 +69,7 @@ class KnowledgeResult:
 
 class RuntimeKnowledgePack:
     """A knowledge pack loaded from runtime YAML schema."""
-    
+
     id: str
     name: str
     description: str
@@ -399,7 +399,9 @@ class KnowledgePackService:
 
         return results[:limit]
 
-    def browse_by_category(self, category: str, limit: int = 50) -> list[KnowledgeResult]:
+    def browse_by_category(
+        self, category: str, limit: int = 50
+    ) -> list[KnowledgeResult]:
         """Browse knowledge packs by category.
 
         Args:

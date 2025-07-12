@@ -117,7 +117,7 @@ async def load_knowledge_packs(
     if not core_results:
         # Try "core" category as fallback
         core_results = service.browse_by_category("core", limit=20)
-    
+
     if core_results:
         core_pack_ids = [result.pack_id for result in core_results]
         logger.info(
@@ -204,14 +204,14 @@ async def load_knowledge_packs(
     if agent_info.agent_type and not template_vars.get("skip_agent_knowledge"):
         # Search for packs relevant to this agent type
         agent_results = service.search_knowledge(agent_info.agent_type, limit=10)
-        
+
         # Also try browsing the "agents" category for agent-specific packs
         agent_category_results = service.browse_by_category("agents", limit=20)
-        
+
         # Combine and deduplicate results
         all_agent_packs = []
         seen_ids = set()
-        
+
         for result in agent_results + agent_category_results:
             if result.pack_id not in seen_ids:
                 all_agent_packs.append(result.pack)
