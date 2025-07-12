@@ -1,0 +1,114 @@
+import React, { useState } from 'react';
+import {
+  Box,
+  Typography,
+  Paper,
+  Tabs,
+  Tab,
+  Chip,
+  Grid,
+  Divider,
+} from '@mui/material';
+import JsonView from '@uiw/react-json-view';
+import { darkTheme } from '@uiw/react-json-view/dark';
+
+interface LLMCallViewProps {
+  data: any;
+}
+
+export const LLMCallView: React.FC<LLMCallViewProps> = ({ data }) => {
+  console.log('LLMCallView received data:', data);
+
+  // The backend nests the actual LLM data, so we need to handle both cases
+  const llmData = data.model ? data : (data.data || data);
+
+  const [tab, setTab] = useState(0);
+
+  return (
+    <Box>
+      <Grid container spacing={2} sx={{ mb: 2 }}>
+        <Grid item xs={12}>
+          <Box display="flex" gap={1} flexWrap="wrap">
+            <Chip label={`Model: ${llmData.model}`} size="small" color="primary" />
+            <Chip label={`Module: ${llmData.module_context}`} size="small" />
+            {llmData.temperature !== undefined && (
+              <Chip label={`Temp: ${llmData.temperature}`} size="small" />
+            )}
+            {llmData.max_tokens && (
+              <Chip label={`Max Tokens: ${llmData.max_tokens}`} size="small" />
+            )}
+            {llmData.duration_ms && (
+              <Chip label={`Duration: ${llmData.duration_ms}ms`} size="small" />
+            )}
+          </Box>
+        </Grid>
+      </Grid>
+
+      {llmData.tokens_used && Object.keys(llmData.tokens_used).length > 0 && (
+        <>
+          <Typography variant="subtitle2" gutterBottom>
+            Token Usage
+          </Typography>
+          <Box display="flex" gap={1} sx={{ mb: 2 }}>
+            {Object.entries(llmData.tokens_used).map(([key, value]) => (
+              <Chip
+                key={key}
+                label={`${key}: ${value}`}
+                size="small"
+                variant="outlined"
+              />
+            ))}
+          </Box>
+        </>
+      )}
+
+      <Tabs value={tab} onChange={(_, v) => setTab(v)} sx={{ mb: 2 }}>
+        <Tab label="Prompt" />
+        <Tab label="Response" />
+        <Tab label="Raw Data" />
+      </Tabs>
+
+      {tab === 0 && (
+        <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 400, overflow: 'auto' }}>
+          <Typography
+            component="pre"
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: '0.875rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {llmData.prompt}
+          </Typography>
+        </Paper>
+      )}
+
+      {tab === 1 && (
+        <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 400, overflow: 'auto' }}>
+          {llmData.error ? (
+            <Typography color="error">
+              Error: {llmData.error}
+            </Typography>
+          ) : (
+            <Typography
+              component="pre"
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.875rem',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {llmData.response}
+            </Typography>
+          )}
+        </Paper>
+      )}
+
+      {tab === 2 && (
+        <JsonView value={data} style={darkTheme} collapsed={1} />
+      )}
+    </Box>
+  );
+};

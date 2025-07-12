@@ -16,7 +16,7 @@ logger = get_logger(__name__)
 class MBrainConfig:
     """Configuration for an M-Brain agent type."""
 
-    def __init__(self, config_dict: dict[str, Any], source_path: Path):
+    def __init__(self, config_dict: dict[str, Any], source_path: Path) -> None:
         """Initialize from configuration dictionary."""
         self.id = config_dict["id"]
         self.name = config_dict["name"]

@@ -182,3 +182,14 @@ data/
 mlruns/
 *.db
 mlartifacts/
+
+# Journal Viewer
+journal-viewer/backend/.venv/
+journal-viewer/backend/__pycache__/
+journal-viewer/frontend/node_modules/
+journal-viewer/frontend/build/
+journal-viewer/frontend/.eslintcache
+journal-viewer/frontend/npm-debug.log*
+journal-viewer/frontend/yarn-debug.log*
+journal-viewer/frontend/yarn-error.log*
+journal-viewer/start.sh

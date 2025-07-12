@@ -5,12 +5,13 @@ Provides direct tool execution within DSPy pipelines without round trips.
 
 import asyncio
 import time
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
 from .mbrain_journal import MBrainJournal
 from .mbrain_state import MBrainState
-from .types import NarrativeLogger, ToolDefinition, ToolResult
+from .types import ToolDefinition, ToolResult
 
 logger = get_logger(__name__)
 
@@ -27,7 +28,7 @@ class ToolExecutor:
         agent_id: str | None = None,
         project_id: str | None = None,
         agent_email: str | None = None,
-        narrative_logger: NarrativeLogger | None = None,
+        narrative_logger: Any | None = None,
     ):
         """Initialize tool executor."""
         self.available_tools = available_tools
@@ -335,7 +336,7 @@ def create_tool_executor(
     agent_id: str | None = None,
     project_id: str | None = None,
     agent_email: str | None = None,
-    narrative_logger: NarrativeLogger | None = None,
+    narrative_logger: Any | None = None,
 ) -> ToolExecutor:
     """Create a tool executor for a specific brain.
 
