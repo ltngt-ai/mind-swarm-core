@@ -30,6 +30,7 @@ import { JournalFile, JournalEntry } from '../App';
 import { EntryTimeline } from './EntryTimeline';
 import { MemoryView } from './MemoryView';
 import { LLMCallView } from './LLMCallView';
+import { DetailedEntryView } from './DetailedEntryView';
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -60,6 +61,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
   const [expandedEntries, setExpandedEntries] = useState<Set<number>>(new Set());
   const [selectedEntryIndex, setSelectedEntryIndex] = useState<number | null>(null);
   const [previewEntry, setPreviewEntry] = useState<{ entry: JournalEntry; index: number } | null>(null);
+  const [detailedEntry, setDetailedEntry] = useState<JournalEntry | null>(null);
 
   // Filters
   const [entryTypeFilter, setEntryTypeFilter] = useState<string>('all');
@@ -186,9 +188,8 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
   };
 
   const handleTimelineEntrySelect = (entry: JournalEntry, index: number) => {
-    setTabValue(0); // Switch to entries tab
-    setSelectedEntryIndex(index);
-    setExpandedEntries(new Set([index])); // Expand the selected entry
+    // Open detailed view instead of switching tabs
+    setDetailedEntry(entry);
     setPreviewEntry(null); // Clear preview
   };
 
@@ -303,6 +304,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
                   bgcolor: isSelected ? 'action.selected' : 'background.paper'
                 }}
                 elevation={isSelected ? 4 : 2}
+                onDoubleClick={() => setDetailedEntry(entry)}
               >
                 <Box
                   display="flex"
@@ -388,6 +390,13 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
           </Box>
         </TabPanel>
       </Box>
+
+      {/* Detailed Entry View Dialog */}
+      <DetailedEntryView
+        entry={detailedEntry}
+        open={detailedEntry !== null}
+        onClose={() => setDetailedEntry(null)}
+      />
     </Paper>
   );
 };

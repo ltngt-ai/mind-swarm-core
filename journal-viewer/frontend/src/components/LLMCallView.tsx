@@ -30,10 +30,7 @@ export const LLMCallView: React.FC<LLMCallViewProps> = ({ data }) => {
         <Grid item xs={12}>
           <Box display="flex" gap={1} flexWrap="wrap">
             <Chip label={`Model: ${llmData.model}`} size="small" color="primary" />
-            <Chip label={`Module: ${llmData.module_context}`} size="small" />
-            {llmData.temperature !== undefined && (
-              <Chip label={`Temp: ${llmData.temperature}`} size="small" />
-            )}
+            <Chip label={`Module: ${llmData.module_name || llmData.module_context}`} size="small" />
             {llmData.max_tokens && (
               <Chip label={`Max Tokens: ${llmData.max_tokens}`} size="small" />
             )}
