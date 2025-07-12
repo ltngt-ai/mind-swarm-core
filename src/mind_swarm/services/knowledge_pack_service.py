@@ -69,6 +69,27 @@ class KnowledgeResult:
 
 class RuntimeKnowledgePack:
     """A knowledge pack loaded from runtime YAML schema."""
+    
+    id: str
+    name: str
+    description: str
+    version: str
+    manifest: dict[str, Any]
+    tags: list[str]
+    difficulty: str
+    prerequisites: list[str]
+    metadata: dict[str, Any]
+    sections: list[dict[str, Any]]
+    default_sections: list[str]
+    source: str
+    provides: list[str]
+    dependencies: list[str]
+    trust_level: str
+    size: str
+    abstract: str
+    categories: list[str]
+    search_terms: list[str]
+    related_packs: list[str]
 
     def __init__(self, data: dict[str, Any], source: str = "unknown") -> None:
         """Initialize from YAML data.
