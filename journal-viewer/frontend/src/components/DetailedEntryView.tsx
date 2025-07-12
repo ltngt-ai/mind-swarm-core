@@ -69,10 +69,21 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 }) => {
   const [tab, setTab] = useState(0);
 
+  // Debug logging
+  console.log('DetailedEntryView entry:', entry);
+  console.log('Entry type:', entry?.entry_type);
+  console.log('Entry data:', entry?.data);
+
   if (!entry) return null;
 
   const renderLLMCall = () => {
-    const llmData = entry.data || entry;
+    // The backend nests the actual LLM data, so we need to handle both cases (same as LLMCallView)
+    const data = entry.data || entry;
+    const llmData = data.model ? data : (data.data || data);
+
+    if (!llmData) {
+      return <Typography>No LLM data available</Typography>;
+    }
 
     // Parse prompt to extract sections
     const promptSections: { [key: string]: string } = {};
@@ -92,8 +103,8 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
       <Box>
         {/* Header with model and module info */}
         <Box display="flex" gap={1} flexWrap="wrap" sx={{ mb: 2 }}>
-          <Chip label={`Model: ${llmData.model}`} size="small" color="primary" />
-          <Chip label={`Module: ${llmData.module_name || llmData.module_context}`} size="small" />
+          <Chip label={`Model: ${llmData.model || 'unknown'}`} size="small" color="primary" />
+          <Chip label={`Module: ${llmData.module_name || llmData.module_context || 'unknown'}`} size="small" />
           {llmData.max_tokens && (
             <Chip label={`Max Tokens: ${llmData.max_tokens}`} size="small" />
           )}
@@ -206,7 +217,7 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 
         {/* Raw data tab */}
         {tab === 2 && (
-          <JsonView value={entry} style={darkTheme} collapsed={1} />
+          <JsonView value={llmData} style={darkTheme} collapsed={1} />
         )}
       </Box>
     );
