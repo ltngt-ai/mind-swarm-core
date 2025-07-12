@@ -378,11 +378,12 @@ class KnowledgePackService:
 
         return results[:limit]
 
-    def browse_by_category(self, category: str) -> list[KnowledgeResult]:
+    def browse_by_category(self, category: str, limit: int = 50) -> list[KnowledgeResult]:
         """Browse knowledge packs by category.
 
         Args:
             category: Category to browse
+            limit: Maximum number of results to return (default 50)
 
         Returns:
             List of KnowledgeResult objects in that category
@@ -398,7 +399,7 @@ class KnowledgePackService:
 
         # Sort by name
         results.sort(key=lambda r: r.name)
-        return results
+        return results[:limit]
 
     def get_related_packs(self, pack_id: str) -> list[KnowledgeResult]:
         """Get packs related to the specified pack.
