@@ -457,12 +457,6 @@ class MBrainExecutor:
                 try:
                     knowledge_service = get_knowledge_pack_service()
 
-                    # Log available packs
-                    available_packs = knowledge_service.list_pack_ids()
-                    self.narrative_logger.log_info(
-                        f"   Available knowledge packs: {len(available_packs)} - {', '.join(available_packs[:5])}"
-                    )
-
                     expanded_knowledge = []
                     for pack_id in knowledge_pack_ids:
                         pack = knowledge_service.get_knowledge_pack(pack_id)
