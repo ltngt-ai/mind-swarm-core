@@ -306,12 +306,12 @@ class LogViewer:
         return True
 
     def format_log_entry(
-        self, entry: dict[str, Any], format_type: str = "compact"
+        self, entry: dict[str, Any] | None, format_type: str = "compact"
     ) -> str:
         """Format a log entry for display."""
-        # Safety check - ensure entry is a dict
-        if not isinstance(entry, dict):
-            return f"[ERROR] Invalid log entry type: {type(entry).__name__} - {str(entry)[:100]}"
+        # Safety check - ensure entry is valid
+        if entry is None or not isinstance(entry, dict):
+            return f"[ERROR] Invalid log entry: {str(entry)[:100] if entry else 'None'}"
 
         if format_type == "compact":
             level = entry.get("level", "?").ljust(8)
