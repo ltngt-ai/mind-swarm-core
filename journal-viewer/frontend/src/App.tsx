@@ -47,6 +47,14 @@ export interface JournalEntry {
   entry_type: string;
   brain_name?: string;
   data: any;
+  // Additional fields for hierarchical journals
+  executions?: any[];
+  transitions?: any[];
+  start_time?: string;
+  end_time?: string;
+  agent_id?: string;
+  agent_type?: string;
+  total_duration_ms?: number;
 }
 
 export default function App() {
@@ -59,6 +67,31 @@ export default function App() {
 
   useEffect(() => {
     loadData();
+
+    // Setup polling for real-time updates (simpler than WebSocket)
+    const pollInterval = setInterval(async () => {
+      try {
+        const [agentsRes, statsRes] = await Promise.all([
+          axios.get<AgentSummary[]>('/api/agents'),
+          axios.get('/api/stats')
+        ]);
+
+        // Only update if data has changed
+        if (JSON.stringify(agentsRes.data) !== JSON.stringify(agents)) {
+          setAgents(agentsRes.data);
+        }
+        if (JSON.stringify(statsRes.data) !== JSON.stringify(stats)) {
+          setStats(statsRes.data);
+        }
+      } catch (error) {
+        console.error('Failed to poll for updates:', error);
+      }
+    }, 2000); // Poll every 2 seconds
+
+    // Cleanup on unmount
+    return () => {
+      clearInterval(pollInterval);
+    };
   }, []);
 
   const loadData = async () => {
@@ -115,6 +148,9 @@ export default function App() {
               <Box
                 sx={{
                   width: sidebarCollapsed ? '40px' : '300px',
+                  minWidth: sidebarCollapsed ? '40px' : '300px',
+                  maxWidth: sidebarCollapsed ? '40px' : '300px',
+                  flexShrink: 0,
                   transition: 'width 0.3s ease',
                   borderRight: 1,
                   borderColor: 'divider',
@@ -128,6 +164,7 @@ export default function App() {
                     selectedJournal={selectedJournal}
                     collapsed={sidebarCollapsed}
                     onToggleCollapsed={setSidebarCollapsed}
+                    onReload={loadData}
                   />
                 </Paper>
               </Box>

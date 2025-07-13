@@ -94,9 +94,8 @@ class MBrainPipeline:
                 try:
                     logger.debug(f"Executing module: {module_name}")
 
-                    # Start hierarchical tracking if logger supports it
-                    exec_id = None
-                    if hasattr(self.narrative_logger, "start_module"):
+                    # Push module onto stack for hierarchical tracking
+                    if hasattr(self.narrative_logger, "push_module"):
                         # Extract inputs from context and state
                         inputs = {
                             "mail_body": getattr(self.mbrain_state, "mail_body", ""),
@@ -109,9 +108,8 @@ class MBrainPipeline:
                             + "...",
                             "available_tools": list(self.tools.keys()),
                         }
-                        exec_id = None
                         if self.narrative_logger:
-                            exec_id = self.narrative_logger.start_module(
+                            self.narrative_logger.push_module(
                                 self.brain_name, module_name, inputs
                             )
 
@@ -141,8 +139,8 @@ class MBrainPipeline:
                     # Execute module - let runtime handle LLM logging
                     result = await module.forward(agent_context=agent_context)
 
-                    # End hierarchical tracking
-                    if exec_id and hasattr(self.narrative_logger, "end_module"):
+                    # Pop module from stack
+                    if hasattr(self.narrative_logger, "pop_module"):
                         outputs = {
                             "response": str(result.get("response", ""))[:500] + "..."
                             if len(str(result.get("response", ""))) > 500
@@ -151,7 +149,7 @@ class MBrainPipeline:
                             "status": "success",
                         }
                         if self.narrative_logger:
-                            self.narrative_logger.end_module(outputs, success=True)
+                            self.narrative_logger.pop_module(outputs, success=True)
 
                     # Log memory after if hierarchical logger
                     if hasattr(self.narrative_logger, "log_memory_after"):
@@ -182,14 +180,12 @@ class MBrainPipeline:
                         exc_info=True,
                     )
 
-                    # End module execution on failure
-                    if (
-                        exec_id
-                        and self.narrative_logger
-                        and hasattr(self.narrative_logger, "end_module")
+                    # Pop module on failure
+                    if self.narrative_logger and hasattr(
+                        self.narrative_logger, "pop_module"
                     ):
                         outputs = {"error": str(e), "status": "failed"}
-                        self.narrative_logger.end_module(outputs, success=False)
+                        self.narrative_logger.pop_module(outputs, success=False)
 
                     raise
 

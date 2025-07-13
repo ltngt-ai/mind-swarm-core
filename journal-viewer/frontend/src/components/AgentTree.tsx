@@ -7,7 +7,9 @@ import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import PersonIcon from '@mui/icons-material/Person';
 import FolderIcon from '@mui/icons-material/Folder';
 import DescriptionIcon from '@mui/icons-material/Description';
-import { Box, Typography, Chip, IconButton, Collapse } from '@mui/material';
+import DeleteIcon from '@mui/icons-material/Delete';
+import { Box, Typography, Chip, IconButton, Tooltip } from '@mui/material';
+import axios from 'axios';
 import { format } from 'date-fns';
 import { AgentSummary, JournalFile } from '../App';
 
@@ -17,6 +19,7 @@ interface AgentTreeProps {
   selectedJournal: JournalFile | null;
   collapsed: boolean;
   onToggleCollapsed: (collapsed: boolean) => void;
+  onReload?: () => void;
 }
 
 export const AgentTree: React.FC<AgentTreeProps> = ({
@@ -24,9 +27,9 @@ export const AgentTree: React.FC<AgentTreeProps> = ({
   onSelectJournal,
   selectedJournal,
   collapsed,
-  onToggleCollapsed
+  onToggleCollapsed,
+  onReload
 }) => {
-  const [localCollapsed, setLocalCollapsed] = useState(false);
 
   const handleSelect = (event: React.SyntheticEvent, nodeId: string) => {
     // Check if it's a journal file selection
@@ -53,6 +56,28 @@ export const AgentTree: React.FC<AgentTreeProps> = ({
       return format(new Date(dateStr), 'MMM dd HH:mm:ss');
     } catch {
       return 'N/A';
+    }
+  };
+
+  const handleDeleteSession = async (session: JournalFile, event: React.MouseEvent) => {
+    event.stopPropagation(); // Prevent tree item selection
+
+    if (!window.confirm(`Delete session ${session.session_id}? This cannot be undone.`)) {
+      return;
+    }
+
+    try {
+      await axios.delete(`/api/journal/${encodeURIComponent(session.file_path)}`);
+
+      // If the deleted session was selected, clear the selection
+      if (selectedJournal && selectedJournal.file_path === session.file_path) {
+        onSelectJournal(null as any);
+      }
+
+      onReload?.(); // Reload the agent list
+    } catch (error) {
+      console.error('Failed to delete session:', error);
+      alert('Failed to delete session. Please try again.');
     }
   };
 
@@ -108,26 +133,16 @@ export const AgentTree: React.FC<AgentTreeProps> = ({
         <Typography variant="subtitle1" sx={{ fontWeight: 'bold' }}>
           Agent Sessions ({agents.length})
         </Typography>
-        <Box>
-          <IconButton
-            size="small"
-            onClick={() => setLocalCollapsed(!localCollapsed)}
-            title={localCollapsed ? 'Expand sessions' : 'Collapse sessions'}
-          >
-            {localCollapsed ? <ChevronRightIcon /> : <ExpandMoreIcon />}
-          </IconButton>
-          <IconButton
-            size="small"
-            onClick={() => onToggleCollapsed(true)}
-            title="Collapse sidebar"
-          >
-            <ChevronLeftIcon />
-          </IconButton>
-        </Box>
+        <IconButton
+          size="small"
+          onClick={() => onToggleCollapsed(true)}
+          title="Collapse sidebar"
+        >
+          <ChevronLeftIcon />
+        </IconButton>
       </Box>
 
-      <Collapse in={!localCollapsed}>
-        <Box sx={{ p: 1 }}>
+      <Box sx={{ p: 1 }}>
           <TreeView
         defaultCollapseIcon={<ExpandMoreIcon />}
         defaultExpandIcon={<ChevronRightIcon />}
@@ -136,62 +151,70 @@ export const AgentTree: React.FC<AgentTreeProps> = ({
         sx={{ flexGrow: 1, overflowY: 'auto' }}
       >
         {agents.map((agent) => (
-          <TreeItem
-            key={`${agent.project_id}:${agent.agent_id}`}
-            nodeId={`${agent.project_id}:${agent.agent_id}`}
-            label={
-              <Box sx={{ display: 'flex', alignItems: 'center', py: 0.5 }}>
-                <PersonIcon sx={{ mr: 1, fontSize: 18 }} />
-                <Box sx={{ flexGrow: 1 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                    {agent.agent_email || agent.agent_id}
-                  </Typography>
-                  <Box sx={{ display: 'flex', gap: 0.5, mt: 0.5 }}>
-                    {agent.agent_type && (
-                      <Chip label={agent.agent_type} size="small" />
-                    )}
-                    <Chip
-                      label={`${agent.session_count} sessions`}
-                      size="small"
-                      variant="outlined"
-                    />
-                    <Chip
-                      label={`${agent.total_entries} entries`}
-                      size="small"
-                      variant="outlined"
-                    />
-                  </Box>
-                </Box>
-              </Box>
-            }
-          >
+          <Box key={`${agent.project_id}:${agent.agent_id}`}>
+            <Box sx={{ display: 'flex', alignItems: 'center', py: 1, px: 1, bgcolor: 'rgba(255,255,255,0.05)' }}>
+              <PersonIcon sx={{ mr: 1, fontSize: 18 }} />
+              <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                {agent.agent_email || agent.agent_id}
+              </Typography>
+              {agent.agent_type && (
+                <Chip label={agent.agent_type} size="small" sx={{ ml: 1 }} />
+              )}
+            </Box>
             {agent.sessions.map((session) => (
               <TreeItem
                 key={`${agent.project_id}:${agent.agent_id}:${session.session_id}`}
                 nodeId={`${agent.project_id}:${agent.agent_id}:${session.session_id}`}
                 label={
-                  <Box sx={{ display: 'flex', alignItems: 'center', py: 0.5 }}>
-                    <DescriptionIcon sx={{ mr: 1, fontSize: 16 }} />
-                    <Box>
-                      <Typography variant="body2">
-                        Session {session.session_id}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {formatTime(session.start_time)} - {formatTime(session.end_time)}
-                      </Typography>
-                      <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                        ({session.entry_count} entries)
-                      </Typography>
+                  <Box sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    py: 0.5,
+                    pr: 1,
+                    width: '100%',
+                    minWidth: 0
+                  }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', flex: 1, minWidth: 0 }}>
+                      <DescriptionIcon sx={{ mr: 1, fontSize: 16, flexShrink: 0 }} />
+                      <Box sx={{ minWidth: 0, flex: 1 }}>
+                        <Typography variant="body2" sx={{ wordBreak: 'break-all' }}>
+                          Session {session.session_id}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {formatTime(session.start_time)} - {formatTime(session.end_time)}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                          ({session.entry_count} entries)
+                        </Typography>
+                      </Box>
+                    </Box>
+                    <Box sx={{ flexShrink: 0, ml: 1 }}>
+                      <Tooltip title="Delete session">
+                        <IconButton
+                          size="small"
+                          onClick={(e) => handleDeleteSession(session, e)}
+                          sx={{
+                            color: 'error.main',
+                            opacity: 0.7,
+                            '&:hover': {
+                              opacity: 1,
+                              backgroundColor: 'rgba(211, 47, 47, 0.1)'
+                            }
+                          }}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
                     </Box>
                   </Box>
                 }
               />
             ))}
-          </TreeItem>
+          </Box>
         ))}
           </TreeView>
         </Box>
-      </Collapse>
     </Box>
   );
 };
