@@ -642,7 +642,7 @@ class HierarchicalMemoryIntegration:
             "brain": brain_name,
             "task": task,
             "success": success,
-            "result_summary": str(result)[:200],  # Truncate long results
+            "result_summary": str(result),  # No truncation for DSPy errors
         }
 
         if success:
