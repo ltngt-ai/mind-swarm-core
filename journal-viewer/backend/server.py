@@ -96,19 +96,16 @@ class JournalService:
                 entry_count = 0
 
                 if entries and entries[0].get("entry_type") == "hierarchical_journal":
-                    # For hierarchical journals, extract metadata from the data
-                    journal_data = entries[0].get("data", {})
-                    start_time = self._parse_timestamp(
-                        journal_data.get("start_time", "")
-                    )
-                    end_time = self._parse_timestamp(journal_data.get("end_time", ""))
+                    # For hierarchical journals, extract metadata directly from session fields
+                    start_time = self._parse_timestamp(entries[0].get("start_time", ""))
+                    end_time = self._parse_timestamp(entries[0].get("end_time", ""))
 
                     # Count actual entries: session metadata + all executions + transitions + summary
                     entry_count = 1  # session metadata
-                    for execution in journal_data.get("executions", []):
+                    for execution in entries[0].get("executions", []):
                         entry_count += self._count_execution_entries(execution)
-                    entry_count += len(journal_data.get("transitions", []))
-                    if journal_data.get("end_time"):
+                    entry_count += len(entries[0].get("transitions", []))
+                    if entries[0].get("end_time"):
                         entry_count += 1  # session end
                 elif entries:
                     # For old flat format
