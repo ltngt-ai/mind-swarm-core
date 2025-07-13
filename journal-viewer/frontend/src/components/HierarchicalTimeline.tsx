@@ -162,7 +162,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
       return node;
     };
 
-    // Process all root-level executions
+    // Process all root-level executions - the tree walk will handle all nested executions
     if (journalData.executions) {
       journalData.executions.forEach((execution: any) => {
         const rootNode = processExecution(execution, 0);
