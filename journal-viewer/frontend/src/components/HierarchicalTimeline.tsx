@@ -101,18 +101,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     // Process root executions - function stack handles push/pop automatically
     if (journalData.executions) {
-      console.log('Processing executions:', journalData.executions.length);
       journalData.executions.forEach((execution: any, idx: number) => {
-        console.log(`Execution ${idx}:`, execution.module_name, 'success:', execution.success);
-        console.log(`  sub_executions:`, execution.sub_executions?.length || 0);
-        if (idx === 2) {
-          console.log(`  Execution 2 details:`, execution);
-          if (execution.sub_executions && execution.sub_executions.length > 0) {
-            console.log(`  Sub-execution 0:`, execution.sub_executions[0]);
-            console.log(`  Sub-execution 0 module:`, execution.sub_executions[0].module_name);
-            console.log(`  Sub-execution 0 success:`, execution.sub_executions[0].success);
-          }
-        }
         roots.push(processExecution(execution, 0));
       });
     }
@@ -203,8 +192,6 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
   };
 
   const handleModuleClick = (entry: JournalEntry, index: number, moduleKey: string, hasChildren: boolean) => {
-    console.log('Clicked entry data:', entry.data);
-    console.log('Sub-executions in clicked entry:', entry.data.sub_executions?.length || 0);
     // Clear any existing timeout
     if (clickTimeoutRef.current) {
       clearTimeout(clickTimeoutRef.current);
@@ -494,8 +481,6 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  console.log('LLM call clicked:', llmEntry.data);
-                  console.log('LLM call module_context:', llmEntry.data.module_context);
                   onEntrySelect?.(llmEntry, llmIndex);
                 }}
               >
@@ -623,8 +608,6 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            console.log('Child LLM call clicked:', llmEntry.data);
-                            console.log('Child LLM call module_context:', llmEntry.data.module_context);
                             onEntrySelect?.(llmEntry, llmIndex);
                           }}
                         >
