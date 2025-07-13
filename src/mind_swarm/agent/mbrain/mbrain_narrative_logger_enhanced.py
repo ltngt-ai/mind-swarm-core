@@ -219,116 +219,15 @@ class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
             if usage_str:
                 self._write_line(f"   Tokens: {', '.join(usage_str)}", "LLM")
 
-        # Process and filter the prompt
-        filtered_prompt = self._filter_knowledge_packs(prompt)
-
-        # Log prompt
+        # Log prompt - always show full prompt, let the viewer handle truncation
         self._write_line("   === PROMPT ===", "LLM")
-        self._format_and_write_text(filtered_prompt, prefix="   ")
+        self._format_and_write_text(prompt, prefix="   ")
 
-        # Log response (usually much shorter, so less filtering needed)
+        # Log response - always show full response, let the viewer handle truncation
         self._write_line("   === RESPONSE ===", "LLM")
-        if len(response) > 1000 and self.verbosity == "compact":
-            # For very long responses in compact mode, truncate
-            truncated = response[:500] + "\n   ... [truncated] ...\n" + response[-300:]
-            self._format_and_write_text(truncated, prefix="   ")
-        else:
-            # In verbose mode or for shorter responses, show everything
-            self._format_and_write_text(response, prefix="   ")
+        self._format_and_write_text(response, prefix="   ")
         self._write_line("   === END LLM CALL ===", "LLM")
 
-    def _filter_knowledge_packs(self, prompt: str) -> str:
-        """Filter knowledge pack content based on verbosity."""
-        if self.verbosity == "verbose":
-            return prompt  # Show everything in verbose mode
-
-        lines = prompt.split("\n")
-        filtered_lines = []
-        in_knowledge_section = False
-        pack_count = 0
-        current_pack_name = ""
-
-        i = 0
-        while i < len(lines):
-            line = lines[i]
-
-            # Check if we're starting a knowledge pack section
-            if not in_knowledge_section and (
-                "expanded_knowledge:" in line or "-=-=-= Knowledge Pack:" in line
-            ):
-                in_knowledge_section = True
-                pack_count += 1
-
-                # Extract pack name/id
-                if "expanded_knowledge:" in line:
-                    current_pack_name = "expanded_knowledge"
-                elif "-=-=-= Knowledge Pack:" in line:
-                    # Extract from "-=-=-= Knowledge Pack: Name (pack_id: id) -=-=-="
-                    try:
-                        start = line.find("pack_id: ") + 9
-                        end = line.find(")", start)
-                        if start > 8 and end > start:
-                            current_pack_name = line[start:end]
-                        else:
-                            # Fallback to extract just the name part
-                            start = line.find("-=-=-= Knowledge Pack: ") + 24
-                            end = line.find(" (pack_id:", start)
-                            if start > 23 and end > start:
-                                current_pack_name = line[start:end]
-                            else:
-                                current_pack_name = "unknown"
-                    except Exception:
-                        current_pack_name = "unknown"
-                else:
-                    current_pack_name = "unknown"
-
-                # Add replacement
-                if self.verbosity == "compact":
-                    filtered_lines.append(
-                        f"   [Knowledge Pack #{pack_count}: {current_pack_name}]"
-                    )
-                else:  # normal
-                    filtered_lines.append(f"   [Knowledge Pack: {current_pack_name}]")
-
-                # Skip this line and continue
-                i += 1
-                continue
-
-            # Check if we're ending a knowledge pack section
-            elif in_knowledge_section and (
-                "-=-=-=- End Knowledge Pack:" in line
-                or line.startswith("[[")
-                or line.startswith("[I")
-            ):
-                in_knowledge_section = False
-                # Skip the end marker line, but include other end markers (like [[)
-                if "-=-=-=- End Knowledge Pack:" not in line:
-                    filtered_lines.append(line)
-                i += 1
-                continue
-
-            # Skip lines while in knowledge pack section
-            elif in_knowledge_section:
-                i += 1
-                continue
-
-            # Regular line - include it
-            else:
-                filtered_lines.append(line)
-                i += 1
-
-        # Add summary if we filtered content
-        result = "\n".join(filtered_lines)
-        if pack_count > 0:
-            result += f"\n   [Filtered {pack_count} knowledge packs]"
-
-        return result
-
     def _format_and_write_text(self, text: str, prefix: str = "") -> None:
-        """Format and write multi-line text with proper indentation.
-
-        Override to ensure we use our filtered text properly.
-        """
-        # For LLM prompts, the text should already be filtered by our log_llm_call
-        # Just call parent implementation
+        """Format and write multi-line text with proper indentation."""
         super()._format_and_write_text(text, prefix)

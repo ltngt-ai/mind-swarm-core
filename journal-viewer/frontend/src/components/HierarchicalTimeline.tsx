@@ -101,18 +101,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     // Process root executions - function stack handles push/pop automatically
     if (journalData.executions) {
-      console.log('Processing executions:', journalData.executions.length);
       journalData.executions.forEach((execution: any, idx: number) => {
-        console.log(`Execution ${idx}:`, execution.module_name, 'success:', execution.success);
-        console.log(`  sub_executions:`, execution.sub_executions?.length || 0);
-        if (idx === 2) {
-          console.log(`  Execution 2 details:`, execution);
-          if (execution.sub_executions && execution.sub_executions.length > 0) {
-            console.log(`  Sub-execution 0:`, execution.sub_executions[0]);
-            console.log(`  Sub-execution 0 module:`, execution.sub_executions[0].module_name);
-            console.log(`  Sub-execution 0 success:`, execution.sub_executions[0].success);
-          }
-        }
         roots.push(processExecution(execution, 0));
       });
     }
