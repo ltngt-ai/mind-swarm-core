@@ -27,7 +27,7 @@ import JsonView from '@uiw/react-json-view';
 import { darkTheme } from '@uiw/react-json-view/dark';
 import axios from 'axios';
 import { JournalFile, JournalEntry } from '../App';
-import { EntryTimeline } from './EntryTimeline';
+import { HierarchicalTimeline } from './HierarchicalTimeline';
 import { MemoryView } from './MemoryView';
 import { LLMCallView } from './LLMCallView';
 import { DetailedEntryView } from './DetailedEntryView';
@@ -69,29 +69,9 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [showFilters, setShowFilters] = useState(false);
 
-  // WebSocket for live updates
-  const [ws, setWs] = useState<WebSocket | null>(null);
 
   useEffect(() => {
     loadJournal();
-
-    // Connect WebSocket for live updates
-    const websocket = new WebSocket(`ws://localhost:8001/ws/journal/${encodeURIComponent(journal.file_path)}`);
-
-    websocket.onmessage = (event) => {
-      const data = JSON.parse(event.data);
-      if (data.type === 'new_entry') {
-        setEntries(prev => [...prev, data.entry]);
-      } else if (data.type === 'initial_entries') {
-        setEntries(data.entries);
-      }
-    };
-
-    setWs(websocket);
-
-    return () => {
-      websocket.close();
-    };
   }, [journal]);
 
   useEffect(() => {
@@ -348,9 +328,9 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         </TabPanel>
 
         <TabPanel value={tabValue} index={1}>
-          <Box sx={{ display: 'flex', height: '100%' }}>
-            <Box sx={{ flex: 1 }}>
-              <EntryTimeline
+          <Box sx={{ display: 'flex', flex: 1, overflow: 'hidden', maxWidth: '100%' }}>
+            <Box sx={{ flex: 1, overflow: 'hidden', maxWidth: '100%', width: 0 }}>
+              <HierarchicalTimeline
                 entries={filteredEntries}
                 onEntrySelect={handleTimelineEntrySelect}
                 onEntryPreview={handleTimelineEntryPreview}

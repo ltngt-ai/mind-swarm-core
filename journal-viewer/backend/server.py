@@ -13,6 +13,8 @@ from typing import Any, cast
 from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+from watchdog.events import FileSystemEventHandler
+from watchdog.observers import Observer
 
 app = FastAPI(title="M-Brain Journal Viewer")
 
@@ -68,6 +70,9 @@ class JournalService:
         self.journal_dir = journal_dir
         self.journal_cache: dict[str, list[dict[str, Any]]] = {}
         self.file_watchers: dict[str, asyncio.Task] = {}
+        self.connected_clients: set[WebSocket] = set()
+        self.observer: Observer | None = None
+        self._start_file_watcher()
 
     def scan_journals(self) -> list[JournalFile]:
         """Scan directory for all journal files."""
@@ -84,15 +89,31 @@ class JournalService:
                 agent_id = parts[1]
                 session_id = "_".join(parts[2:])
 
-                # Read first and last entry for timestamps
+                # Read entries to get metadata and count
                 entries = self._read_journal_file(journal_path)
                 start_time = None
                 end_time = None
-                if entries:
+                entry_count = 0
+
+                if entries and entries[0].get("entry_type") == "hierarchical_journal":
+                    # For hierarchical journals, extract metadata directly from session fields
+                    start_time = self._parse_timestamp(entries[0].get("start_time", ""))
+                    end_time = self._parse_timestamp(entries[0].get("end_time", ""))
+
+                    # Count actual entries: session metadata + all executions + transitions + summary
+                    entry_count = 1  # session metadata
+                    for execution in entries[0].get("executions", []):
+                        entry_count += self._count_execution_entries(execution)
+                    entry_count += len(entries[0].get("transitions", []))
+                    if entries[0].get("end_time"):
+                        entry_count += 1  # session end
+                elif entries:
+                    # For old flat format
                     if "timestamp" in entries[0]:
                         start_time = self._parse_timestamp(entries[0]["timestamp"])
                     if "timestamp" in entries[-1]:
                         end_time = self._parse_timestamp(entries[-1]["timestamp"])
+                    entry_count = len(entries)
 
                 # Check for summary file
                 summary_path = journal_path.with_suffix(".summary.json")
@@ -106,7 +127,7 @@ class JournalService:
                         file_path=str(journal_path),
                         start_time=start_time,
                         end_time=end_time,
-                        entry_count=len(entries),
+                        entry_count=entry_count,
                         has_summary=has_summary,
                     )
                 )
@@ -213,8 +234,16 @@ class JournalService:
                     # Try to parse as single JSON object (hierarchical format)
                     try:
                         journal_data = json.loads(content)
-                        # Convert hierarchical format to entry list for compatibility
-                        entries = self._convert_hierarchical_to_entries(journal_data)
+                        # Return the raw hierarchical data directly
+                        journal_data["entry_type"] = "hierarchical_journal"
+                        if "timestamp" not in journal_data:
+                            journal_data["timestamp"] = journal_data.get(
+                                "start_time", ""
+                            )
+                        if "brain_name" not in journal_data:
+                            journal_data["brain_name"] = None
+                        entries.append(journal_data)
+
                     except json.JSONDecodeError:
                         # Fall back to line-by-line parsing (old format)
                         for line in content.split("\n"):
@@ -230,119 +259,116 @@ class JournalService:
             pass
         return entries
 
-    def _convert_hierarchical_to_entries(
+    def _flatten_hierarchical_journal(
         self, journal_data: dict[str, Any]
     ) -> list[dict[str, Any]]:
-        """Convert hierarchical journal format to flat entry list."""
-        entries = []
+        """Convert hierarchical journal data to flat entry list."""
+        flat_entries = []
 
-        # Add session metadata entry
-        entries.append(
-            {
-                "timestamp": journal_data.get("start_time", ""),
-                "entry_type": "session_metadata",
-                "data": {
-                    "agent_id": journal_data.get("agent_id"),
-                    "project_id": journal_data.get("project_id"),
-                    "agent_email": journal_data.get("agent_email"),
-                    "agent_type": journal_data.get("agent_type"),
-                    "brain_config": journal_data.get("brain_config", []),
-                    "tool_sets": journal_data.get("tool_sets", []),
-                    "knowledge_packs": journal_data.get("knowledge_packs", []),
-                },
-            }
-        )
+        # Add session start entry
+        if journal_data.get("start_time"):
+            flat_entries.append(
+                {
+                    "timestamp": journal_data["start_time"],
+                    "entry_type": "session_start",
+                    "brain_name": None,
+                    "data": {
+                        "agent_type": journal_data.get("agent_type"),
+                        "session_id": journal_data.get("session_id"),
+                    },
+                }
+            )
 
-        # Convert module executions to entries
+        # Process executions
         for execution in journal_data.get("executions", []):
-            # Add module start entry
-            entries.append(
-                {
-                    "timestamp": execution.get("timestamp", ""),
-                    "entry_type": "module_execution",
-                    "brain_name": execution.get("brain_name"),
-                    "data": {
-                        "module_name": execution.get("module_name"),
-                        "phase": "start",
-                        "inputs": execution.get("inputs", {}),
-                        "reasoning_summary": execution.get("reasoning_summary", ""),
-                        "duration_ms": execution.get("duration_ms"),
-                        "success": execution.get("success", True),
-                    },
-                }
-            )
+            flat_entries.extend(self._flatten_execution(execution))
 
-            # Add LLM call entries
-            for llm_call in execution.get("llm_calls", []):
-                # Convert field names to match frontend expectations
-                llm_data = llm_call.copy()
-                module_name = execution.get("module_name", "unknown")
-                llm_data["module_context"] = module_name
-                if "tokens" in llm_data:
-                    llm_data["tokens_used"] = llm_data["tokens"]
-
-                # Debug print (removed)
-
-                entries.append(
-                    {
-                        "timestamp": llm_call.get(
-                            "timestamp", execution.get("timestamp", "")
-                        ),
-                        "entry_type": "llm_call",
-                        "brain_name": execution.get("brain_name"),
-                        "data": llm_data,
-                    }
-                )
-
-            # Add tool execution entries
-            for tool_call in execution.get("tools_called", []):
-                entries.append(
-                    {
-                        "timestamp": tool_call.get(
-                            "timestamp", execution.get("timestamp", "")
-                        ),
-                        "entry_type": "tool_execution",
-                        "brain_name": execution.get("brain_name"),
-                        "data": tool_call,
-                    }
-                )
-
-            # Add module end entry
-            entries.append(
-                {
-                    "timestamp": execution.get("timestamp", ""),
-                    "entry_type": "module_execution",
-                    "brain_name": execution.get("brain_name"),
-                    "data": {
-                        "module_name": execution.get("module_name"),
-                        "phase": "end",
-                        "outputs": execution.get("outputs", {}),
-                        "success": execution.get("success", True),
-                    },
-                }
-            )
-
-        # Add brain transition entries
+        # Add brain transitions
         for transition in journal_data.get("transitions", []):
-            entries.append(
+            flat_entries.append(
                 {
                     "timestamp": transition.get("timestamp", ""),
                     "entry_type": "brain_transition",
+                    "brain_name": transition.get("to_brain"),
                     "data": transition,
                 }
             )
 
         # Add session end entry
         if journal_data.get("end_time"):
-            entries.append(
+            flat_entries.append(
                 {
-                    "timestamp": journal_data.get("end_time"),
+                    "timestamp": journal_data["end_time"],
                     "entry_type": "session_end",
-                    "data": journal_data.get("summary", {}),
+                    "brain_name": None,
+                    "data": {
+                        "total_duration_ms": journal_data.get("total_duration_ms")
+                    },
                 }
             )
 
+        return flat_entries
+
+    def _flatten_execution(self, execution: dict[str, Any]) -> list[dict[str, Any]]:
+        """Flatten a single execution into entries."""
+        entries = []
+
+        # Module execution start
+        entries.append(
+            {
+                "timestamp": execution.get("timestamp", ""),
+                "entry_type": "module_execution",
+                "brain_name": execution.get("brain_name"),
+                "data": {
+                    "module_name": execution.get("module_name"),
+                    "phase": "start",
+                    "inputs": execution.get("inputs", {}),
+                    "reasoning_summary": execution.get("reasoning_summary", ""),
+                    "duration_ms": execution.get("duration_ms"),
+                    "success": execution.get("success", True),
+                },
+            }
+        )
+
+        # LLM calls
+        for llm_call in execution.get("llm_calls", []):
+            entries.append(
+                {
+                    "timestamp": llm_call.get("timestamp", ""),
+                    "entry_type": "llm_call",
+                    "brain_name": execution.get("brain_name"),
+                    "data": llm_call,
+                }
+            )
+
+        # Tool calls
+        for tool_call in execution.get("tool_calls", []):
+            entries.append(
+                {
+                    "timestamp": tool_call.get("timestamp", ""),
+                    "entry_type": "tool_call",
+                    "brain_name": execution.get("brain_name"),
+                    "data": tool_call,
+                }
+            )
+
+        # Sub-executions (recursive)
+        for sub_execution in execution.get("sub_executions", []):
+            entries.extend(self._flatten_execution(sub_execution))
+
         return entries
+
+    def _count_execution_entries(self, execution: dict[str, Any]) -> int:
+        """Count total entries in an execution (including sub-executions)."""
+        count = 1  # The execution itself
+        count += len(execution.get("llm_calls", []))
+        count += len(execution.get("tool_calls", []))
+
+        # Count sub-executions recursively
+        for sub_execution in execution.get("sub_executions", []):
+            count += self._count_execution_entries(sub_execution)
+
+        return count
 
     def _parse_timestamp(self, timestamp_str: str) -> datetime:
         """Parse ISO format timestamp."""
@@ -397,6 +423,77 @@ class JournalService:
                 # Continue on other errors
                 pass
 
+    def _start_file_watcher(self) -> None:
+        """Start watching the journal directory for new files."""
+        if not self.journal_dir.exists():
+            self.journal_dir.mkdir(parents=True, exist_ok=True)
+
+        class JournalFileHandler(FileSystemEventHandler):
+            def __init__(self, service: "JournalService"):
+                self.service = service
+
+            def on_created(self, event: Any) -> None:
+                if not event.is_directory and event.src_path.endswith(".journal"):
+                    print(f"New journal file created: {event.src_path}")
+                    asyncio.create_task(self.service._notify_clients_of_change())
+
+            def on_modified(self, event: Any) -> None:
+                if not event.is_directory and event.src_path.endswith(".journal"):
+                    print(f"Journal file modified: {event.src_path}")
+                    # Clear from cache to force reload
+                    if event.src_path in self.service.journal_cache:
+                        del self.service.journal_cache[event.src_path]
+                    asyncio.create_task(self.service._notify_clients_of_change())
+
+            def on_deleted(self, event: Any) -> None:
+                if not event.is_directory and event.src_path.endswith(".journal"):
+                    print(f"Journal file deleted: {event.src_path}")
+                    # Clear from cache
+                    if event.src_path in self.service.journal_cache:
+                        del self.service.journal_cache[event.src_path]
+                    asyncio.create_task(self.service._notify_clients_of_change())
+
+        self.observer = Observer()
+        self.observer.schedule(
+            JournalFileHandler(self), str(self.journal_dir), recursive=False
+        )
+        self.observer.start()
+
+    async def _notify_clients_of_change(self) -> None:
+        """Notify all connected clients of changes to journal files."""
+        if not self.connected_clients:
+            return
+
+        try:
+            # Get updated agent summaries
+            agents = self.get_agent_summaries()
+            message = {
+                "type": "agents_updated",
+                "data": [agent.dict() for agent in agents],
+            }
+
+            # Send to all connected clients
+            disconnected_clients = set()
+            for client in self.connected_clients:
+                try:
+                    await client.send_json(message)
+                except Exception:
+                    disconnected_clients.add(client)
+
+            # Remove disconnected clients
+            self.connected_clients -= disconnected_clients
+
+        except Exception as e:
+            print(f"Error notifying clients: {e}")
+
+    def add_client(self, websocket: WebSocket) -> None:
+        """Add a WebSocket client for notifications."""
+        self.connected_clients.add(websocket)
+
+    def remove_client(self, websocket: WebSocket) -> None:
+        """Remove a WebSocket client."""
+        self.connected_clients.discard(websocket)
+
 
 # Initialize service with default journal directory
 journal_dir = Path.home() / ".mind-swarm" / "journals"
@@ -447,6 +544,32 @@ async def get_journal_summary(file_path: str) -> dict[str, Any] | None:
     return journal_service.read_summary(file_path)
 
 
+@app.delete("/api/journal/{file_path:path}")  # type: ignore[misc]
+async def delete_journal(file_path: str) -> dict[str, str]:
+    """Delete a journal file and its summary."""
+    try:
+        path = Path(file_path)
+        if not path.exists():
+            raise HTTPException(status_code=404, detail="Journal file not found")
+
+        # Delete the journal file
+        path.unlink()
+
+        # Delete the summary file if it exists
+        summary_path = path.with_suffix(".summary.json")
+        if summary_path.exists():
+            summary_path.unlink()
+
+        # Clear from cache if present
+        if file_path in journal_service.journal_cache:
+            del journal_service.journal_cache[file_path]
+
+        return {"message": f"Deleted journal: {file_path}"}
+
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e)) from e
+
+
 @app.websocket("/ws/journal/{file_path:path}")  # type: ignore[misc]
 async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
     """WebSocket endpoint for live journal updates."""
@@ -467,6 +590,31 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
     except Exception as e:
         await websocket.send_json({"type": "error", "message": str(e)})
         await websocket.close()
+
+
+@app.websocket("/ws/updates")  # type: ignore[misc]
+async def websocket_updates(websocket: WebSocket) -> None:
+    """WebSocket endpoint for real-time journal updates."""
+    await websocket.accept()
+    journal_service.add_client(websocket)
+
+    try:
+        # Send initial data
+        agents = journal_service.get_agent_summaries()
+        await websocket.send_json(
+            {"type": "agents_updated", "data": [agent.dict() for agent in agents]}
+        )
+
+        # Keep connection alive and handle disconnect
+        while True:
+            try:
+                await websocket.receive_text()  # Keep connection alive
+            except WebSocketDisconnect:
+                break
+    except Exception as e:
+        print(f"WebSocket error: {e}")
+    finally:
+        journal_service.remove_client(websocket)
 
 
 @app.get("/api/stats")  # type: ignore[misc]

@@ -78,10 +78,6 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 }) => {
   const [tab, setTab] = useState(0);
 
-  // Debug logging
-  console.log('DetailedEntryView entry:', entry);
-  console.log('Entry type:', entry?.entry_type);
-  console.log('Entry data:', entry?.data);
 
   if (!entry) return null;
 

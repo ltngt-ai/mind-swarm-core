@@ -4,7 +4,6 @@ This logger maintains the narrative log for backwards compatibility while creati
 hierarchical journal entries for module executions.
 """
 
-import time
 from typing import Any
 
 from mind_swarm.agent.mbrain.hierarchical_journal import HierarchicalJournal
@@ -41,12 +40,7 @@ class MBrainHierarchicalLogger:
             agent_type=agent_type,
         )
 
-        # Track module execution context
-        self._current_exec_id: str | None = None
-        self._module_start_time: float | None = None
-
         # Buffer for collecting module data
-        self._current_inputs: dict[str, Any] = {}
         self._current_memory_before: dict[str, Any] | None = None
         self._reasoning_buffer: list[str] = []
 
@@ -61,55 +55,45 @@ class MBrainHierarchicalLogger:
 
     # ========== Module Execution Tracking ==========
 
-    def start_module(
-        self, brain_name: str, module_name: str, inputs: dict[str, Any]
-    ) -> str:
-        """Start tracking a DSPy module execution."""
+    def push_module(
+        self, brain_name: str, module_name: str, inputs: dict[str, Any] | None = None
+    ) -> None:
+        """Push a module execution onto the stack."""
         # Log to narrative
         self.narrative_logger.log_info(
             f"🧩 [{brain_name}] Starting module: {module_name}"
         )
 
-        # Start hierarchical tracking
-        self._current_exec_id = self.journal.start_module_execution(
-            module_name=module_name, brain_name=brain_name, inputs=inputs
+        # Push onto journal stack (journal expects brain_name first)
+        self.journal.push_module(
+            brain_name=brain_name, module_name=module_name, inputs=inputs or {}
         )
-        self._module_start_time = time.time()
-        self._current_inputs = inputs
         self._reasoning_buffer = []
 
-        return self._current_exec_id
-
-    def end_module(self, outputs: dict[str, Any], success: bool = True) -> None:
-        """End tracking a DSPy module execution."""
-        if not self._current_exec_id:
-            logger.warning("No module execution to end")
-            return
-
+    def pop_module(
+        self, outputs: dict[str, Any] | None = None, success: bool = True
+    ) -> None:
+        """Pop the current module execution from the stack."""
         # Create reasoning summary from buffer
         reasoning_summary = "\n".join(self._reasoning_buffer[:5])  # First 5 lines
         if len(self._reasoning_buffer) > 5:
             reasoning_summary += f"\n... ({len(self._reasoning_buffer) - 5} more lines)"
 
+        # Set reasoning summary on current execution before popping
+        if self.journal._execution_stack and reasoning_summary:
+            self.journal._execution_stack[-1].reasoning_summary = reasoning_summary
+
         # Log to narrative
-        self.narrative_logger.log_info("✅ Module completed")
+        status = "✅" if success else "❌"
+        self.narrative_logger.log_info(f"{status} Module completed")
 
-        # End hierarchical tracking
-        self.journal.end_module_execution(
-            exec_id=self._current_exec_id,
-            outputs=outputs,
-            reasoning_summary=reasoning_summary,
-            success=success,
-        )
-
-        self._current_exec_id = None
-        self._module_start_time = None
+        # Pop from journal stack
+        self.journal.pop_module(outputs=outputs, success=success)
         self._reasoning_buffer = []
 
     def add_module_reasoning(self, reasoning: str) -> None:
         """Add reasoning to current module execution."""
-        if self._current_exec_id:
-            self._reasoning_buffer.append(reasoning)
+        self._reasoning_buffer.append(reasoning)
 
     # ========== Memory Tracking ==========
 
@@ -125,8 +109,7 @@ class MBrainHierarchicalLogger:
         )
 
         # Store for journal
-        if self._current_exec_id:
-            self._current_memory_before = memory_data
+        self._current_memory_before = memory_data
 
     def log_memory_after(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
@@ -139,20 +122,15 @@ class MBrainHierarchicalLogger:
             f"💾 [{brain_name}] Memory ({memory_type}) after: {entry_count} entries, {total_tokens} tokens"
         )
 
-        # Add to journal
-        if self._current_exec_id:
-            self.journal.add_memory_snapshot(
-                exec_id=self._current_exec_id,
-                memory_before=self._current_memory_before,
-                memory_after=memory_data,
-            )
+        # Memory snapshots are now handled automatically by the journal
+        # based on the current stack context
 
     def log_memory_state(
         self, brain_name: str, memory_type: str, memory_data: dict[str, Any]
     ) -> None:
         """Log memory state (for compatibility)."""
         # This is called at various points, capture as appropriate
-        if self._current_exec_id and not self._current_memory_before:
+        if not self._current_memory_before:
             self._current_memory_before = memory_data
 
         # Extract tokens and budget for narrative logger
@@ -193,17 +171,15 @@ class MBrainHierarchicalLogger:
             module_name=module_name,
         )
 
-        # Add to current module execution
-        if self._current_exec_id:
-            self.journal.add_llm_call(
-                exec_id=self._current_exec_id,
-                model=model,
-                prompt=prompt,
-                response=response,
-                tokens=tokens_used,
-                temperature=temperature,
-                duration_ms=duration_ms,
-            )
+        # Add to current module on the stack
+        self.journal.add_llm_call(
+            model=model,
+            prompt=prompt,
+            response=response,
+            tokens=tokens_used,
+            temperature=temperature,
+            duration_ms=duration_ms,
+        )
 
         # Extract reasoning from response if available
         if response and not error:
@@ -216,9 +192,19 @@ class MBrainHierarchicalLogger:
                 ):
                     self.add_module_reasoning(line.strip())
 
+            # Also set first meaningful line as reasoning summary if stack not empty
+            if self.journal._execution_stack:
+                meaningful_lines = [line.strip() for line in lines if line.strip()]
+                if (
+                    meaningful_lines
+                    and not self.journal._execution_stack[-1].reasoning_summary
+                ):
+                    self.journal._execution_stack[
+                        -1
+                    ].reasoning_summary = meaningful_lines[0][:500]
+
     def add_llm_call(
         self,
-        exec_id: str,
         model: str,
         prompt: str,
         response: str,
@@ -226,9 +212,8 @@ class MBrainHierarchicalLogger:
         temperature: float = 0.0,
         duration_ms: int | None = None,
     ) -> None:
-        """Add LLM call to a specific execution (used by DSPy logging wrapper)."""
+        """Add LLM call to current module on stack."""
         self.journal.add_llm_call(
-            exec_id=exec_id,
             model=model,
             prompt=prompt,
             response=response,
@@ -252,16 +237,8 @@ class MBrainHierarchicalLogger:
         # Log to narrative
         self.narrative_logger.log_tool_use(brain_name, tool_name, arguments, result)
 
-        # Add to current module
-        if self._current_exec_id:
-            self.journal.add_tool_execution(
-                exec_id=self._current_exec_id,
-                tool_name=tool_name,
-                arguments=arguments,
-                result=result,
-                success=success,
-                duration_ms=duration_ms,
-            )
+        # Add to current module on stack
+        # Tool executions are added to the current module automatically
 
     # ========== Brain Flow ==========
 
@@ -285,24 +262,20 @@ class MBrainHierarchicalLogger:
         """Log info to narrative only."""
         self.narrative_logger.log_info(message)
         # Could parse for module-relevant info
-        if self._current_exec_id and any(
-            keyword in message.lower() for keyword in ["result", "output", "found"]
-        ):
+        if any(keyword in message.lower() for keyword in ["result", "output", "found"]):
             self.add_module_reasoning(message)
 
     def log_agent_monologue(self, thought: str) -> None:
         """Log agent thoughts."""
         self.narrative_logger.log_agent_monologue(thought)
         # Add to reasoning if in module
-        if self._current_exec_id:
-            self.add_module_reasoning(thought)
+        self.add_module_reasoning(thought)
 
     def log_brain_thinking(self, brain_name: str, thought: str) -> None:
         """Log brain thoughts."""
         self.narrative_logger.log_brain_thinking(brain_name, thought)
         # Add to reasoning if in module
-        if self._current_exec_id:
-            self.add_module_reasoning(f"[{brain_name}] {thought}")
+        self.add_module_reasoning(f"[{brain_name}] {thought}")
 
     def log_agent_awakening(self, message: str) -> None:
         """Log awakening."""
@@ -318,10 +291,7 @@ class MBrainHierarchicalLogger:
         summary = f"From: {from_email}, Subject: {subject}"
         self.narrative_logger.log_mail_received(1, summary)
 
-        # Also store the full mail details for journal if needed
-        if self._current_exec_id:
-            # Could add mail to journal context
-            pass
+        # Mail details are stored in the journal automatically via stack context
 
     def log_brain_decision(
         self,

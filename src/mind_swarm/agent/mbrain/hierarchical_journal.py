@@ -5,7 +5,6 @@ progressively expanded to show more detail.
 """
 
 import json
-import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum
@@ -244,7 +243,6 @@ class HierarchicalJournal:
 
         # Track current execution stack for nested modules
         self._execution_stack: list[ModuleExecution] = []
-        self._execution_start_times: dict[str, float] = {}
 
         logger.info(f"Hierarchical journal initialized: {self.journal_file}")
 
@@ -262,17 +260,13 @@ class HierarchicalJournal:
         if knowledge_packs:
             self.session.knowledge_packs = knowledge_packs
 
-    def start_module_execution(
+    def push_module(
         self, module_name: str, brain_name: str, inputs: dict[str, Any]
-    ) -> str:
-        """Start tracking a module execution."""
+    ) -> None:
+        """Push a new module execution onto the stack."""
         execution = ModuleExecution(
             module_name=module_name, brain_name=brain_name, inputs=inputs
         )
-
-        # Generate execution ID
-        exec_id = f"{brain_name}_{module_name}_{time.time()}"
-        self._execution_start_times[exec_id] = time.time()
 
         # Add to current stack or root
         if self._execution_stack:
@@ -281,34 +275,37 @@ class HierarchicalJournal:
             self.session.executions.append(execution)
 
         self._execution_stack.append(execution)
-        return exec_id
 
-    def end_module_execution(
+        # Log to narrative
+        depth = len(self._execution_stack)
+        indent = "  " * (depth - 1)
+        logger.info(f"{indent}→ Entering {module_name} (brain: {brain_name})")
+
+    def pop_module(
         self,
-        exec_id: str,
-        outputs: dict[str, Any],
-        reasoning_summary: str = "",
+        outputs: dict[str, Any] | None = None,
         success: bool = True,
     ) -> None:
-        """End tracking a module execution."""
+        """Pop the current module execution from the stack."""
         if not self._execution_stack:
-            logger.warning(f"No execution to end for {exec_id}")
+            logger.warning("No module to pop from stack")
             return
 
         execution = self._execution_stack.pop()
-
-        # Calculate duration
-        if exec_id in self._execution_start_times:
-            duration_ms = int(
-                (time.time() - self._execution_start_times[exec_id]) * 1000
-            )
-            execution.duration_ms = duration_ms
-            del self._execution_start_times[exec_id]
-
-        # Set outputs and summary
-        execution.outputs = outputs
-        execution.reasoning_summary = reasoning_summary
+        end_time = datetime.now()
+        execution.outputs = outputs or {}
         execution.success = success
+
+        # Calculate duration using timestamp as start time
+        execution.duration_ms = int(
+            (end_time - execution.timestamp).total_seconds() * 1000
+        )
+
+        # Log to narrative
+        depth = len(self._execution_stack)
+        indent = "  " * depth
+        status = "✓" if success else "✗"
+        logger.info(f"{indent}← {status} Exiting {execution.module_name}")
 
         # Update session stats
         self.session.total_llm_calls += len(execution.llm_calls)
@@ -339,7 +336,6 @@ class HierarchicalJournal:
 
     def add_memory_snapshot(
         self,
-        exec_id: str,
         memory_before: dict[str, Any] | None = None,
         memory_after: dict[str, Any] | None = None,
     ) -> None:
@@ -353,7 +349,6 @@ class HierarchicalJournal:
 
     def add_llm_call(
         self,
-        exec_id: str,
         model: str,
         prompt: str,
         response: str,
@@ -361,17 +356,13 @@ class HierarchicalJournal:
         temperature: float = 0.0,
         duration_ms: int | None = None,
     ) -> None:
-        """Add LLM call to execution by ID."""
-        # Find the execution by ID - could be on stack or already closed
-        execution = None
+        """Add LLM call to the current module on the stack."""
+        if not self._execution_stack:
+            logger.warning("No module on stack to add LLM call to")
+            return
 
-        # First check current stack
-        if self._execution_stack:
-            execution = self._execution_stack[-1]
-
-        # If not on stack, search all executions (including nested ones)
-        if not execution:
-            execution = self._find_execution_by_id(exec_id)
+        # Add to the current execution on top of stack
+        execution = self._execution_stack[-1]
 
         if execution:
             llm_call = {
@@ -391,12 +382,9 @@ class HierarchicalJournal:
 
             # Save state since LLM calls might be added after module execution ends
             self._save_current_state()
-        else:
-            logger.warning(f"Could not find execution {exec_id} to add LLM call")
 
     def add_tool_execution(
         self,
-        exec_id: str,
         tool_name: str,
         arguments: dict[str, Any],
         result: Any,

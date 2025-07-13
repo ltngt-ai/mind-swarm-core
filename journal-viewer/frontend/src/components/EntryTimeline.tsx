@@ -1,5 +1,6 @@
 import React, { useRef } from 'react';
-import { Box, Typography, Paper, Chip } from '@mui/material';
+import { Box, Typography, Paper, Chip, IconButton, Stack, Tooltip } from '@mui/material';
+import { KeyboardArrowLeft, KeyboardArrowRight } from '@mui/icons-material';
 import { format } from 'date-fns';
 import { JournalEntry } from '../App';
 
@@ -17,6 +18,17 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
   selectedEntryIndex
 }) => {
   const clickTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const timelineRef = useRef<HTMLDivElement>(null);
+
+  const scrollTimeline = (direction: 'left' | 'right') => {
+    if (timelineRef.current) {
+      const scrollAmount = 300;
+      timelineRef.current.scrollBy({
+        left: direction === 'left' ? -scrollAmount : scrollAmount,
+        behavior: 'smooth'
+      });
+    }
+  };
   const getEntryColor = (type: string) => {
     const colorMap: Record<string, string> = {
       'brain_activation': '#2196f3',
@@ -103,25 +115,55 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
   };
 
   return (
-    <Box sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <Typography variant="h6" gutterBottom>
-        Execution Timeline ({entries.length} entries)
-      </Typography>
+    <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ p: 2, pb: 1 }}>
+        <Typography variant="h6">
+          Execution Timeline ({entries.length} entries)
+        </Typography>
+        <Stack direction="row" spacing={1}>
+          <Tooltip title="Scroll left">
+            <IconButton size="small" onClick={() => scrollTimeline('left')}>
+              <KeyboardArrowLeft />
+            </IconButton>
+          </Tooltip>
+          <Tooltip title="Scroll right">
+            <IconButton size="small" onClick={() => scrollTimeline('right')}>
+              <KeyboardArrowRight />
+            </IconButton>
+          </Tooltip>
+        </Stack>
+      </Stack>
 
       {/* Horizontal Timeline */}
       <Box
+        ref={timelineRef}
         sx={{
-          flex: 1,
+          height: '400px',
           overflowX: 'auto',
           overflowY: 'hidden',
-          pb: 2
+          mx: 2,
+          mb: 2,
+          '&::-webkit-scrollbar': {
+            height: '8px',
+          },
+          '&::-webkit-scrollbar-track': {
+            backgroundColor: 'rgba(255,255,255,0.1)',
+          },
+          '&::-webkit-scrollbar-thumb': {
+            backgroundColor: 'rgba(255,255,255,0.4)',
+            borderRadius: '4px',
+          },
+          '&::-webkit-scrollbar-thumb:hover': {
+            backgroundColor: 'rgba(255,255,255,0.6)',
+          }
         }}
       >
         <Box
           sx={{
             display: 'flex',
             alignItems: 'flex-end',
-            minWidth: `${Math.max(entries.length * 80, 800)}px`,
+            minWidth: `${entries.length * 120 + 200}px`,
+            width: `${entries.length * 120 + 200}px`, // Force actual width, not just min
             height: '300px',
             position: 'relative',
             pb: 4
@@ -148,7 +190,7 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
                   display: 'flex',
                   flexDirection: 'column',
                   alignItems: 'center',
-                  minWidth: '80px',
+                  minWidth: '120px',
                   cursor: 'pointer',
                   transition: 'all 0.2s ease',
                   '&:hover': {
@@ -165,7 +207,7 @@ export const EntryTimeline: React.FC<EntryTimelineProps> = ({
                     p: 1,
                     mb: 1,
                     minHeight: '120px',
-                    width: '70px',
+                    width: '100px',
                     display: 'flex',
                     flexDirection: 'column',
                     alignItems: 'center',
