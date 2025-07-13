@@ -51,6 +51,9 @@ class ToolContext:
     # Additional metadata
     metadata: dict[str, Any] = field(default_factory=dict)
 
+    # M-brain specific state (None for non-mbrain agents)
+    mbrain_state: Any = None
+
     # Service access via properties
 
     @property
