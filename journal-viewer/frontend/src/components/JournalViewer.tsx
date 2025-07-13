@@ -71,7 +71,66 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
 
 
   useEffect(() => {
-    loadJournal();
+    // Don't load journal via HTTP, let WebSocket provide initial data
+    setLoading(true);
+
+    // Set up WebSocket connection for real-time updates
+    // URL encode the file path to handle special characters and preserve the leading /
+    const wsUrl = `ws://localhost:8001/ws/journal/${encodeURIComponent(journal.file_path)}`;
+    console.log('Connecting to WebSocket:', wsUrl);
+    const ws = new WebSocket(wsUrl);
+
+    ws.onopen = () => {
+      console.log('WebSocket connected for journal updates');
+    };
+
+    ws.onmessage = (event) => {
+      try {
+        const message = JSON.parse(event.data);
+
+        if (message.type === 'initial_entries') {
+          // Replace all entries with the initial data
+          console.log('Received initial entries:', message.entries.length);
+          // Force React to detect the change by creating a new array
+          setEntries([...message.entries]);
+          setLoading(false);
+          setError(null);
+          // For hierarchical journals, log the execution count
+          const hierarchical = message.entries.find((e: any) => e.entry_type === 'hierarchical_journal');
+          if (hierarchical) {
+            console.log('Hierarchical journal executions:', hierarchical.data.executions?.length || 0);
+          }
+        } else if (message.type === 'new_entry') {
+          // Add new entry to the list
+          console.log('Received new entry:', message.entry.entry_type);
+          setEntries(prev => [...prev, message.entry]);
+        } else if (message.type === 'error') {
+          console.error('WebSocket error:', message.message);
+          setError(message.message);
+          setLoading(false);
+        }
+      } catch (err) {
+        console.error('Failed to parse WebSocket message:', err);
+      }
+    };
+
+    ws.onerror = (error) => {
+      console.error('WebSocket error:', error);
+      setError('WebSocket connection failed');
+      setLoading(false);
+    };
+
+    ws.onclose = () => {
+      console.log('WebSocket disconnected');
+    };
+
+    // Load summary separately (not real-time)
+    loadSummary();
+
+    // Cleanup WebSocket on unmount or journal change
+    return () => {
+      ws.close();
+    };
   }, [journal]);
 
   useEffect(() => {
@@ -113,6 +172,16 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadSummary = async () => {
+    try {
+      const summaryRes = await axios.get(`/api/journal/${encodeURIComponent(journal.file_path)}/summary`);
+      setSummary(summaryRes.data);
+    } catch (err) {
+      // Summary is optional, don't show error
+      console.log('No summary available');
     }
   };
 

@@ -40,6 +40,9 @@ class JournalFile(BaseModel):
     entry_count: int
     has_summary: bool
 
+    class Config:
+        json_encoders = {datetime: lambda v: v.isoformat() if v else None}
+
 
 class JournalEntry(BaseModel):
     """Represents a single journal entry."""
@@ -48,6 +51,9 @@ class JournalEntry(BaseModel):
     entry_type: str
     brain_name: str | None
     data: dict[str, Any]
+
+    class Config:
+        json_encoders = {datetime: lambda v: v.isoformat() if v else None}
 
 
 class AgentSummary(BaseModel):
@@ -61,6 +67,9 @@ class AgentSummary(BaseModel):
     total_entries: int
     last_active: datetime | None
     sessions: list[JournalFile]
+
+    class Config:
+        json_encoders = {datetime: lambda v: v.isoformat() if v else None}
 
 
 class JournalService:
@@ -380,7 +389,7 @@ class JournalService:
     async def watch_journal(self, file_path: str, websocket: WebSocket) -> None:
         """Watch a journal file for changes and send updates via WebSocket."""
         path = Path(file_path)
-        last_size = path.stat().st_size if path.exists() else 0
+        last_mtime = path.stat().st_mtime if path.exists() else 0
 
         while True:
             try:
@@ -389,38 +398,31 @@ class JournalService:
                 if not path.exists():
                     continue
 
-                current_size = path.stat().st_size
-                if current_size > last_size:
-                    # Read new entries
-                    with open(path, "rb") as f:
-                        f.seek(last_size)
-                        new_content = f.read().decode("utf-8", errors="ignore")
+                current_mtime = path.stat().st_mtime
+                if current_mtime > last_mtime:
+                    # File has been modified, reload and send all entries
+                    # Clear cache to force reload
+                    if file_path in self.journal_cache:
+                        del self.journal_cache[file_path]
 
-                    # Parse new entries
-                    for line in new_content.strip().split("\n"):
-                        if line:
-                            try:
-                                entry_data = json.loads(line)
-                                entry = JournalEntry(
-                                    timestamp=self._parse_timestamp(
-                                        entry_data.get("timestamp", "")
-                                    ),
-                                    entry_type=entry_data.get("entry_type", "unknown"),
-                                    brain_name=entry_data.get("brain_name"),
-                                    data=entry_data,
-                                )
-                                await websocket.send_json(
-                                    {"type": "new_entry", "entry": entry.dict()}
-                                )
-                            except Exception:
-                                pass
+                    # Read the entire journal again
+                    entries = self.read_journal(file_path)
 
-                    last_size = current_size
+                    # Send all entries as a complete update
+                    await websocket.send_json(
+                        {
+                            "type": "initial_entries",
+                            "entries": [e.model_dump(mode="json") for e in entries],
+                        }
+                    )
+
+                    last_mtime = current_mtime
 
             except WebSocketDisconnect:
                 break
-            except Exception:
-                # Continue on other errors
+            except Exception as e:
+                # Log error but continue watching
+                print(f"Error watching journal: {e}")
                 pass
 
     def _start_file_watcher(self) -> None:
@@ -435,7 +437,17 @@ class JournalService:
             def on_created(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
                     print(f"New journal file created: {event.src_path}")
-                    asyncio.create_task(self.service._notify_clients_of_change())
+                    # Schedule notification in the event loop
+                    try:
+                        loop = asyncio.get_event_loop()
+                        if loop.is_running():
+                            loop.call_soon_threadsafe(
+                                lambda: asyncio.create_task(
+                                    self.service._notify_clients_of_change()
+                                )
+                            )
+                    except RuntimeError:
+                        pass  # No event loop running
 
             def on_modified(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
@@ -443,7 +455,17 @@ class JournalService:
                     # Clear from cache to force reload
                     if event.src_path in self.service.journal_cache:
                         del self.service.journal_cache[event.src_path]
-                    asyncio.create_task(self.service._notify_clients_of_change())
+                    # Schedule notification in the event loop
+                    try:
+                        loop = asyncio.get_event_loop()
+                        if loop.is_running():
+                            loop.call_soon_threadsafe(
+                                lambda: asyncio.create_task(
+                                    self.service._notify_clients_of_change()
+                                )
+                            )
+                    except RuntimeError:
+                        pass  # No event loop running
 
             def on_deleted(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
@@ -451,7 +473,17 @@ class JournalService:
                     # Clear from cache
                     if event.src_path in self.service.journal_cache:
                         del self.service.journal_cache[event.src_path]
-                    asyncio.create_task(self.service._notify_clients_of_change())
+                    # Schedule notification in the event loop
+                    try:
+                        loop = asyncio.get_event_loop()
+                        if loop.is_running():
+                            loop.call_soon_threadsafe(
+                                lambda: asyncio.create_task(
+                                    self.service._notify_clients_of_change()
+                                )
+                            )
+                    except RuntimeError:
+                        pass  # No event loop running
 
         self.observer = Observer()
         self.observer.schedule(
@@ -469,7 +501,7 @@ class JournalService:
             agents = self.get_agent_summaries()
             message = {
                 "type": "agents_updated",
-                "data": [agent.dict() for agent in agents],
+                "data": [agent.model_dump(mode="json") for agent in agents],
             }
 
             # Send to all connected clients
@@ -576,19 +608,45 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
     await websocket.accept()
 
     try:
+        # Decode the URL-encoded file path
+        from urllib.parse import unquote
+
+        decoded_path = unquote(file_path)
+
+        # Debug logging
+        print(f"WebSocket connection for journal: {decoded_path}")
+
+        # Clear cache to ensure fresh read
+        if decoded_path in journal_service.journal_cache:
+            del journal_service.journal_cache[decoded_path]
+            print("Cleared journal cache")
+
         # Send current entries first
-        entries = journal_service.read_journal(file_path)
+        entries = journal_service.read_journal(decoded_path)
+
+        # Debug: check if hierarchical journal has executions
+        for entry in entries:
+            if entry.entry_type == "hierarchical_journal":
+                exec_count = len(entry.data.get("executions", []))
+                print(f"Backend found {exec_count} executions in hierarchical journal")
         await websocket.send_json(
-            {"type": "initial_entries", "entries": [e.dict() for e in entries]}
+            {
+                "type": "initial_entries",
+                "entries": [e.model_dump(mode="json") for e in entries],
+            }
         )
 
         # Watch for new entries
-        await journal_service.watch_journal(file_path, websocket)
+        await journal_service.watch_journal(decoded_path, websocket)
 
     except WebSocketDisconnect:
-        pass
+        print("WebSocket disconnected")
     except Exception as e:
-        await websocket.send_json({"type": "error", "message": str(e)})
+        print(f"WebSocket error: {e}")
+        try:
+            await websocket.send_json({"type": "error", "message": str(e)})
+        except Exception:
+            pass
         await websocket.close()
 
 
@@ -602,7 +660,10 @@ async def websocket_updates(websocket: WebSocket) -> None:
         # Send initial data
         agents = journal_service.get_agent_summaries()
         await websocket.send_json(
-            {"type": "agents_updated", "data": [agent.dict() for agent in agents]}
+            {
+                "type": "agents_updated",
+                "data": [agent.model_dump(mode="json") for agent in agents],
+            }
         )
 
         # Keep connection alive and handle disconnect
