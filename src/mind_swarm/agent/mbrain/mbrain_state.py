@@ -18,6 +18,7 @@ from mind_swarm.agent.mbrain.mbrain_memory import (
     MemoryPriority,
 )
 from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
+from mind_swarm.agent.mbrain.shared_notepad import SharedNotepad
 from mind_swarm.agent.mbrain.types import (
     BrainMemoryEntry,
     ErrorRecord,
@@ -114,6 +115,7 @@ class MBrainState:
         self.knowledge = KnowledgeState()
         self.execution = ExecutionState()
         self.shared = SharedMemory()
+        self.notepad = SharedNotepad()  # Freeform brain-to-brain communication
 
         # Shared static memory for all brains (agent identity, role, etc.)
         self.shared_static_memory: SharedStaticMemory = {}
@@ -164,12 +166,14 @@ class MBrainState:
         """Get a focused view of state for a specific brain.
 
         Different brains see different aspects of the state:
-        - Knowledge brain: task_list, knowledge, shared
-        - Doer brain: task_list, execution, shared, relevant knowledge
+        - Knowledge brain: task_list, knowledge, shared, notepad
+        - Doer brain: task_list, execution, shared, relevant knowledge, notepad
+        - All brains: Access to shared notepad for freeform communication
         """
         view: dict[str, Any] = {
             "task_list": self.task_list,
             "shared": self.shared,
+            "notepad": self.notepad,  # All brains can access the notepad
             "current_brain": self.current_brain,
         }
 

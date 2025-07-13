@@ -192,6 +192,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
   };
 
   const handleModuleClick = (entry: JournalEntry, index: number, moduleKey: string, hasChildren: boolean) => {
+    console.log('Clicked entry data:', entry.data);
+    console.log('Sub-executions in clicked entry:', entry.data.sub_executions?.length || 0);
     // Clear any existing timeout
     if (clickTimeoutRef.current) {
       clearTimeout(clickTimeoutRef.current);
@@ -481,6 +483,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  console.log('LLM call clicked:', llmEntry.data);
+                  console.log('LLM call module_context:', llmEntry.data.module_context);
                   onEntrySelect?.(llmEntry, llmIndex);
                 }}
               >
@@ -608,6 +612,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            console.log('Child LLM call clicked:', llmEntry.data);
+                            console.log('Child LLM call module_context:', llmEntry.data.module_context);
                             onEntrySelect?.(llmEntry, llmIndex);
                           }}
                         >

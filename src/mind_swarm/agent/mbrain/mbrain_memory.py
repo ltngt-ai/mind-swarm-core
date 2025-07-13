@@ -200,7 +200,10 @@ class MBrainMemoryCurator:
         # 4. Add relevant historical context if space permits
         self._add_historical_context(curated, context, budget)
 
-        # 5. Generate synopsis if needed
+        # 5. Add notepad context if available
+        self._add_notepad_context(curated, mbrain_state, "knowledge", budget)
+
+        # 6. Generate synopsis if needed
         if curated.total_tokens > budget.user_tokens * 0.8:
             curated.synopsis = self._generate_synopsis(curated.items)
 
@@ -253,6 +256,9 @@ class MBrainMemoryCurator:
 
         # 4. Add relevant tools and capabilities
         self._add_tool_context(curated, static_memory, budget)
+
+        # 5. Add notepad context
+        self._add_notepad_context(curated, mbrain_state, "doer", budget)
 
         return curated
 
@@ -481,6 +487,64 @@ class MBrainMemoryCurator:
                 MemoryPriority.SUPPLEMENTAL,
                 "state_memory",
                 budget,
+            )
+
+    def _add_notepad_context(
+        self,
+        curated: CuratedMemory,
+        mbrain_state: Any,
+        brain_role: str,
+        budget: MemoryBudget,
+    ) -> None:
+        """Add relevant notepad entries to memory.
+
+        Args:
+            curated: The curated memory to add to
+            mbrain_state: The M-brain state with notepad
+            brain_role: Current brain role (for filtering)
+            budget: Memory budget
+        """
+        if not hasattr(mbrain_state, "notepad"):
+            return
+
+        # Get recent notepad entries
+        # Prioritize unread notes from other brains
+        other_brain_notes = mbrain_state.notepad.search(
+            author_brain=None, limit=10  # All authors
+        )
+
+        # Filter to notes from other brains or with relevant tags
+        relevant_notes = []
+        for note in other_brain_notes:
+            # Include notes from other brains
+            if note.author_brain != brain_role:
+                relevant_notes.append(note)
+            # Or notes tagged for this brain
+            elif brain_role in note.tags:
+                relevant_notes.append(note)
+            # Or notes about current tasks
+            elif any(
+                tag in ["task_update", "knowledge_gap", "question"] for tag in note.tags
+            ):
+                relevant_notes.append(note)
+
+        if relevant_notes:
+            # Format notepad content
+            notepad_text = "## Shared Notepad\n"
+            for note in relevant_notes[:5]:  # Limit to 5 most recent
+                notepad_text += f"\n[{note.author_brain}] "
+                if note.tags:
+                    notepad_text += f"[{', '.join(note.tags)}] "
+                notepad_text += f"\n{note.content}\n"
+
+            # Add as important (not critical) to allow other content priority
+            self._add_memory_item(
+                curated,
+                notepad_text,
+                MemoryPriority.IMPORTANT,
+                "notepad",
+                budget,
+                relevance=0.8,  # Slightly lower relevance than direct context
             )
 
     def _generate_synopsis(self, items: list[MemoryItem]) -> str:
