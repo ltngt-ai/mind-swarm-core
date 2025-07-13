@@ -71,102 +71,49 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     const journalData = hierarchicalEntry.data;
 
-    let entryIndex = 0;
-
-    // Helper function to process execution data recursively
+    // Use function call stack - automatic push/pop
     const processExecution = (execution: any, depth: number = 0): ModuleNode => {
-      const startIndex = entryIndex++;
+      // Function entry = automatic PUSH
 
-      // Create the module node
       const node: ModuleNode = {
         startEntry: {
           timestamp: new Date(execution.timestamp),
           entry_type: 'module_execution',
           brain_name: execution.brain_name,
-          data: {
-            module_name: execution.module_name,
-            phase: 'start',
-            inputs: execution.inputs || {},
-            reasoning_summary: execution.reasoning_summary || '',
-            duration_ms: execution.duration_ms,
-            success: execution.success
-          }
+          data: execution // Pass the whole execution - let viewer decide what to show
         } as any,
-        startIndex,
+        startIndex: 0,
         children: [],
         llmCalls: [],
         toolCalls: [],
         depth
       };
 
-      // Add LLM calls directly from the hierarchical data
-      if (execution.llm_calls) {
-        execution.llm_calls.forEach((llmCall: any, llmIndex: number) => {
-          // Create a JournalEntry-like object from the hierarchical LLM call data
-          const llmEntry: JournalEntry = {
-            timestamp: llmCall.timestamp || execution.timestamp,
-            entry_type: 'llm_call',
-            brain_name: execution.brain_name,
-            data: {
-              model: llmCall.model,
-              prompt: llmCall.prompt,
-              response: llmCall.response,
-              temperature: llmCall.temperature,
-              tokens_used: llmCall.tokens,
-              duration_ms: llmCall.duration_ms,
-              module_context: execution.module_name
-            }
-          };
-
-          node.llmCalls.push({
-            entry: llmEntry,
-            index: entryIndex++ // Use a sequential index for the hierarchical view
-          });
-        });
-      }
-
-      // Add tool calls directly from the hierarchical data
-      if (execution.tools_called) {
-        execution.tools_called.forEach((toolCall: any, toolIndex: number) => {
-          // Create a JournalEntry-like object from the hierarchical tool call data
-          const toolEntry: JournalEntry = {
-            timestamp: toolCall.timestamp || execution.timestamp,
-            entry_type: 'tool_execution',
-            brain_name: execution.brain_name,
-            data: {
-              name: toolCall.name || toolCall.tool_name,
-              tool_name: toolCall.tool_name || toolCall.name,
-              success: toolCall.success,
-              duration_ms: toolCall.duration_ms,
-              inputs: toolCall.inputs,
-              outputs: toolCall.outputs,
-              module_context: execution.module_name
-            }
-          };
-
-          node.toolCalls.push({
-            entry: toolEntry,
-            index: entryIndex++ // Use a sequential index for the hierarchical view
-          });
-        });
-      }
-
-      // Process sub-executions recursively
+      // Recursively process sub-executions (automatic stack via recursion)
       if (execution.sub_executions) {
         execution.sub_executions.forEach((subExecution: any) => {
-          const childNode = processExecution(subExecution, depth + 1);
-          node.children.push(childNode);
+          node.children.push(processExecution(subExecution, depth + 1));
         });
       }
 
-      return node;
+      return node; // Function exit = automatic POP
     };
 
-    // Process all root-level executions - the tree walk will handle all nested executions
+    // Process root executions - function stack handles push/pop automatically
     if (journalData.executions) {
-      journalData.executions.forEach((execution: any) => {
-        const rootNode = processExecution(execution, 0);
-        roots.push(rootNode);
+      console.log('Processing executions:', journalData.executions.length);
+      journalData.executions.forEach((execution: any, idx: number) => {
+        console.log(`Execution ${idx}:`, execution.module_name, 'success:', execution.success);
+        console.log(`  sub_executions:`, execution.sub_executions?.length || 0);
+        if (idx === 2) {
+          console.log(`  Execution 2 details:`, execution);
+          if (execution.sub_executions && execution.sub_executions.length > 0) {
+            console.log(`  Sub-execution 0:`, execution.sub_executions[0]);
+            console.log(`  Sub-execution 0 module:`, execution.sub_executions[0].module_name);
+            console.log(`  Sub-execution 0 success:`, execution.sub_executions[0].success);
+          }
+        }
+        roots.push(processExecution(execution, 0));
       });
     }
 
@@ -184,7 +131,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             agent_type: journalData.agent_type
           }
         } as any,
-        startIndex: entryIndex++,
+        startIndex: -1, // Session start gets special index
         children: [],
         llmCalls: [],
         toolCalls: [],
@@ -208,7 +155,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
               to_brain: transition.to_brain
             }
           } as any,
-          startIndex: entryIndex++,
+          startIndex: -2, // Brain transition gets special index
           children: [],
           llmCalls: [],
           toolCalls: [],
@@ -231,7 +178,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             total_duration_ms: journalData.total_duration_ms
           }
         } as any,
-        startIndex: entryIndex++,
+        startIndex: -3, // Session end gets special index
         children: [],
         llmCalls: [],
         toolCalls: [],
@@ -256,6 +203,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
   };
 
   const handleModuleClick = (entry: JournalEntry, index: number, moduleKey: string, hasChildren: boolean) => {
+    console.log('Clicked entry data:', entry.data);
+    console.log('Sub-executions in clicked entry:', entry.data.sub_executions?.length || 0);
     // Clear any existing timeout
     if (clickTimeoutRef.current) {
       clearTimeout(clickTimeoutRef.current);
@@ -326,28 +275,74 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
   const renderHorizontalModuleNode = (entry: JournalEntry, index: number) => {
     const moduleName = entry.data.module_name;
-    const moduleKey = `${moduleName}_${index}`;
-    const isExpanded = expandedModules.has(moduleKey);
+    const expansionKey = `${moduleName}_${entry.timestamp}_${index}`; // Stable key for expansion state
+    const isExpanded = expandedModules.has(expansionKey);
     const isSelected = selectedEntryIndex === index;
 
-    // Find the corresponding module node to get children and calls
-    // Search recursively through the entire tree structure
-    const findModuleNode = (nodes: ModuleNode[]): ModuleNode | undefined => {
-      for (const node of nodes) {
-        // First search in children to prioritize exact matches
-        const found = findModuleNode(node.children);
-        if (found) return found;
-
-        // Then check this node
-        if (node.startEntry.data.module_name === moduleName &&
-            node.startEntry.brain_name === entry.brain_name) {
-          return node;
-        }
-      }
-      return undefined;
+    // Use the execution data directly - no global searching!
+    // Create a module node from the entry's execution data
+    const moduleNode = {
+      startEntry: entry,
+      children: (entry.data.sub_executions || []).map((subExec: any) => ({
+        startEntry: {
+          timestamp: new Date(subExec.timestamp),
+          entry_type: 'module_execution',
+          brain_name: subExec.brain_name,
+          data: subExec
+        },
+        children: [],
+        llmCalls: (subExec.llm_calls || []).map((llmCall: any, idx: number) => ({
+          entry: {
+            timestamp: new Date(llmCall.timestamp || subExec.timestamp),
+            entry_type: 'llm_call',
+            brain_name: subExec.brain_name,
+            data: {
+              ...llmCall,
+              module_context: subExec.module_name  // Add the module context
+            }
+          },
+          index: idx
+        })),
+        toolCalls: (subExec.tools_called || []).map((toolCall: any, idx: number) => ({
+          entry: {
+            timestamp: new Date(toolCall.timestamp || subExec.timestamp),
+            entry_type: 'tool_execution',
+            brain_name: subExec.brain_name,
+            data: {
+              ...toolCall,
+              module_context: subExec.module_name  // Add the module context
+            }
+          },
+          index: idx
+        })),
+        depth: 1
+      })),
+      llmCalls: (entry.data.llm_calls || []).map((llmCall: any, idx: number) => ({
+        entry: {
+          timestamp: new Date(llmCall.timestamp || entry.timestamp),
+          entry_type: 'llm_call',
+          brain_name: entry.brain_name,
+          data: {
+            ...llmCall,
+            module_context: entry.data.module_name  // Add the module context
+          }
+        },
+        index: idx
+      })),
+      toolCalls: (entry.data.tools_called || []).map((toolCall: any, idx: number) => ({
+        entry: {
+          timestamp: new Date(toolCall.timestamp || entry.timestamp),
+          entry_type: 'tool_execution',
+          brain_name: entry.brain_name,
+          data: {
+            ...toolCall,
+            module_context: entry.data.module_name  // Add the module context
+          }
+        },
+        index: idx
+      })),
+      depth: 0
     };
-
-    const moduleNode = findModuleNode(moduleTree);
 
     const hasChildren = moduleNode && (
       moduleNode.children.length > 0 ||
@@ -357,7 +352,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     return (
       <Box
-        key={`${entry.brain_name}-${moduleName}-${index}`}
+        key={crypto.randomUUID()} // Unique key for React
         sx={{
           display: 'flex',
           flexDirection: 'column',
@@ -382,16 +377,18 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-            border: isSelected ? '2px solid' : 'none',
-            borderColor: isSelected ? 'primary.main' : 'transparent',
-            bgcolor: isSelected ? 'action.selected' : 'background.paper',
+            border: isSelected ? '2px solid' : (entry.data.success === false ? '2px solid' : 'none'),
+            borderColor: isSelected ? 'primary.main' : (entry.data.success === false ? 'error.main' : 'transparent'),
+            bgcolor: isSelected ? 'action.selected' : (entry.data.success === false ? 'error.light' : 'background.paper'),
             borderRadius: 2,
           }}
-          onClick={() => handleModuleClick(entry, index, moduleKey, hasChildren || false)}
+          onClick={() => handleModuleClick(entry, index, expansionKey, hasChildren || false)}
           onDoubleClick={() => handleModuleDoubleClick(entry, index)}
         >
           <Stack direction="row" spacing={0.5} sx={{ mb: 1 }}>
-            <Typography variant="h6">{getEntryIcon(entry.entry_type)}</Typography>
+            <Typography variant="h6">
+              {entry.data.success === false ? '❌' : getEntryIcon(entry.entry_type)}
+            </Typography>
             {hasChildren && (
               <Typography variant="caption" sx={{ fontSize: '0.8rem' }}>
                 {isExpanded ? '▼' : '▶'}
@@ -429,6 +426,20 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
           {moduleNode && (
             <Stack direction="row" spacing={0.5} sx={{ mt: 0.5 }}>
+              {moduleNode.children.length > 0 && (
+                <Chip
+                  label={`${moduleNode.children.length}⚙️`}
+                  size="small"
+                  sx={{
+                    fontSize: '0.5rem',
+                    height: '14px',
+                    bgcolor: moduleNode.children.some((child: any) => child.startEntry.data.success === false) ? 'error.light' : 'default',
+                    '& .MuiChip-label': {
+                      px: 0.3
+                    }
+                  }}
+                />
+              )}
               {moduleNode.llmCalls.length > 0 && (
                 <Chip
                   label={`${moduleNode.llmCalls.length}🤖`}
@@ -463,9 +474,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
         {isExpanded && moduleNode && (
           <Box sx={{ mb: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
             {/* LLM Calls */}
-            {moduleNode.llmCalls.map(({ entry: llmEntry, index: llmIndex }) => (
+            {moduleNode.llmCalls.map(({ entry: llmEntry, index: llmIndex }: any) => (
               <Paper
-                key={llmIndex}
+                key={crypto.randomUUID()}
                 elevation={1}
                 sx={{
                   p: 0.5,
@@ -483,6 +494,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
+                  console.log('LLM call clicked:', llmEntry.data);
+                  console.log('LLM call module_context:', llmEntry.data.module_context);
                   onEntrySelect?.(llmEntry, llmIndex);
                 }}
               >
@@ -498,9 +511,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             ))}
 
             {/* Tool Calls */}
-            {moduleNode.toolCalls.map(({ entry: toolEntry, index: toolIndex }) => (
+            {moduleNode.toolCalls.map(({ entry: toolEntry, index: toolIndex }: any) => (
               <Paper
-                key={toolIndex}
+                key={crypto.randomUUID()}
                 elevation={1}
                 sx={{
                   p: 0.5,
@@ -537,13 +550,13 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             ))}
 
             {/* Child Modules */}
-            {moduleNode.children.map(child => {
+            {moduleNode.children.map((child: any) => {
               const childKey = `${child.startEntry.data.module_name}_${child.startIndex}`;
               const isChildExpanded = expandedModules.has(childKey);
               const hasChildContent = child.llmCalls.length > 0 || child.toolCalls.length > 0;
 
               return (
-                <Box key={child.startIndex} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
+                <Box key={crypto.randomUUID()} sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
                   <Paper
                     elevation={1}
                     sx={{
@@ -553,9 +566,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                       flexDirection: 'column',
                       alignItems: 'center',
                       cursor: 'pointer',
-                      border: selectedEntryIndex === child.startIndex ? '1px solid' : 'none',
-                      borderColor: selectedEntryIndex === child.startIndex ? 'primary.main' : 'transparent',
-                      bgcolor: selectedEntryIndex === child.startIndex ? 'action.selected' : 'rgba(96, 125, 139, 0.1)',
+                      border: selectedEntryIndex === child.startIndex ? '1px solid' : (child.startEntry.data.success === false ? '1px solid' : 'none'),
+                      borderColor: selectedEntryIndex === child.startIndex ? 'primary.main' : (child.startEntry.data.success === false ? 'error.main' : 'transparent'),
+                      bgcolor: selectedEntryIndex === child.startIndex ? 'action.selected' : (child.startEntry.data.success === false ? 'error.light' : 'rgba(96, 125, 139, 0.1)'),
                       '&:hover': {
                         bgcolor: 'action.hover'
                       }
@@ -577,7 +590,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                     }}
                   >
                     <Typography variant="caption" sx={{ fontSize: '0.6rem' }}>
-                      ⚙️ {child.startEntry.data.module_name}
+                      {child.startEntry.data.success === false ? '❌' : '⚙️'} {child.startEntry.data.module_name}
                       {hasChildContent && (isChildExpanded ? ' ▼' : ' ▶')}
                     </Typography>
                     {hasChildContent && (
@@ -592,9 +605,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                   {isChildExpanded && hasChildContent && (
                     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 0.5 }}>
                       {/* Child's LLM Calls */}
-                      {child.llmCalls.map(({ entry: llmEntry, index: llmIndex }) => (
+                      {child.llmCalls.map(({ entry: llmEntry, index: llmIndex }: any) => (
                         <Paper
-                          key={llmIndex}
+                          key={crypto.randomUUID()}
                           elevation={1}
                           sx={{
                             p: 0.5,
@@ -610,6 +623,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
+                            console.log('Child LLM call clicked:', llmEntry.data);
+                            console.log('Child LLM call module_context:', llmEntry.data.module_context);
                             onEntrySelect?.(llmEntry, llmIndex);
                           }}
                         >
@@ -620,9 +635,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                       ))}
 
                       {/* Child's Tool Calls */}
-                      {child.toolCalls.map(({ entry: toolEntry, index: toolIndex }) => (
+                      {child.toolCalls.map(({ entry: toolEntry, index: toolIndex }: any) => (
                         <Paper
-                          key={toolIndex}
+                          key={crypto.randomUUID()}
                           elevation={1}
                           sx={{
                             p: 0.5,
@@ -693,7 +708,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
     const duration = node.endEntry ? node.startEntry.data.duration_ms || 0 : 0;
 
     return (
-      <Box key={moduleKey} sx={{ mb: 1 }}>
+      <Box key={crypto.randomUUID()} sx={{ mb: 1 }}>
         <Paper
           elevation={2}
           sx={{
@@ -772,7 +787,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             {/* LLM Calls */}
             {node.llmCalls.map(({ entry, index }) => (
               <Paper
-                key={index}
+                key={crypto.randomUUID()}
                 elevation={1}
                 sx={{
                   p: 1,
@@ -810,7 +825,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             {/* Tool Calls */}
             {node.toolCalls.map(({ entry, index }) => (
               <Paper
-                key={index}
+                key={crypto.randomUUID()}
                 elevation={1}
                 sx={{
                   p: 1,
@@ -1008,7 +1023,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
               return (
                 <Box
-                  key={`${item.type}-${item.actualIndex}-${item.entry.entry_type}`}
+                  key={crypto.randomUUID()}
                   sx={{
                     display: 'flex',
                     flexDirection: 'column',
