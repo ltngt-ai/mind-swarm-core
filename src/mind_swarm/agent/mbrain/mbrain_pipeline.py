@@ -5,11 +5,12 @@ This is completely separate from the AI loop infrastructure
 and is designed specifically for M-brain agents.
 """
 
-from typing import Any
+from typing import Any, cast
 
 import dspy
 
 from mind_swarm.agent.mbrain.mbrain_state import MBrainState
+from mind_swarm.agent.mbrain.types import SharedStaticMemory
 from mind_swarm.core.logging import get_logger
 
 logger = get_logger(__name__)
@@ -64,9 +65,9 @@ class MBrainPipeline:
             # Set shared working memory if the module has it
             if (
                 hasattr(module, "working_memory")
-                and self.mbrain_state.shared_working_memory
+                and self.mbrain_state.shared_working_memory is not None
             ):
-                module.working_memory = self.mbrain_state.shared_working_memory
+                module.working_memory = self.mbrain_state.shared_working_memory  # type: ignore[unreachable]
                 logger.info(
                     f"🔗 {self.brain_name} brain module {module.__class__.__name__} connected to shared working memory"
                 )
@@ -94,7 +95,7 @@ class MBrainPipeline:
 
                 # Merge brain-specific static memory with shared static memory
                 # This ensures brains see both their specific knowledge and shared knowledge
-                merged_static_memory = original_shared_memory.copy()
+                merged_static_memory: dict[str, Any] = dict(original_shared_memory)
 
                 # Add brain-specific static memory (including expanded knowledge packs)
                 if self.static_memory:
@@ -123,7 +124,9 @@ class MBrainPipeline:
                             merged_static_memory[key] = value
 
                 # Temporarily update the shared state with merged memory for this brain's execution
-                self.mbrain_state.set_shared_static_memory(merged_static_memory)
+                self.mbrain_state.set_shared_static_memory(
+                    cast(SharedStaticMemory, merged_static_memory)
+                )
 
             # Create agent context for M-brain
             agent_context = {
