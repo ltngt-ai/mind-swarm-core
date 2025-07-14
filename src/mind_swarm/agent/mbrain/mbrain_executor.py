@@ -229,6 +229,23 @@ class MBrainExecutor:
 
         self.state.set_shared_static_memory(shared_static_memory)
 
+        # Create shared working memory system for all brains
+        # Import here to avoid circular imports
+        import sys
+        from pathlib import Path
+
+        runtime_root = (
+            Path(__file__).parent.parent.parent.parent.parent / "mind-swarm-runtime"
+        )
+        if str(runtime_root) not in sys.path:
+            sys.path.insert(0, str(runtime_root))
+        from dspy_modules.mbrain_modules.working_memory_system import (
+            WorkingMemorySystem,
+        )
+
+        # Create shared working memory with mbrain_state
+        self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
+
         # Initialize journal
         self.journal = MBrainJournal(self.project_id, self.agent_id)
 

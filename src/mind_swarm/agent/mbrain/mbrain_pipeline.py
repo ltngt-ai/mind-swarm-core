@@ -60,6 +60,17 @@ class MBrainPipeline:
             else:
                 # It's already an instance
                 module = module_class
+
+            # Set shared working memory if the module has it
+            if (
+                hasattr(module, "working_memory")
+                and self.mbrain_state.shared_working_memory
+            ):
+                module.working_memory = self.mbrain_state.shared_working_memory
+                logger.info(
+                    f"🔗 {self.brain_name} brain module {module.__class__.__name__} connected to shared working memory"
+                )
+
             self.modules.append(module)
 
         logger.info(
@@ -74,6 +85,46 @@ class MBrainPipeline:
         """
         # Set the LM context
         with dspy.context(lm=self.lm):
+            # Store original shared static memory to restore later
+            original_shared_memory = None
+            if self.mbrain_state:
+                original_shared_memory = (
+                    self.mbrain_state.get_shared_static_memory().copy()
+                )
+
+                # Merge brain-specific static memory with shared static memory
+                # This ensures brains see both their specific knowledge and shared knowledge
+                merged_static_memory = original_shared_memory.copy()
+
+                # Add brain-specific static memory (including expanded knowledge packs)
+                if self.static_memory:
+                    # Brain-specific knowledge should be added to shared_knowledge
+                    if "expanded_knowledge" in self.static_memory:
+                        current_shared_knowledge = merged_static_memory.get(
+                            "shared_knowledge", ""
+                        )
+                        if current_shared_knowledge:
+                            merged_static_memory["shared_knowledge"] = (
+                                current_shared_knowledge
+                                + "\n\n"
+                                + self.static_memory["expanded_knowledge"]
+                            )
+                        else:
+                            merged_static_memory[
+                                "shared_knowledge"
+                            ] = self.static_memory["expanded_knowledge"]
+
+                    # Add other brain-specific static memory items
+                    for key, value in self.static_memory.items():
+                        if (
+                            key != "expanded_knowledge"
+                            and key not in merged_static_memory
+                        ):
+                            merged_static_memory[key] = value
+
+                # Temporarily update the shared state with merged memory for this brain's execution
+                self.mbrain_state.set_shared_static_memory(merged_static_memory)
+
             # Create agent context for M-brain
             agent_context = {
                 "brain_name": self.brain_name,
@@ -187,10 +238,19 @@ class MBrainPipeline:
                         outputs = {"error": str(e), "status": "failed"}
                         self.narrative_logger.pop_module(outputs, success=False)
 
+                    # Restore original shared memory before raising
+                    if self.mbrain_state and original_shared_memory is not None:
+                        self.mbrain_state.set_shared_static_memory(
+                            original_shared_memory
+                        )
                     raise
 
             # LLM calls are now logged directly within each DSPy module
             # No need for final cleanup
+
+            # Restore original shared memory after successful execution
+            if self.mbrain_state and original_shared_memory is not None:
+                self.mbrain_state.set_shared_static_memory(original_shared_memory)
 
             # Return final result
             return {

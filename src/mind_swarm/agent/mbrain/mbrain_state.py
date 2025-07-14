@@ -138,6 +138,9 @@ class MBrainState:
             str, int
         ] | None = None  # (cached_history, message_count)
 
+        # Shared working memory system for all brains
+        self.shared_working_memory = None
+
         # Determine context size from model or use override
         if context_length:
             total_context = context_length
