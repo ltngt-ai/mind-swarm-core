@@ -201,7 +201,7 @@ class MBrainState:
             "task_list": self.task_list,
             "shared": self.shared,
             "notepad": self.notepad,  # All brains can access the notepad
-            "current_brain": self.current_brain,
+            "current_brain": self.current_state.current_brain,
         }
 
         if brain_role == "knowledge":
@@ -223,7 +223,7 @@ class MBrainState:
             from_brain=from_brain, to_brain=to_brain, reason=reason
         )
         self.transitions.append(transition)
-        self.current_brain = to_brain
+        self.current_state.current_brain = to_brain
 
     def get_brain_memory(self, brain_role: str) -> BrainMemoryEntry:
         """Get working memory for a specific brain."""
@@ -367,7 +367,7 @@ class MBrainState:
         brain_role: str | None = None,
     ) -> None:
         """Add a memory item to the current brain's curated memory."""
-        brain = brain_role or self.current_brain
+        brain = brain_role or self.current_state.current_brain
         if not brain:
             logger.warning("No brain specified for memory item")
             return
@@ -424,7 +424,7 @@ class MBrainState:
             status=status,
             summary=summary,
             usage=usage,
-            brain_name=self.current_brain,
+            brain_name=self.current_state.current_brain,
         )
 
     def get_hierarchical_memory(self) -> HierarchicalMemory:

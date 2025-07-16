@@ -58,7 +58,7 @@ class TestMBrainState:
         assert isinstance(state.shared, SharedMemory)
         assert state.brain_memory == {}
         assert state.transitions == []
-        assert state.current_brain is None
+        assert state.current_state.current_brain is None
 
     def test_brain_view_knowledge(self):
         """Test knowledge brain view."""
@@ -112,7 +112,7 @@ class TestMBrainState:
         assert transition.from_brain == "knowledge"
         assert transition.to_brain == "doer"
         assert transition.reason == "Knowledge complete"
-        assert state.current_brain == "doer"
+        assert state.current_state.current_brain == "doer"
 
     def test_add_tool_execution(self):
         """Test recording tool executions."""
