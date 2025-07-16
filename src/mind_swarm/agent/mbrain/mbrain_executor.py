@@ -157,7 +157,32 @@ class MBrainExecutor:
             agent_config: Agent configuration
             mail_content: Optional mail content for context
         """
-        # Create MBrainState
+        # Initialize core components
+        await self._initialize_state(agent_config, agent_email)
+        await self._initialize_logging(project_id, agent_id, agent_email)
+        self._initialize_communication_channel()
+
+        # Set up memory and ROM
+        await self._initialize_memory_system()
+        await self._setup_shared_rom(project_id, agent_id, agent_email, agent_config)
+
+        # Configure AI provider
+        await self._configure_ai_provider(agent_config)
+
+        # Create and integrate state machine
+        await self._create_unified_state_machine()
+        self._integrate_state_machine()
+
+        # Create brain contexts and synopsis
+        await self._create_brain_contexts()
+        self._generate_unified_tool_synopsis()
+
+        logger.info(f"M-brain executor setup complete for {agent_id}")
+
+    async def _initialize_state(
+        self, agent_config: dict[str, Any], agent_email: str
+    ) -> None:
+        """Initialize the MBrain state."""
         model_name = agent_config.get("model_name")
         context_length = agent_config.get("context_length")
 
@@ -169,7 +194,10 @@ class MBrainExecutor:
             agent_email=agent_email,
         )
 
-        # Set up narrative logger
+    async def _initialize_logging(
+        self, project_id: str, agent_id: str, agent_email: str
+    ) -> None:
+        """Initialize logging components."""
         logs_to = self.mbrain_config.metadata.get("logs_to", "mbrain_agents")
         hierarchical_logger = create_mbrain_hierarchical_logger(
             agent_id=agent_id,
@@ -186,19 +214,30 @@ class MBrainExecutor:
         # Use the journal from the hierarchical logger to ensure consistency
         self.journal = hierarchical_logger.journal
 
-        # Set up brain channel
+    def _initialize_communication_channel(self) -> None:
+        """Initialize brain communication channel."""
         self.channel = BrainChannel()
-
-        # Set up tool executor (will be set per brain in brain contexts)
         self.tool_executor = None
 
-        # Create shared working memory with mbrain_state
+    async def _initialize_memory_system(self) -> None:
+        """Initialize the working memory system."""
+        if not self.state:
+            raise RuntimeError("State not initialized")
+
         from dspy_modules.mbrain_modules.working_memory_system import (
             WorkingMemorySystem,
         )
 
         self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
 
+    async def _setup_shared_rom(
+        self,
+        project_id: str,
+        agent_id: str,
+        agent_email: str,
+        agent_config: dict[str, Any],
+    ) -> None:
+        """Set up shared ROM with identity and knowledge packs."""
         # Set up shared ROM with complete identity and configuration
         shared_rom: SharedStaticMemory = {
             "agent_id": agent_id,
@@ -209,65 +248,77 @@ class MBrainExecutor:
             "description": agent_config.get("description", "M-Brain AI Agent"),
         }
 
-        # Add shared knowledge packs with their content
-        if hasattr(self.mbrain_config, "shared_knowledge_packs"):
-            # Store the knowledge pack content in the shared_knowledge field
-            shared_rom["shared_knowledge"] = ""
+        # Add shared knowledge packs
+        await self._load_shared_knowledge_packs(shared_rom)
 
-            # Load and expand shared knowledge pack content
-            from mind_swarm.services.knowledge_pack_service import (
-                get_knowledge_pack_service,
-            )
+        if self.state:
+            self.state.set_shared_rom(shared_rom)
 
-            knowledge_service = get_knowledge_pack_service()
+    async def _load_shared_knowledge_packs(
+        self, shared_rom: SharedStaticMemory
+    ) -> None:
+        """Load and expand shared knowledge pack content."""
+        if not hasattr(self.mbrain_config, "shared_knowledge_packs"):
+            return
 
-            for pack_id in self.mbrain_config.shared_knowledge_packs:
-                pack = knowledge_service.get_knowledge_pack(pack_id)
-                if pack:
-                    # Append to shared_knowledge field
-                    shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
-                else:
-                    logger.warning(f"Shared knowledge pack '{pack_id}' not found")
+        # Store the knowledge pack content in the shared_knowledge field
+        shared_rom["shared_knowledge"] = ""
 
-        self.state.set_shared_rom(shared_rom)
+        # Load and expand shared knowledge pack content
+        from mind_swarm.services.knowledge_pack_service import (
+            get_knowledge_pack_service,
+        )
 
-        # Configure DSPy with the language model
+        knowledge_service = get_knowledge_pack_service()
+
+        for pack_id in self.mbrain_config.shared_knowledge_packs:
+            pack = knowledge_service.get_knowledge_pack(pack_id)
+            if pack:
+                # Append to shared_knowledge field
+                shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
+            else:
+                logger.warning(f"Shared knowledge pack '{pack_id}' not found")
+
+    async def _configure_ai_provider(self, agent_config: dict[str, Any]) -> None:
+        """Configure the AI provider (DSPy)."""
         api_key = load_api_key()
-        if api_key and model_name:
-            # Get config values
-            provider = agent_config.get("provider", "openrouter")
-            temperature = agent_config.get("temperature", 0.5)
-            max_tokens = agent_config.get("max_tokens", 4096)
+        provider = agent_config.get("provider", "openrouter")
+        model_name = agent_config.get("model_name")
 
-            # Create DSPy LM (Language Model) directly
-            # DSPy expects model format: provider/model_name
-            dspy_model = f"{provider}/{model_name}"
+        # Configure DSPy based on provider
+        if provider == "openrouter":
+            # Use OpenRouter provider
             lm = dspy.LM(
-                model=dspy_model,
+                model=f"openrouter/{model_name}"
+                if model_name
+                else "openrouter/default",
                 api_key=api_key,
-                temperature=temperature,
-                max_tokens=max_tokens,
-                cache=True,  # Enable caching
+                api_base="https://openrouter.ai/api/v1",
+                cache=False,
             )
+            dspy.configure(lm=lm)
+        else:
+            # Fallback to default provider
+            lm = dspy.LM(
+                model=model_name or "gpt-3.5-turbo",
+                api_key=api_key,
+                cache=False,
+            )
+            dspy.configure(lm=lm)
 
-            # Store LM in settings immediately so it's available to all modules
-            dspy.settings.configure(lm=lm)
-            logger.info(f"Configured DSPy with model: {dspy_model}")
-
-        # Create unified state machine
-        await self._create_unified_state_machine()
+    def _integrate_state_machine(self) -> None:
+        """Integrate working memory and journal with state machine."""
+        # Set working memory for unified state machine
+        if (
+            self.unified_state_machine
+            and hasattr(self.unified_state_machine, "working_memory")
+            and self.state
+        ):
+            self.unified_state_machine.working_memory = self.state.shared_working_memory
 
         # Set journal on the unified state machine
         if self.unified_state_machine and self.journal:
             self.unified_state_machine.journal = self.journal
-
-        # Create brain contexts and register them with state machine
-        await self._create_brain_contexts()
-
-        # Generate unified tool synopsis
-        self._generate_unified_tool_synopsis()
-
-        logger.info(f"M-brain executor setup complete for {agent_id}")
 
     async def _create_unified_state_machine(self) -> None:
         """Create the unified state machine instance."""

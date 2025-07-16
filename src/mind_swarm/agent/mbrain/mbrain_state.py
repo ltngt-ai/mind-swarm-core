@@ -437,7 +437,7 @@ class MBrainState:
         Args:
             memory: Static memory containing agent identity, role, shared knowledge
         """
-        self.shared_static_memory = memory
+        self.shared_rom = memory
 
     def get_shared_static_memory(self) -> SharedStaticMemory:
         """Get the shared static memory.
