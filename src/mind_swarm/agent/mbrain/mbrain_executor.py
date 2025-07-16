@@ -1,11 +1,10 @@
-"""M-Brain executor for orchestrating multi-brain agents.
+"""M-Brain executor for orchestrating multi-brain agents - New State Machine Version.
 
-This executor manages the execution flow between different brains,
-handles transitions, and coordinates the overall M-brain behavior.
+This executor manages the execution flow using the new state machine architecture
+where brains are self-contained compute units that run until completion.
 """
 
 from enum import Enum
-from pathlib import Path
 from typing import Any, cast
 
 import dspy
@@ -16,16 +15,13 @@ from mind_swarm.agent.mbrain.mbrain_hierarchical_logger import (
     create_mbrain_hierarchical_logger,
 )
 from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
-from mind_swarm.agent.mbrain.mbrain_pipeline import MBrainPipeline
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
-from mind_swarm.tools.tool_registry import get_tool_registry
 
 from .brain_channel import BrainChannel
-from .mbrain_journal import MBrainJournal
+from .hierarchical_journal import HierarchicalJournal
 from .mbrain_registry import MBrainConfig
-from .mbrain_state import MBrainState
-from .tool_executor import create_tool_executor
+from .mbrain_state import MBrainAgentState, MBrainState
 from .types import SharedStaticMemory
 
 logger = get_logger(__name__)
@@ -47,16 +43,16 @@ class BrainDecision(Enum):
 
 
 class BrainContext:
-    """Execution context for a single brain."""
+    """Execution context for a single brain using new state machine."""
 
     def __init__(
         self,
         brain_name: str,
         brain_config: dict[str, Any],
         mbrain_state: MBrainState,
-        pipeline: MBrainPipeline,
+        brain_instance: Any,  # The actual brain instance
         tools: dict[str, Any],
-        journal: MBrainJournal,
+        journal: HierarchicalJournal,
         channel: BrainChannel,
         narrative_logger: MBrainHierarchicalLogger,
     ):
@@ -64,388 +60,188 @@ class BrainContext:
         self.brain_name = brain_name
         self.brain_config = brain_config
         self.mbrain_state = mbrain_state
-        self.pipeline = pipeline
+        self.brain_instance = brain_instance
         self.tools = tools
         self.journal = journal
         self.channel = channel
         self.narrative_logger = narrative_logger
 
     async def execute(self) -> tuple[BrainDecision, str | None, str]:
-        """Execute the brain's pipeline.
+        """Execute the brain using the new state machine.
 
         Returns:
             Tuple of (decision, next_brain, response)
         """
-        # Execute the pipeline
-        result = await self.pipeline.execute()
+        # Update brain function table's available tools
+        # The unified state machine has all brain function tables registered
+        if self.brain_name in self.brain_instance.brain_registry:
+            brain_fn_table = self.brain_instance.brain_registry[self.brain_name]
+            brain_fn_table._get_available_tools = lambda: self.tools
+
+        # Create agent context for the brain
+        agent_context = {
+            "narrative_logger": self.narrative_logger,
+            "mbrain_state": self.mbrain_state,
+            "available_tools": self.tools,
+            "rom": self.mbrain_state.get_shared_rom(),
+            "brain_name": self.brain_name,
+            "brain_channel": self.channel,
+        }
+
+        # Execute the brain's aforward method
+        result = await self.brain_instance.aforward(agent_context)
 
         # Extract decision from result
-        response = result.get("response", "")
-
-        # M-brain modules should return decision in their response
-        # For now, default to COMPLETE since we're processing mail
-        decision_str = "complete"
-        next_brain = None
-
-        # Check if the response indicates a transition or continuation
-        if isinstance(response, dict):
-            decision_str = response.get("decision", "complete")
-            next_brain = response.get("next_brain", None)
-            # Get the actual text response
-            response = response.get("message", str(response))
+        response = result.get("message", "")
+        decision_str = result.get("decision", "complete")
+        next_brain = result.get("next_brain", None)
 
         decision = BrainDecision.from_str(decision_str)
 
         # Log brain decision
         self.journal.brain_decision(
             brain_name=self.brain_name,
-            decision=decision.value,
+            decision=decision_str,
             next_brain=next_brain,
-            reasoning=response[:200] if response else "",
-            context={
-                "decision": decision_str,
-                "result_context": result.get("context", {}),
-            },
+            reasoning=response,
         )
 
         return decision, next_brain, response
 
 
 class MBrainExecutor:
-    """Orchestrates M-brain execution."""
+    """M-Brain executor with new state machine architecture."""
 
     def __init__(
         self,
         mbrain_config: MBrainConfig,
-        project_id: str,
-        agent_id: str,
-        runtime_paths: list[str],
-        api_key: str = "",
+        hierarchical_memory: HierarchicalMemory | None = None,
     ):
-        """Initialize M-brain executor."""
+        """Initialize M-Brain executor.
+
+        Args:
+            mbrain_config: Configuration for the M-brain
+            hierarchical_memory: Optional hierarchical memory instance
+        """
         self.mbrain_config = mbrain_config
-        self.project_id = project_id
-        self.agent_id = agent_id
-        self.runtime_paths = [Path(p) for p in runtime_paths] if runtime_paths else []
-        self.api_key = api_key
+        self.hierarchical_memory = hierarchical_memory
 
-        # Generate agent email
-        from mind_swarm.communication.mailbox import make_email_address
-
-        self.agent_email = make_email_address(agent_id, project_id)
-
-        # State and brains will be initialized in setup
+        # Core state
         self.state: MBrainState | None = None
-        self.journal: MBrainJournal | None = None
-        self.channel: BrainChannel | None = None
         self.brains: dict[str, BrainContext] = {}
         self.current_brain: str | None = None
+        self.unified_state_machine: Any | None = (
+            None  # The unified state machine instance
+        )
 
-        logs_to = mbrain_config.metadata.get("logs_to", "mbrain_agents")
-        # Use hierarchical logger
-        self.narrative_logger = create_mbrain_hierarchical_logger(
-            project_id=project_id,
+        # Supporting components
+        self.narrative_logger: MBrainHierarchicalLogger | None = None
+        self.journal: HierarchicalJournal | None = None
+        self.channel: BrainChannel | None = None
+        self.tool_executor: Any | None = None
+
+    async def setup(
+        self,
+        project_id: str,
+        agent_id: str,
+        agent_email: str,
+        agent_config: dict[str, Any],
+        mail_content: dict[str, Any] | None = None,
+    ) -> None:
+        """Set up the M-brain executor.
+
+        Args:
+            project_id: Project identifier
+            agent_id: Agent identifier
+            agent_email: Agent email address
+            agent_config: Agent configuration
+            mail_content: Optional mail content for context
+        """
+        # Create MBrainState
+        model_name = agent_config.get("model_name")
+        context_length = agent_config.get("context_length")
+
+        self.state = MBrainState(
+            memory_curator=MBrainMemoryCurator(),
+            hierarchical_memory=self.hierarchical_memory,
+            model_name=model_name,
+            context_length=context_length,
+            agent_email=agent_email,
+        )
+
+        # Set up narrative logger
+        logs_to = self.mbrain_config.metadata.get("logs_to", "mbrain_agents")
+        hierarchical_logger = create_mbrain_hierarchical_logger(
             agent_id=agent_id,
-            agent_email=self.agent_email,
-            agent_type=mbrain_config.id,
+            project_id=project_id,
+            agent_email=agent_email,
+            agent_type=self.mbrain_config.id,
             logs_to=logs_to,
         )
+        self.narrative_logger = hierarchical_logger
 
-    async def setup(self) -> None:
-        """Setup the M-brain executor."""
-        # Initialize hierarchical memory if available
-        hierarchical_memory = None
-        if hasattr(self, "hierarchical_memory"):
-            hierarchical_memory = self.hierarchical_memory
+        # Set narrative logger in state
+        self.state.narrative_logger = self.narrative_logger  # type: ignore
 
-        # Create hierarchical memory if not provided
-        if not hierarchical_memory:
-            hierarchical_memory = HierarchicalMemory()
+        # Use the journal from the hierarchical logger to ensure consistency
+        self.journal = hierarchical_logger.journal
 
-        # Create memory curator
-        memory_curator = MBrainMemoryCurator(hierarchical_memory)
+        # Set up brain channel
+        self.channel = BrainChannel()
 
-        # Get default model from config for context size
-        default_model = (
-            self.mbrain_config.default_ai_config.get("model")
-            if self.mbrain_config.default_ai_config
-            else None
-        )
+        # Set up tool executor (will be set per brain in brain contexts)
+        self.tool_executor = None
 
-        # Initialize state with memory systems and model info
-        self.state = MBrainState(
-            memory_curator=memory_curator,
-            hierarchical_memory=hierarchical_memory,
-            model_name=default_model,
-            agent_email=self.agent_email,
-        )
-
-        # Set up shared static memory for all brains
-        shared_static_memory: SharedStaticMemory = {
-            "agent_id": self.agent_id,
-            "project_id": self.project_id,
-            "agent_email": self.agent_email,
-            "mbrain_type": self.mbrain_config.id,
-        }
-
-        # Add metadata fields if present
-        if self.mbrain_config.metadata:
-            if "role" in self.mbrain_config.metadata:
-                shared_static_memory["role"] = self.mbrain_config.metadata["role"]
-            if "description" in self.mbrain_config.metadata:
-                shared_static_memory["description"] = self.mbrain_config.metadata[
-                    "description"
-                ]
-
-        # Check for shared static memory and knowledge packs in config
-        if hasattr(self.mbrain_config, "shared_static_memory"):
-            shared_static_memory.update(self.mbrain_config.shared_static_memory)
-
-        # Check for shared knowledge packs
-        if hasattr(self.mbrain_config, "shared_knowledge_packs"):
-            shared_knowledge_packs = self.mbrain_config.shared_knowledge_packs
-            # Expand shared knowledge packs
-            from mind_swarm.services.knowledge_pack_service import (
-                get_knowledge_pack_service,
-            )
-
-            try:
-                knowledge_service = get_knowledge_pack_service()
-                expanded_knowledge = []
-
-                for pack_id in shared_knowledge_packs:
-                    pack = knowledge_service.get_knowledge_pack(pack_id)
-                    if pack:
-                        content = pack.to_prompt_content()
-                        expanded_knowledge.append(content)
-
-                if expanded_knowledge:
-                    shared_static_memory["shared_knowledge"] = "\n\n".join(
-                        expanded_knowledge
-                    )
-
-            except Exception as e:
-                logger.warning(f"Failed to load shared knowledge packs: {e}")
-
-        self.state.set_shared_static_memory(shared_static_memory)
-
-        # Create shared working memory system for all brains
-        # Import here to avoid circular imports
-        import sys
-        from pathlib import Path
-
-        runtime_root = (
-            Path(__file__).parent.parent.parent.parent.parent / "mind-swarm-runtime"
-        )
-        if str(runtime_root) not in sys.path:
-            sys.path.insert(0, str(runtime_root))
+        # Create shared working memory with mbrain_state
         from dspy_modules.mbrain_modules.working_memory_system import (
             WorkingMemorySystem,
         )
 
-        # Create shared working memory with mbrain_state
         self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
 
-        # Initialize journal
-        self.journal = MBrainJournal(self.project_id, self.agent_id)
+        # Set up shared ROM with complete identity and configuration
+        shared_rom: SharedStaticMemory = {
+            "agent_id": agent_id,
+            "project_id": project_id,
+            "agent_email": agent_email,
+            "mbrain_type": self.mbrain_config.id,
+            "role": agent_config.get("role", "AI Assistant"),
+            "description": agent_config.get("description", "M-Brain AI Agent"),
+        }
 
-        # Initialize brain channel
-        self.channel = BrainChannel()
+        # Add shared knowledge packs with their content
+        if hasattr(self.mbrain_config, "shared_knowledge_packs"):
+            # Store the knowledge pack content in the shared_knowledge field
+            shared_rom["shared_knowledge"] = ""
 
-        # Create brain contexts
-        await self._create_brain_contexts()
-
-        # Set starting brain
-        self.current_brain = self.mbrain_config.starting_brain
-        self.state.current_brain = self.current_brain
-
-        # Set session metadata for journal
-        brain_configs = []
-        tool_sets = []
-
-        for brain_name, brain_config in self.mbrain_config.brains.items():
-            brain_configs.append(
-                {
-                    "name": brain_name,
-                    "tools": brain_config.get("tools", []),
-                    "tool_sets": brain_config.get("tool_sets", []),
-                }
+            # Load and expand shared knowledge pack content
+            from mind_swarm.services.knowledge_pack_service import (
+                get_knowledge_pack_service,
             )
-            tool_sets.extend(brain_config.get("tool_sets", []))
 
-        # Remove duplicates
-        tool_sets = list(set(tool_sets))
+            knowledge_service = get_knowledge_pack_service()
 
-        self.narrative_logger.set_session_metadata(
-            brain_config=brain_configs,
-            tool_sets=tool_sets,
-            knowledge_packs=self.mbrain_config.shared_knowledge_packs
-            if hasattr(self.mbrain_config, "shared_knowledge_packs")
-            else [],
-        )
-
-        # Log expanded static memory
-        self.narrative_logger.log_info("")
-        self.narrative_logger.log_info("📚 Brain Static Memory (after expansion):")
-        for brain_name, brain_context in self.brains.items():
-            brain_config = self.mbrain_config.brains[brain_name]
-            static_memory = brain_config.get("static_memory", {})
-
-            # Get the static memory from the pipeline which has the expanded knowledge
-            if hasattr(brain_context.pipeline, "static_memory"):
-                static_memory = brain_context.pipeline.static_memory
-
-            self.narrative_logger.log_info(f"   [{brain_name}]:")
-            for key, value in static_memory.items():
-                if isinstance(value, list):
-                    self.narrative_logger.log_info(f"      {key}: {', '.join(value)}")
+            for pack_id in self.mbrain_config.shared_knowledge_packs:
+                pack = knowledge_service.get_knowledge_pack(pack_id)
+                if pack:
+                    # Append to shared_knowledge field
+                    shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
                 else:
-                    self.narrative_logger.log_info(f"      {key}: {value}")
-        self.narrative_logger.log_info("")
+                    logger.warning(f"Shared knowledge pack '{pack_id}' not found")
 
-        logger.info(
-            f"M-brain executor setup complete with {len(self.brains)} brains, "
-            f"starting with '{self.current_brain}'"
-        )
+        self.state.set_shared_rom(shared_rom)
 
-        # ASSERT and let the type system know this must be non None now
-        assert self.state is not None, "MBrainExecutor.state not initialized"
-        assert self.journal is not None, "MBrainExecutor.journal not initialized"
-        assert self.channel is not None, "MBrainExecutor.channel not initialized"
-        assert self.brains, "MBrainExecutor.brains is empty"
-        assert self.current_brain is not None, "MBrainExecutor.current_brain not set"
-
-    async def _create_brain_contexts(self) -> None:
-        """Create contexts for all configured brains."""
-
-        tool_registry = get_tool_registry()
-        all_tools = tool_registry.get_all_tools()
-
-        # First pass: collect all tools for each brain
-        # This allows knowledge brain to know what tools other brains have
-        from .types import ToolDefinition
-
-        all_brain_tools: dict[str, dict[str, ToolDefinition]] = {}
-
-        for brain_name, brain_config in self.mbrain_config.brains.items():
-            brain_tool_sets = brain_config.get("tool_sets", [])
-            brain_tools: dict[str, ToolDefinition] = {}
-
-            if brain_tool_sets:
-                from pathlib import Path
-
-                for tool_name, tool in all_tools.items():
-                    source_path = tool.get("_source_path", "")
-                    if source_path:
-                        tool_dir = Path(source_path).parent.name
-                        if tool_dir in brain_tool_sets:
-                            brain_tools[tool_name] = cast(ToolDefinition, tool)
-
-            all_brain_tools[brain_name] = brain_tools
-
-        # Generate tool synopses for each brain
-        if self.state:
-            brain_tool_synopses = {}
-            for brain_name, tools in all_brain_tools.items():
-                # Still set in mbrain_state for backward compatibility
-                self.state.set_brain_tools_synopsis(brain_name, tools)
-
-                # Get the generated synopsis
-                brain_tool_synopses[brain_name] = self.state.get_tools_for_brain(
-                    brain_name
-                )
-
-            # Update shared static memory with tool synopses
-            current_shared_memory = self.state.get_shared_static_memory()
-            current_shared_memory["brain_tools"] = brain_tool_synopses
-            self.state.set_shared_static_memory(current_shared_memory)
-
-        # Log brain configuration summary
-        self.narrative_logger.log_info("🧠 M-Brain Configuration:")
-        self.narrative_logger.log_info(
-            f"   Starting brain: {self.mbrain_config.starting_brain}"
-        )
-
-        # Log model configuration and memory budget
-        # self.state is guaranteed non-None here as it's initialized before this method is called
-        assert self.state is not None
-        if self.state.model_name:
-            self.narrative_logger.log_info("")
-            self.narrative_logger.log_info("🤖 Model Configuration:")
-            self.narrative_logger.log_info(f"   Model: {self.state.model_name}")
-            self.narrative_logger.log_info(
-                f"   Context Length: {self.state.context_length:,} tokens"
-            )
-            self.narrative_logger.log_info("")
-            self.narrative_logger.log_info("💾 Memory Budget (Percentages):")
-            budget = self.state.memory_budget
-            self.narrative_logger.log_info(
-                f"   System: {budget.system_percent}% ({budget.system_tokens:,} tokens)"
-            )
-            self.narrative_logger.log_info(
-                f"   Critical: {budget.critical_percent}% ({budget.critical_tokens:,} tokens)"
-            )
-            self.narrative_logger.log_info(
-                f"   Important: {budget.important_percent}% ({budget.important_tokens:,} tokens)"
-            )
-            self.narrative_logger.log_info(
-                f"   Supplemental: {budget.supplemental_percent}% ({budget.supplemental_tokens:,} tokens)"
-            )
-            self.narrative_logger.log_info(
-                f"   Archival: {budget.archival_percent}% ({budget.archival_tokens:,} tokens)"
-            )
-
-        self.narrative_logger.log_info("")
-
-        # Log static memory for each brain (before expansion)
-        self.narrative_logger.log_info("📚 Brain Static Memory (before expansion):")
-        for brain_name, brain_config in self.mbrain_config.brains.items():
-            static_memory = brain_config.get("static_memory", {})
-            self.narrative_logger.log_info(f"   [{brain_name}]:")
-            for key, value in static_memory.items():
-                if isinstance(value, list):
-                    self.narrative_logger.log_info(f"      {key}: {', '.join(value)}")
-                else:
-                    self.narrative_logger.log_info(f"      {key}: {value}")
-        self.narrative_logger.log_info("")
-
-        # Log brain tools summary
-        self.narrative_logger.log_info("🔧 Brain Tools Summary:")
-        for brain_name, tools in all_brain_tools.items():
-            tool_names = list(tools.keys())
-            self.narrative_logger.log_info(
-                f"   {brain_name}: {len(tools)} tools - {', '.join(tool_names[:5])}"
-                + (" ..." if len(tool_names) > 5 else "")
-            )
-        self.narrative_logger.log_info("")  # Add blank line for readability
-
-        # Second pass: create brain contexts with knowledge of all tools
-        for brain_name, brain_config in self.mbrain_config.brains.items():
-            # Get AI config for this brain
-            ai_config = brain_config.get("ai_config", {})
-            default_ai_config = self.mbrain_config.default_ai_config
-
-            # Merge configs (brain-specific overrides default)
-            model_id = ai_config.get("model", default_ai_config.get("model"))
-            provider = ai_config.get(
-                "provider", default_ai_config.get("provider", "openrouter")
-            )
-            temperature = ai_config.get(
-                "temperature", default_ai_config.get("temperature", 0.5)
-            )
-            max_tokens = ai_config.get(
-                "max_tokens", default_ai_config.get("max_tokens", 4096)
-            )
-
-            # Create a config dict that includes the passed API key
-            config_with_key = {"api_key": self.api_key} if self.api_key else {}
-            api_key = load_api_key(config_with_key)
-
-            # DSPy LM is created directly - AIExecutionConfig not needed
+        # Configure DSPy with the language model
+        api_key = load_api_key()
+        if api_key and model_name:
+            # Get config values
+            provider = agent_config.get("provider", "openrouter")
+            temperature = agent_config.get("temperature", 0.5)
+            max_tokens = agent_config.get("max_tokens", 4096)
 
             # Create DSPy LM (Language Model) directly
-            # DSPy expects specific model names
-            dspy_model = f"{provider}/{model_id}"
+            # DSPy expects model format: provider/model_name
+            dspy_model = f"{provider}/{model_name}"
             lm = dspy.LM(
                 model=dspy_model,
                 api_key=api_key,
@@ -456,155 +252,399 @@ class MBrainExecutor:
 
             # Store LM in settings immediately so it's available to all modules
             dspy.settings.configure(lm=lm)
+            logger.info(f"Configured DSPy with model: {dspy_model}")
 
-            # Load brain modules
-            brain_modules = []
-            for module_path in brain_config.get("modules", []):
-                try:
-                    # Add runtime paths to sys.path for module loading
-                    import sys
+        # Create unified state machine
+        await self._create_unified_state_machine()
 
-                    for runtime_path in self.runtime_paths:
-                        dspy_modules_path = runtime_path / "dspy_modules"
-                        if (
-                            dspy_modules_path.exists()
-                            and str(dspy_modules_path) not in sys.path
-                        ):
-                            sys.path.insert(0, str(dspy_modules_path))
-                            logger.debug(f"Added {dspy_modules_path} to sys.path")
+        # Set journal on the unified state machine
+        if self.unified_state_machine and self.journal:
+            self.unified_state_machine.journal = self.journal
 
-                    # Dynamic import of brain module
-                    parts = module_path.split(".")
-                    module_name = ".".join(parts[:-1])
-                    class_name = parts[-1]
+        # Create brain contexts and register them with state machine
+        await self._create_brain_contexts()
 
-                    import importlib
+        # Generate unified tool synopsis
+        self._generate_unified_tool_synopsis()
 
-                    module = importlib.import_module(module_name)
-                    module_class = getattr(module, class_name)
-                    brain_modules.append(module_class)
+        logger.info(f"M-brain executor setup complete for {agent_id}")
 
-                except Exception as e:
-                    logger.error(f"Failed to load module {module_path}: {e}")
-                    raise
+    async def _create_unified_state_machine(self) -> None:
+        """Create the unified state machine instance."""
+        if not self.state:
+            raise RuntimeError("State not initialized")
 
-            # Get tools for this brain from the pre-collected set
-            brain_tools = all_brain_tools[brain_name]
-            brain_tool_sets = brain_config.get("tool_sets", [])
+        # Import and create unified state machine
+        import sys
 
-            # Get static memory from config
-            static_memory = brain_config.get("static_memory", {})
+        runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
+        if runtime_path_str not in sys.path:
+            sys.path.insert(0, runtime_path_str)
 
-            # Expand knowledge packs if specified
-            knowledge_pack_ids = static_memory.get("knowledge_packs", [])
-            if knowledge_pack_ids:
+        from dspy_modules.mbrain_modules.base_brain_state_machine import (
+            MBrainStateMachine,
+        )
+
+        self.unified_state_machine = MBrainStateMachine(self.state)
+
+        logger.info("Created unified M-brain state machine")
+
+    async def _create_brain_contexts(self) -> None:
+        """Create brain contexts for all configured brains."""
+        if not self.state or not self.unified_state_machine:
+            raise RuntimeError("State or unified state machine not initialized")
+
+        for brain_name, brain_config in self.mbrain_config.brains.items():
+            await self._create_brain_context(brain_name, brain_config)
+
+    async def _create_brain_context(
+        self, brain_name: str, brain_config: dict[str, Any]
+    ) -> None:
+        """Create a single brain context."""
+        if (
+            not self.state
+            or not self.journal
+            or not self.channel
+            or not self.narrative_logger
+        ):
+            raise RuntimeError("Required components not initialized")
+
+        # Load brain tools
+        brain_tools = self._load_brain_tools(brain_name, brain_config)
+
+        # Import and instantiate brain module
+        brain_instance = await self._create_brain_instance(
+            brain_name, brain_config, brain_tools
+        )
+
+        # Create brain context
+        brain_context = BrainContext(
+            brain_name=brain_name,
+            brain_config=brain_config,
+            mbrain_state=self.state,
+            brain_instance=brain_instance,
+            tools=brain_tools,
+            journal=self.journal,
+            channel=self.channel,
+            narrative_logger=self.narrative_logger,
+        )
+
+        # Register brain with channel
+        self.channel.register_brain(brain_name)
+
+        self.brains[brain_name] = brain_context
+
+        # Add brain-specific ROM to shared ROM
+        brain_rom = brain_config.get("rom", {})
+        if brain_rom:
+            current_shared_rom = self.state.get_shared_rom()
+
+            # Store brain-specific ROM under the brain name
+            current_shared_rom[f"{brain_name}_rom"] = brain_rom  # type: ignore
+
+            # Load and expand brain-specific knowledge pack content
+            brain_knowledge_packs = brain_rom.get("knowledge_packs", [])
+            if brain_knowledge_packs:
                 from mind_swarm.services.knowledge_pack_service import (
                     get_knowledge_pack_service,
                 )
 
-                try:
-                    knowledge_service = get_knowledge_pack_service()
+                knowledge_service = get_knowledge_pack_service()
 
-                    expanded_knowledge = []
-                    for pack_id in knowledge_pack_ids:
-                        pack = knowledge_service.get_knowledge_pack(pack_id)
-                        if pack:
-                            # Use to_prompt_content which handles pre-explored sections
-                            content = pack.to_prompt_content()
-                            expanded_knowledge.append(content)
-                        else:
-                            self.narrative_logger.log_info(
-                                f"   ⚠️ Knowledge pack '{pack_id}' not found in registry"
-                            )
+                for pack_id in brain_knowledge_packs:
+                    pack = knowledge_service.get_knowledge_pack(pack_id)
+                    if pack:
+                        # Store the expanded knowledge pack content with brain prefix
+                        pack_key = f"{brain_name}_knowledge_pack_{pack_id}"
+                        current_shared_rom[pack_key] = pack.to_prompt_content()  # type: ignore
+                    else:
+                        logger.warning(
+                            f"Brain '{brain_name}' knowledge pack '{pack_id}' not found"
+                        )
 
-                    # Add expanded knowledge to static memory
-                    if expanded_knowledge:
-                        static_memory["expanded_knowledge"] = "\n\n".join(
-                            expanded_knowledge
-                        )
-                        self.narrative_logger.log_info(
-                            f"   ✓ Loaded {len(expanded_knowledge)} knowledge packs for {brain_name}"
-                        )
-                except Exception as e:
-                    self.narrative_logger.log_info(
-                        f"   ⚠️ Failed to load knowledge packs: {str(e)}"
+            self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
+
+        logger.info(f"Created brain '{brain_name}' with {len(brain_tools)} tools")
+
+    async def _create_brain_instance(
+        self, brain_name: str, brain_config: dict[str, Any], brain_tools: dict[str, Any]
+    ) -> Any:
+        """Create an instance of the brain module."""
+        if not self.state or not self.unified_state_machine:
+            raise RuntimeError("State or unified state machine not initialized")
+
+        # Get brain modules
+        modules = brain_config.get("modules", [])
+        if not modules:
+            raise RuntimeError(f"No modules configured for brain '{brain_name}'")
+
+        # Import the first module (assuming single module per brain for now)
+        module_path = modules[0]
+        module_parts = module_path.split(".")
+
+        # Standard format: module.path.ClassName where last part is the class name
+        class_name = module_parts[-1]
+        actual_module_path = ".".join(module_parts[:-1])
+
+        # Dynamic import
+        if actual_module_path.startswith("mbrain_modules."):
+            # Runtime module - add runtime path to sys.path
+            import importlib
+            import sys
+
+            # Add runtime path to sys.path if not already there
+            # Use the same path from the server setup: /home/deano/projects/mind-swarm-runtime
+            runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
+            if runtime_path_str not in sys.path:
+                sys.path.insert(0, runtime_path_str)
+
+            # Convert module path to include dspy_modules prefix
+            full_module_path = f"dspy_modules.{actual_module_path}"
+            module = importlib.import_module(full_module_path)
+            brain_class = getattr(module, class_name)
+        else:
+            raise RuntimeError(f"Unknown module path: {module_path}")
+
+        # Create brain function table instance with MBrainState
+        brain_function_table = brain_class(self.state)
+
+        # Set up working memory
+        # WorkingMemorySystem is now in the runtime modules
+        from dspy_modules.mbrain_modules.working_memory_system import (
+            WorkingMemorySystem,
+        )
+
+        brain_function_table.working_memory = WorkingMemorySystem(
+            brain_name, self.state
+        )
+
+        # Register the brain function table with the unified state machine
+        self.unified_state_machine.register_brain(brain_name, brain_function_table)
+
+        # Return the unified state machine (not the individual brain instance)
+        # All brains now execute through the same state machine
+        return self.unified_state_machine
+
+    def _load_brain_tools(
+        self, brain_name: str, brain_config: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Load tools for a specific brain."""
+        brain_tool_categories = brain_config.get("tool_categories", [])
+        brain_tools = {}
+
+        # Load shared tools from tool_categories
+        if brain_tool_categories:
+            try:
+                # Import shared tools
+                import sys
+
+                runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
+                if runtime_path_str not in sys.path:
+                    sys.path.insert(0, runtime_path_str)
+
+                from dspy_modules.mbrain_modules.tools import get_tools_for_categories
+
+                shared_tools = get_tools_for_categories(brain_tool_categories)
+
+                # Convert shared tools to proper format
+                for tool_name, tool_func in shared_tools.items():
+                    import inspect
+
+                    # Extract parameters from function signature
+                    sig = inspect.signature(tool_func)
+                    params = list(sig.parameters.values())[
+                        1:
+                    ]  # Skip first parameter (mbrain_state)
+
+                    # Build parameters schema
+                    properties = {}
+                    required = []
+
+                    for param in params:
+                        param_name = param.name
+                        param_type = "string"  # Default to string
+
+                        # Try to infer type from annotation
+                        if param.annotation != inspect.Parameter.empty:
+                            if param.annotation == int:
+                                param_type = "integer"
+                            elif param.annotation == bool:
+                                param_type = "boolean"
+                            elif param.annotation == float:
+                                param_type = "number"
+
+                        properties[param_name] = {
+                            "type": param_type,
+                            "description": f"Parameter {param_name}",
+                        }
+
+                        # Check if parameter is required
+                        if param.default == inspect.Parameter.empty:
+                            required.append(param_name)
+
+                    parameters_schema = {
+                        "type": "object",
+                        "properties": properties,
+                        "required": required,
+                    }
+
+                    brain_tools[tool_name] = {
+                        "name": tool_name,
+                        "description": tool_func.__doc__ or "",
+                        "parameters_schema": parameters_schema,
+                        "execute_async": tool_func,
+                        "_source": "shared_tools",
+                        "_category": "shared",
+                    }
+
+            except ImportError as e:
+                logger.warning(f"Could not import shared tools for {brain_name}: {e}")
+
+        return brain_tools
+
+    def _generate_unified_tool_synopsis(self) -> None:
+        """Generate and store unified tool synopsis for all brains."""
+        if not self.state:
+            return
+
+        # Collect all tools from all brains
+        all_brain_tools = {}
+        for brain_name, brain_context in self.brains.items():
+            all_brain_tools[brain_name] = brain_context.tools
+
+        # Generate synopsis
+        unified_synopsis = self._create_unified_tool_synopsis(all_brain_tools)
+
+        # Update shared ROM
+        current_shared_rom = self.state.get_shared_rom()
+        brain_tools_dict = {"unified": unified_synopsis}
+        current_shared_rom["brain_tools"] = brain_tools_dict
+        self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
+
+    def _create_unified_tool_synopsis(
+        self, all_brain_tools: dict[str, dict[str, Any]]
+    ) -> str:
+        """Create unified tool synopsis showing all tools across all brains."""
+        lines = ["=== M-BRAIN TOOL REFERENCE ==="]
+
+        # Analyze tool access patterns
+        tool_access_map: dict[
+            str, set[str]
+        ] = {}  # tool_name -> set of brain names that have it
+        tool_definitions: dict[
+            str, dict[str, Any]
+        ] = {}  # tool_name -> tool_def (first occurrence)
+
+        for brain_name, tools in all_brain_tools.items():
+            for tool_name, tool_def in tools.items():
+                if tool_name not in tool_access_map:
+                    tool_access_map[tool_name] = set()
+                    tool_definitions[tool_name] = tool_def
+                tool_access_map[tool_name].add(brain_name)
+
+        # Categorize tools by access pattern
+        shared_tools: dict[str, dict[str, Any]] = {}
+        brain_exclusive_tools: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+
+        for tool_name, brain_set in tool_access_map.items():
+            if len(brain_set) == len(all_brain_tools):
+                # Tool is available to all brains - it's shared
+                shared_tools[tool_name] = tool_definitions[tool_name]
+            else:
+                # Tool is exclusive to some brains
+                for brain_name in brain_set:
+                    if brain_name not in brain_exclusive_tools:
+                        brain_exclusive_tools[brain_name] = []
+                    brain_exclusive_tools[brain_name].append(
+                        (tool_name, tool_definitions[tool_name])
                     )
 
-            # Create M-brain pipeline
-            # self.state is guaranteed to be non-None here as it's set in setup()
-            assert self.state is not None
-            pipeline = MBrainPipeline(
-                brain_name=brain_name,
-                lm=lm,
-                modules=brain_modules,
-                mbrain_state=self.state,
-                tools=brain_tools,
-                tool_executor=create_tool_executor(
-                    brain_name=brain_name,
-                    brain_tools=brain_tools,
-                    mbrain_state=self.state,
-                    journal=self.journal,
-                    agent_id=self.agent_id,
-                    project_id=self.project_id,
-                    agent_email=self.agent_email,
-                    narrative_logger=self.narrative_logger,
-                ),
-                brain_channel=self.channel,
-                narrative_logger=self.narrative_logger,
-                all_brain_tools=all_brain_tools,  # Pass all brain tools
-                static_memory=static_memory,  # Pass static memory
-            )
+        # Format shared tools (no header)
+        if shared_tools:
+            lines.append("")
+            for tool_name, tool_def in sorted(shared_tools.items()):
+                lines.append(self._format_tool_for_synopsis(tool_name, tool_def))
 
-            # Create brain context
-            # At this point in _create_brain_contexts, journal and channel must exist
-            assert self.journal is not None, "journal not initialized"
-            assert self.channel is not None, "channel not initialized"
-            brain_context = BrainContext(
-                brain_name=brain_name,
-                brain_config=brain_config,
-                mbrain_state=self.state,  # Already asserted non-None above
-                pipeline=pipeline,
-                tools=brain_tools,
-                journal=self.journal,
-                channel=self.channel,
-                narrative_logger=self.narrative_logger,
-            )
+        # Format brain-exclusive tools (no headers)
+        for brain_name, exclusive_tools in sorted(brain_exclusive_tools.items()):
+            if exclusive_tools:
+                lines.append("")
+                for tool_name, tool_def in sorted(exclusive_tools):
+                    # Use brain prefix for exclusive tools
+                    formatted = self._format_tool_for_synopsis(tool_name, tool_def)
+                    # Replace the tool name with prefixed version
+                    formatted = formatted.replace(
+                        f"- {tool_name}(", f"- {brain_name.upper()}.{tool_name}("
+                    )
+                    lines.append(formatted)
 
-            # Register brain with channel
-            self.channel.register_brain(brain_name)
+        return "\n".join(lines)
 
-            self.brains[brain_name] = brain_context
+    def _format_tool_for_synopsis(
+        self, tool_name: str, tool_def: dict[str, Any]
+    ) -> str:
+        """Format a single tool for the unified synopsis."""
+        # Get description and preserve formatting
+        description = tool_def.get("description", "No description available")
 
-            # Log final tool count to narrative
-            self.narrative_logger.log_info(
-                f"   Total tools loaded for {brain_name}: {len(brain_tools)}"
-            )
+        # Split into lines and clean them up, preserving structure
+        lines = description.split("\n")
+        formatted_lines = []
+        for line in lines:
+            stripped = line.strip()
+            if stripped:
+                formatted_lines.append(stripped)
 
-            logger.info(
-                f"Created brain '{brain_name}' with {len(brain_tools)} tools "
-                f"from sets: {brain_tool_sets}"
-            )
+        # Join with newlines and proper indentation
+        if formatted_lines:
+            description = "\n    ".join(formatted_lines)
+        else:
+            description = "No description available"
+
+        # Extract parameters
+        params_schema = tool_def.get("parameters_schema", {})
+        param_parts = []
+
+        if params_schema and "properties" in params_schema:
+            required_params = params_schema.get("required", [])
+
+            for param_name, param_info in params_schema["properties"].items():
+                param_type = param_info.get("type", "any")
+                # Use ? suffix for optional parameters
+                if param_name in required_params:
+                    param_parts.append(f"{param_name}:{param_type}")
+                else:
+                    param_parts.append(f"{param_name}:{param_type}?")
+
+        # Build the parameter list
+        param_str = ", ".join(param_parts) if param_parts else ""
+
+        # Return with proper formatting and newlines
+        return f"- {tool_name}({param_str})\n    {description}"
 
     async def process_wake(self) -> dict[str, Any]:
-        """Process wake event .
+        """Process wake event using the new state machine architecture.
 
         Returns:
             Dict with processing results
         """
-        if not self.state:
+        if not self.state or not self.unified_state_machine:
             raise RuntimeError("M-brain executor not setup. Call setup() first.")
         if not self.brains:
             raise RuntimeError("M-brain executor has no configured brains.")
 
-        # Reset to starting brain for each wake cycle
+        # Set the starting brain in the unified state machine
         self.current_brain = self.mbrain_config.starting_brain
-        self.state.current_brain = self.current_brain
+        self.unified_state_machine.set_current_brain(self.current_brain)
+
+        # Initialize state to INIT
+        self.state.current_state.state = MBrainAgentState.INIT
 
         # Log awakening to narrative
-        self.narrative_logger.log_agent_awakening("M-brain agent woken by mail")
+        if self.narrative_logger:
+            self.narrative_logger.log_agent_awakening("M-brain agent woken by mail")
 
         # Log wake event
-        # self.journal is guaranteed non-None after setup()
         assert self.journal is not None
         self.journal.state_changed(
             brain_name="executor",
@@ -613,93 +653,46 @@ class MBrainExecutor:
             new_value={"status": "processing"},
         )
 
-        # Execution loop
-        max_transitions = 10
-        transitions = 0
-        while transitions < max_transitions:
-            # Get current brain
-            if self.current_brain not in self.brains:
-                raise RuntimeError(f"Current brain '{self.current_brain}' not found")
-
-            brain = self.brains[self.current_brain]
-
-            logger.info(
-                f"Executing brain '{self.current_brain}' "
-                f"(transition {transitions + 1}/{max_transitions})"
-            )
-
-            # Log brain activation to narrative
-            self.narrative_logger.log_brain_activation(
-                self.current_brain, transitions + 1, max_transitions
-            )
-
-            decision, next_brain, response = await brain.execute()
-
-            # Log brain response (format to 80 columns, no truncation)
-            response_str = str(response)
-            self.narrative_logger.log_brain_thinking(self.current_brain, response_str)
-
-            # Handle decision
-            if decision == BrainDecision.COMPLETE:
-                logger.info(
-                    f"Mail processing completed by brain '{self.current_brain}'"
+        # Update each brain's available tools before execution
+        for brain_name, brain_context in self.brains.items():
+            if brain_name in self.unified_state_machine.brain_registry:
+                brain_fn_table = self.unified_state_machine.brain_registry[brain_name]
+                # Override the _get_available_tools method to return the actual tools
+                brain_fn_table._get_available_tools = (
+                    lambda tools=brain_context.tools: tools
                 )
-                self.narrative_logger.log_agent_monologue(
-                    f"✅ {self.current_brain} brain completed mail processing"
-                )
-                # The final response from the brain
-                self.state.execution.final_response = response
-                break
 
-            elif decision == BrainDecision.TRANSITION:
-                if not next_brain:
-                    # Use transition rules with decision context
-                    decision_context = {
-                        "response": response,
-                        "current_brain": self.current_brain,
-                        "task_summary": self.state.task_list.get_summary(),
-                    }
-                    next_brain = self._get_next_brain(decision_context)
+        # Execute the unified state machine
+        # We only need one brain context since they all use the same state machine
+        agent_context = {
+            "narrative_logger": self.narrative_logger,
+            "mbrain_state": self.state,
+            "available_tools": self._get_all_tools(),  # All tools from all brains
+            "rom": self.state.get_shared_rom(),
+            "brain_channel": self.channel,
+        }
 
-                if next_brain and next_brain in self.brains:
-                    logger.info(
-                        f"Transitioning from '{self.current_brain}' to '{next_brain}'"
-                    )
-                    self.narrative_logger.log_brain_transition(
-                        self.current_brain, next_brain
-                    )
-                    self.state.record_transition(
-                        self.current_brain,
-                        next_brain,
-                        f"Brain decision: {response[:100]}...",
-                    )
-                    self.current_brain = next_brain
-                    # Pass appropriate message to next brain
-                    current_message = response  # Pass response as input to next brain
-                    self.narrative_logger.log_agent_monologue(
-                        f"➡️ Passing response to {next_brain}: {current_message}"
-                    )
-                    transitions += 1
-                else:
-                    logger.warning(
-                        f"Invalid transition to '{next_brain}', continuing with current brain"
-                    )
+        # Set journal on the unified state machine for hierarchical logging
+        if self.unified_state_machine and self.journal:
+            self.unified_state_machine.journal = self.journal
 
-            else:  # CONTINUE
-                logger.info(f"Brain '{self.current_brain}' continuing execution")
-                current_message = response
+        # Execute the unified state machine
+        # The state machine will manage its own journal push/pop for each brain
+        result = await self.unified_state_machine.aforward(agent_context)
 
-        if transitions >= max_transitions:
-            logger.warning(f"Max transitions ({max_transitions}) reached")
+        # Extract the final response
+        self.state.execution.final_response = result.get(
+            "message", "Brain execution completed"
+        )
 
         # Log completion to narrative
         task_summary = self.state.task_list.get_summary()
-        self.narrative_logger.log_completion(
-            f"Tasks: {task_summary}", len(self.state.transitions)
-        )
+        if self.narrative_logger:
+            self.narrative_logger.log_completion(
+                f"Tasks: {task_summary}", len(self.state.transitions)
+            )
 
         # Log task completion
-        # self.journal is guaranteed non-None after setup()
         assert self.journal is not None
         self.journal.state_changed(
             brain_name="executor",
@@ -713,11 +706,10 @@ class MBrainExecutor:
         )
 
         # Save journal summary
-        assert self.journal is not None
         self.journal.save_summary()
 
-        # Close the enhanced narrative logger to save its journal
-        if hasattr(self.narrative_logger, "close"):
+        # Close the enhanced narrative logger
+        if self.narrative_logger and hasattr(self.narrative_logger, "close"):
             self.narrative_logger.close()
 
         # Return execution summary
@@ -726,61 +718,40 @@ class MBrainExecutor:
             "response": self.state.execution.final_response,
             "transitions": len(self.state.transitions),
             "tools_executed": len(self.state.execution.tools_executed),
-            "final_brain": self.current_brain,
+            "final_brain": self.state.current_state.current_brain,
             "journal_file": str(self.journal.journal_file),
         }
 
     def _get_next_brain(self, decision_context: dict[str, Any]) -> str | None:
-        """Get next brain based on transition rules.
-
-        Args:
-            decision_context: Context from brain decision including next_brain hint
-
-        Returns:
-            Name of next brain or None
-        """
+        """Get next brain based on transition rules."""
         # First check if brain explicitly specified next brain
         next_brain = decision_context.get("next_brain")
         if next_brain:
             return str(next_brain)
 
         # Check configured transitions for current brain
-        current_transitions = self.mbrain_config.transitions.get(self.current_brain, [])
+        # current_transitions = self.mbrain_config.transitions.get(self.current_brain, [])
 
-        # Transitions in new format: list of {to: brain, condition: text}
-        if isinstance(current_transitions, list):
-            for transition in current_transitions:
-                to_brain = transition.get("to")
-                condition = transition.get("condition", "")
-
-                # Check if condition matches context
-                context_str = str(decision_context).lower()
-                if condition.lower() in context_str:
-                    logger.info(
-                        f"Transition rule matched: {self.current_brain} -> {to_brain} "
-                        f"(condition: {condition})"
-                    )
-                    return str(to_brain)
-        else:
-            # Old format compatibility: dict of trigger -> brain
-            for trigger, next_brain in current_transitions.items():
-                if trigger.lower() in str(decision_context).lower():
-                    return str(next_brain)
-
-        # Default transitions if no rules matched
-        if self.current_brain == "knowledge":
-            return "doer"
-        elif self.current_brain == "doer":
-            return "knowledge"
+        # Simple fallback - return first available brain that's not current
+        for brain_name in self.brains:
+            if brain_name != self.current_brain:
+                return brain_name
 
         return None
+
+    def _get_all_tools(self) -> dict[str, Any]:
+        """Get all tools from all brain contexts."""
+        all_tools = {}
+        for brain_context in self.brains.values():
+            all_tools.update(brain_context.tools)
+        return all_tools
 
     async def shutdown(self) -> None:
         """Shutdown the executor and cleanup resources."""
         logger.info("Shutting down M-brain executor")
 
         # Close the enhanced narrative logger
-        if hasattr(self.narrative_logger, "close"):
+        if self.narrative_logger and hasattr(self.narrative_logger, "close"):
             self.narrative_logger.close()
 
         # Future: cleanup brain contexts, close connections, etc.

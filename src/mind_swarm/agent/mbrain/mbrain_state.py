@@ -6,6 +6,7 @@ memory curation, and intelligent context management.
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from enum import Enum, auto
 from typing import Any
 
 from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
@@ -17,6 +18,7 @@ from mind_swarm.agent.mbrain.mbrain_memory import (
     MemoryItem,
     MemoryPriority,
 )
+from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
 from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
 from mind_swarm.agent.mbrain.shared_notepad import SharedNotepad
 from mind_swarm.agent.mbrain.types import (
@@ -91,6 +93,31 @@ class SharedMemory:
         self._data.clear()
 
 
+class MBrainAgentState(Enum):
+    INIT = auto()
+    RUNNING = auto()
+    TRANSITION_LEAVE = auto()
+    TRANSITION_ENTER = auto()
+    FINISHED = auto()
+
+
+class MBrainCurrentState:
+    """Current state of the M-Brain agent.
+
+    This class holds the current state of the M-Brain agent, including task list,
+    knowledge, execution history, and shared memory.
+    """
+
+    def __init__(self) -> None:
+        self.current_brain: str | None = None
+        self.state: MBrainAgentState = MBrainAgentState.INIT
+        self.execution_history: list[dict[str, Any]] = []
+        self.recent_errors: list[
+            str
+        ] = []  # Track recent errors to prevent infinite loops
+        self.transition_target: str = "none"  # what brain to transition to
+
+
 class MBrainState:
     """Unified state for all brains in an M-Brain agent with memory curation."""
 
@@ -116,9 +143,10 @@ class MBrainState:
         self.execution = ExecutionState()
         self.shared = SharedMemory()
         self.notepad = SharedNotepad()  # Freeform brain-to-brain communication
+        self.narrative_logger: MBrainNarrativeLogger | None = None
 
-        # Shared static memory for all brains (agent identity, role, etc.)
-        self.shared_static_memory: SharedStaticMemory = {}
+        # Shared ROM for all brains (agent identity, role, etc.)
+        self.shared_rom: SharedStaticMemory = {}
 
         # Per-brain working memory
         self.brain_memory: dict[str, BrainMemoryEntry] = {}
@@ -126,11 +154,7 @@ class MBrainState:
         # Transition history
         self.transitions: list[BrainTransition] = []
 
-        # Current brain
-        self.current_brain: str | None = None
-
-        # Tool synopses for each brain (for quick reference by other brains)
-        self.brain_tool_synopses: dict[str, str] = {}
+        self.current_state: MBrainCurrentState = MBrainCurrentState()
 
         # Agent email for accessing mailbox singleton
         self.agent_email = agent_email
@@ -232,7 +256,7 @@ class MBrainState:
             "arguments": arguments,
             "result": tool_result,
             "timestamp": datetime.now(),
-            "brain_name": self.current_brain or "unknown",
+            "brain_name": self.current_state.current_brain or "unknown",
         }
         self.execution.tools_executed.append(execution)
 
@@ -264,11 +288,11 @@ class MBrainState:
         brain_role: str,
         context: str,
         mail_content: dict[str, object] | None = None,
-        static_memory: StaticMemory | None = None,
+        rom: StaticMemory | None = None,
         include_historical: bool = True,
     ) -> CuratedMemory:
         """Curate memory specifically for a brain role."""
-        static_memory = static_memory or StaticMemory()
+        rom = rom or StaticMemory()
 
         # Sync hierarchical memory with current state
         self.hierarchical_integration.sync_with_mbrain_state(self)
@@ -281,7 +305,7 @@ class MBrainState:
             curated = self.memory_curator.curate_for_knowledge_brain(
                 context=context,
                 mail_content=mail_content or {},
-                static_memory=static_memory,
+                rom=rom,
                 mbrain_state=self,
                 budget=self.memory_budget,
             )
@@ -291,7 +315,7 @@ class MBrainState:
             curated = self.memory_curator.curate_for_doer_brain(
                 context=context,
                 knowledge_insights=knowledge_insights,
-                static_memory=static_memory,
+                rom=rom,
                 mbrain_state=self,
                 budget=self.memory_budget,
             )
@@ -421,7 +445,27 @@ class MBrainState:
         Returns:
             The shared static memory dict
         """
-        return self.shared_static_memory
+        return self.shared_rom
+
+    def get_shared_rom(self) -> SharedStaticMemory:
+        """Get the shared ROM (Read-Only Memory).
+
+        This is an alias for get_shared_static_memory() to support the new ROM naming.
+
+        Returns:
+            The shared ROM dict
+        """
+        return self.shared_rom
+
+    def set_shared_rom(self, rom: SharedStaticMemory) -> None:
+        """Set the shared ROM (Read-Only Memory).
+
+        This is an alias for set_shared_static_memory() to support the new ROM naming.
+
+        Args:
+            rom: ROM containing agent identity, role, shared knowledge
+        """
+        self.shared_rom = rom
 
     def set_brain_tools_synopsis(self, brain_name: str, tools: dict[str, Any]) -> None:
         """Generate and store a synopsis of tools for a brain.
@@ -430,75 +474,10 @@ class MBrainState:
             brain_name: Name of the brain (e.g., "doer", "knowledge")
             tools: Dictionary of tool definitions for this brain
         """
-        synopsis_lines = [f"Tools available to {brain_name} brain:"]
-
-        for tool_name, tool_def in tools.items():
-            if isinstance(tool_def, dict):
-                # Extract description
-                description = tool_def.get("description", "No description available")
-
-                # Extract parameters for a quick signature
-                params_schema = tool_def.get("parameters_schema", {})
-                if params_schema and "properties" in params_schema:
-                    required_params = params_schema.get("required", [])
-                    param_parts = []
-
-                    # Show up to 3 key parameters to keep it concise
-                    for param_name, param_info in list(
-                        params_schema["properties"].items()
-                    )[:3]:
-                        param_type = param_info.get("type", "unknown")
-                        is_required = param_name in required_params
-                        if is_required:
-                            param_parts.append(f"{param_name}:{param_type}")
-                        else:
-                            param_parts.append(f"{param_name}:{param_type}?")
-
-                    # Add ellipsis if there are more parameters
-                    if len(params_schema["properties"]) > 3:
-                        param_parts.append("...")
-
-                    param_signature = (
-                        f"({', '.join(param_parts)})" if param_parts else "()"
-                    )
-                else:
-                    param_signature = "()"
-
-                # Create one-line synopsis
-                synopsis_lines.append(
-                    f"  - {tool_name}{param_signature} - {description[:80]}{'...' if len(description) > 80 else ''}"
-                )
-
-        # If no tools, make it explicit
-        if len(tools) == 0:
-            synopsis_lines.append("  (No tools available)")
-
-        # Store the complete synopsis
-        self.brain_tool_synopses[brain_name] = "\n".join(synopsis_lines)
-
-    def get_tools_for_brain(self, brain_name: str) -> str:
-        """Get a quick synopsis of tools available to a specific brain.
-
-        Args:
-            brain_name: Name of the brain to get tools for
-
-        Returns:
-            A formatted string showing tool signatures and descriptions
-        """
-        return self.brain_tool_synopses.get(
-            brain_name, f"No tools synopsis available for '{brain_name}' brain"
-        )
-
-    def get_all_brain_tools_synopsis(self) -> str:
-        """Get a synopsis of tools for all brains.
-
-        Returns:
-            A formatted string showing all brain tool capabilities
-        """
-        if not self.brain_tool_synopses:
-            return "No brain tool synopses available"
-
-        return "\n\n".join(self.brain_tool_synopses.values())
+        # This will be filled by the executor with the full M-brain synopsis
+        # Individual brain synopses are no longer stored separately
+        # Parameters are unused but kept for API compatibility
+        del brain_name, tools
 
     def get_conversation_history(
         self, limit: int = 10, format: str = "simple", mark_as_read: bool = False

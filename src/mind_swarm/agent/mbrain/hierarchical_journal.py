@@ -141,6 +141,52 @@ class ModuleExecution:
 
 
 @dataclass
+class StateChangeEntry:
+    """Records state changes as timeline entries."""
+
+    brain_name: str
+    state_type: str
+    change_description: str
+    old_value: Any = None
+    new_value: Any = None
+    timestamp: datetime = field(default_factory=datetime.now)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entry_type": "state_change",
+            "brain_name": self.brain_name,
+            "state_type": self.state_type,
+            "change_description": self.change_description,
+            "old_value": self.old_value,
+            "new_value": self.new_value,
+            "timestamp": self.timestamp.isoformat(),
+        }
+
+
+@dataclass
+class BrainDecisionEntry:
+    """Records brain decisions as timeline entries."""
+
+    brain_name: str
+    decision: str
+    next_brain: str | None = None
+    reasoning: str = ""
+    context: dict[str, Any] = field(default_factory=dict)
+    timestamp: datetime = field(default_factory=datetime.now)
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entry_type": "brain_decision",
+            "brain_name": self.brain_name,
+            "decision": self.decision,
+            "next_brain": self.next_brain,
+            "reasoning": self.reasoning,
+            "context": self.context,
+            "timestamp": self.timestamp.isoformat(),
+        }
+
+
+@dataclass
 class BrainTransition:
     """Represents a transition between brains."""
 
@@ -177,6 +223,8 @@ class AgentSession:
     # Execution flow
     executions: list[ModuleExecution] = field(default_factory=list)
     transitions: list[BrainTransition] = field(default_factory=list)
+    state_changes: list[StateChangeEntry] = field(default_factory=list)
+    brain_decisions: list[BrainDecisionEntry] = field(default_factory=list)
 
     # Summary statistics
     total_llm_calls: int = 0
@@ -199,6 +247,8 @@ class AgentSession:
             "knowledge_packs": self.knowledge_packs,
             "executions": [e.to_dict(execution_detail) for e in self.executions],
             "transitions": [t.to_dict() for t in self.transitions],
+            "state_changes": [s.to_dict() for s in self.state_changes],
+            "brain_decisions": [b.to_dict() for b in self.brain_decisions],
             "summary": {
                 "total_executions": len(self.executions),
                 "total_transitions": len(self.transitions),
@@ -236,7 +286,9 @@ class HierarchicalJournal:
         self.journal_dir.mkdir(parents=True, exist_ok=True)
 
         # Create journal file
-        self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
+        self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S_%f")[
+            :-3
+        ]  # Include milliseconds
         self.journal_file = (
             self.journal_dir / f"{project_id}_{agent_id}_{self.session_id}.journal"
         )
@@ -423,15 +475,85 @@ class HierarchicalJournal:
         except Exception as e:
             logger.error(f"Failed to save journal: {e}")
 
-    def close(self) -> None:
-        """Close the journal and save final state."""
-        self.session.end_time = datetime.now()
+    def state_changed(
+        self,
+        brain_name: str,
+        state_type: str,
+        change_description: str,
+        old_value: Any = None,
+        new_value: Any = None,
+    ) -> None:
+        """Record a state change."""
+        # Add as session-level entry for timeline visibility
+        entry = StateChangeEntry(
+            brain_name=brain_name,
+            state_type=state_type,
+            change_description=change_description,
+            old_value=old_value,
+            new_value=new_value,
+        )
+        self.session.state_changes.append(entry)
         self._save_current_state()
 
-        # Also save a summary file
+        # Also add as tool execution if in module context
+        if self._execution_stack:
+            self.add_tool_execution(
+                tool_name="state_change",
+                arguments={
+                    "state_type": state_type,
+                    "change_description": change_description,
+                    "old_value": old_value,
+                    "new_value": new_value,
+                },
+                result=f"State {state_type} changed: {change_description}",
+                success=True,
+            )
+
+    def brain_decision(
+        self,
+        brain_name: str,
+        decision: str,
+        next_brain: str | None = None,
+        reasoning: str = "",
+        context: dict[str, Any] | None = None,
+    ) -> None:
+        """Record a brain decision."""
+        # Add as session-level entry for timeline visibility
+        entry = BrainDecisionEntry(
+            brain_name=brain_name,
+            decision=decision,
+            next_brain=next_brain,
+            reasoning=reasoning,
+            context=context or {},
+        )
+        self.session.brain_decisions.append(entry)
+        self._save_current_state()
+
+        # Also add as tool execution if in module context
+        if self._execution_stack:
+            self.add_tool_execution(
+                tool_name="brain_decision",
+                arguments={
+                    "decision": decision,
+                    "next_brain": next_brain,
+                    "reasoning": reasoning,
+                    "context": context or {},
+                },
+                result=f"Decision: {decision}",
+                success=True,
+            )
+
+    def save_summary(self) -> None:
+        """Save execution summary to a separate file."""
         summary_file = self.journal_file.with_suffix(".summary.json")
         try:
             with open(summary_file, "w") as f:
                 json.dump(self.session.to_dict(DetailLevel.SUMMARY), f, indent=2)
         except Exception as e:
             logger.error(f"Failed to save journal summary: {e}")
+
+    def close(self) -> None:
+        """Close the journal and save final state."""
+        self.session.end_time = datetime.now()
+        self._save_current_state()
+        self.save_summary()

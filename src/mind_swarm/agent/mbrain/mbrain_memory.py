@@ -180,7 +180,7 @@ class MBrainMemoryCurator:
         self,
         context: str,
         mail_content: dict[str, Any],
-        static_memory: StaticMemory,
+        rom: StaticMemory,
         mbrain_state: Any,
         budget: MemoryBudget | None = None,
     ) -> CuratedMemory:
@@ -191,8 +191,8 @@ class MBrainMemoryCurator:
         # 1. Add critical information
         self._add_critical_items(curated, context, mail_content, budget)
 
-        # 2. Add relevant knowledge from static memory
-        self._add_static_knowledge(curated, static_memory, context, budget)
+        # 2. Add relevant knowledge from ROM
+        self._add_rom_knowledge(curated, rom, context, budget)
 
         # 3. Add working memory context
         self._add_working_memory(curated, mbrain_state, budget)
@@ -213,7 +213,7 @@ class MBrainMemoryCurator:
         self,
         context: str,
         knowledge_insights: dict[str, Any],
-        static_memory: StaticMemory,
+        rom: StaticMemory,
         mbrain_state: Any,
         budget: MemoryBudget | None = None,
     ) -> CuratedMemory:
@@ -255,7 +255,7 @@ class MBrainMemoryCurator:
         self._add_execution_context(curated, mbrain_state, budget)
 
         # 4. Add relevant tools and capabilities
-        self._add_tool_context(curated, static_memory, budget)
+        self._add_tool_context(curated, rom, budget)
 
         # 5. Add notepad context
         self._add_notepad_context(curated, mbrain_state, "doer", budget)
@@ -346,15 +346,15 @@ class MBrainMemoryCurator:
             parts.append(f"\n{mail_content['body']}")
         return "\n".join(parts)
 
-    def _add_static_knowledge(
+    def _add_rom_knowledge(
         self,
         curated: CuratedMemory,
-        static_memory: StaticMemory,
+        rom: StaticMemory,
         context: str,
         budget: MemoryBudget,
     ) -> None:
-        """Add relevant static knowledge."""
-        expanded_knowledge = static_memory.get("expanded_knowledge", "")
+        """Add relevant ROM knowledge."""
+        expanded_knowledge = rom.get("expanded_knowledge", "")
         if expanded_knowledge:
             # In a real implementation, we would score relevance
             # For now, add as important
@@ -423,12 +423,12 @@ class MBrainMemoryCurator:
     def _add_tool_context(
         self,
         curated: CuratedMemory,
-        static_memory: StaticMemory,
+        rom: StaticMemory,
         budget: MemoryBudget,
     ) -> None:
         """Add tool context for execution."""
-        # Get available tools from static memory
-        available_tools = static_memory.get("available_tools", {})
+        # Get available tools from ROM
+        available_tools = rom.get("available_tools", {})
         if not available_tools or not isinstance(available_tools, dict):
             return
         # Build tool descriptions
