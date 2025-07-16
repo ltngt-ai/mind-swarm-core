@@ -138,7 +138,7 @@ class SharedStaticMemory(TypedDict, total=False):
     shared_knowledge: str  # Expanded shared knowledge packs
 
     # Tool capabilities across all brains
-    brain_tools: dict[str, str]  # brain_name -> tool synopsis
+    brain_tools: str  # Unified tool synopsis for all brains
 
     # Any other agent-level static data
     metadata: dict[str, Any]

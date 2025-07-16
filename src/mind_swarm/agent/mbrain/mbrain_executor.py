@@ -566,10 +566,11 @@ class MBrainExecutor:
         # Generate synopsis
         unified_synopsis = self._create_unified_tool_synopsis(all_brain_tools)
 
-        # Update shared ROM
+        # Update shared ROM with the unified synopsis as a string
         current_shared_rom = self.state.get_shared_rom()
-        brain_tools_dict = {"unified": unified_synopsis}
-        current_shared_rom["brain_tools"] = brain_tools_dict
+        current_shared_rom[
+            "brain_tools"
+        ] = unified_synopsis  # Store as string, not dict
         self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
 
     def _create_unified_tool_synopsis(
