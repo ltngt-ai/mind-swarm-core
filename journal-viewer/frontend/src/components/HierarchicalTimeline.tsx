@@ -129,9 +129,67 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
       roots.unshift(sessionStartNode); // Add at beginning
     }
 
+    // Add state changes as nodes
+    if (journalData.state_changes) {
+      journalData.state_changes.forEach((stateChange: any, idx: number) => {
+        const stateChangeNode: ModuleNode = {
+          startEntry: {
+            timestamp: new Date(stateChange.timestamp),
+            entry_type: 'state_change',
+            brain_name: stateChange.brain_name,
+            data: {
+              module_name: `State Change: ${stateChange.state_type}`,
+              phase: 'state_change',
+              state_type: stateChange.state_type,
+              change_description: stateChange.change_description,
+              old_value: stateChange.old_value,
+              new_value: stateChange.new_value,
+              // Include all original data for preview
+              ...stateChange
+            }
+          } as any,
+          startIndex: -100 - idx, // State changes get unique negative indices
+          children: [],
+          llmCalls: [],
+          toolCalls: [],
+          depth: 0
+        };
+        roots.push(stateChangeNode);
+      });
+    }
+
+    // Add brain decisions as nodes
+    if (journalData.brain_decisions) {
+      journalData.brain_decisions.forEach((brainDecision: any, idx: number) => {
+        const brainDecisionNode: ModuleNode = {
+          startEntry: {
+            timestamp: new Date(brainDecision.timestamp),
+            entry_type: 'brain_decision',
+            brain_name: brainDecision.brain_name,
+            data: {
+              module_name: `Brain Decision: ${brainDecision.decision}`,
+              phase: 'brain_decision',
+              decision: brainDecision.decision,
+              next_brain: brainDecision.next_brain,
+              reasoning: brainDecision.reasoning,
+              context: brainDecision.context,
+              // Include all original data for preview
+              ...brainDecision
+            }
+          } as any,
+          startIndex: -200 - idx, // Brain decisions get unique negative indices
+          children: [],
+          llmCalls: [],
+          toolCalls: [],
+          depth: 0
+        };
+        roots.push(brainDecisionNode);
+      });
+    }
+
     // Add brain transitions as nodes
     if (journalData.transitions) {
-      journalData.transitions.forEach((transition: any) => {
+      journalData.transitions.forEach((transition: any, idx: number) => {
         const transitionNode: ModuleNode = {
           startEntry: {
             timestamp: new Date(transition.timestamp),
@@ -144,7 +202,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
               to_brain: transition.to_brain
             }
           } as any,
-          startIndex: -2, // Brain transition gets special index
+          startIndex: -300 - idx, // Brain transitions get unique negative indices
           children: [],
           llmCalls: [],
           toolCalls: [],
@@ -175,6 +233,13 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
       };
       roots.push(sessionEndNode);
     }
+
+    // Sort all root nodes by timestamp to ensure chronological order
+    roots.sort((a, b) => {
+      const timeA = new Date(a.startEntry.timestamp).getTime();
+      const timeB = new Date(b.startEntry.timestamp).getTime();
+      return timeA - timeB;
+    });
 
     return roots;
   }, [entries]);

@@ -358,20 +358,33 @@ class AgentManager:
     ) -> AgentSession:
         """Create a new M-brain agent."""
         from mind_swarm.agent.mbrain import MBrainExecutor
-        from mind_swarm.communication.mailbox import make_email_address
 
         # Create M-brain executor
-        runtime_paths = self.config.get("runtime_paths", [])
+        from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
+        from mind_swarm.communication.mailbox import make_email_address
+
         executor = MBrainExecutor(
             mbrain_config=mbrain_config,
-            project_id=project_id,
-            agent_id=agent_id,
-            runtime_paths=runtime_paths,
-            api_key=self.config.get("openrouter_api_key", ""),
+            hierarchical_memory=HierarchicalMemory(),
         )
 
         # Setup the executor (initializes state, journal, channel, brains)
-        await executor.setup()
+        await executor.setup(
+            project_id=project_id,
+            agent_id=agent_id,
+            agent_email=make_email_address(agent_id, project_id),
+            agent_config={
+                "model_name": mbrain_config.default_ai_config.get("model"),
+                "context_length": mbrain_config.default_ai_config.get(
+                    "context_length", 131072
+                ),
+                "provider": mbrain_config.default_ai_config.get(
+                    "provider", "openrouter"
+                ),
+                "temperature": mbrain_config.default_ai_config.get("temperature", 0.5),
+                "max_tokens": mbrain_config.default_ai_config.get("max_tokens", 4096),
+            },
+        )
 
         # Create a minimal session for registry tracking
         # M-brain agents don't use traditional Agent class

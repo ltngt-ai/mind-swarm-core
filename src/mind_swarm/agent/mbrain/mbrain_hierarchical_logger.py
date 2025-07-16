@@ -64,9 +64,9 @@ class MBrainHierarchicalLogger:
             f"🧩 [{brain_name}] Starting module: {module_name}"
         )
 
-        # Push onto journal stack (journal expects brain_name first)
+        # Push onto journal stack
         self.journal.push_module(
-            brain_name=brain_name, module_name=module_name, inputs=inputs or {}
+            module_name=module_name, brain_name=brain_name, inputs=inputs or {}
         )
         self._reasoning_buffer = []
 
@@ -237,8 +237,14 @@ class MBrainHierarchicalLogger:
         # Log to narrative
         self.narrative_logger.log_tool_use(brain_name, tool_name, arguments, result)
 
-        # Add to current module on stack
-        # Tool executions are added to the current module automatically
+        # Add to journal
+        self.journal.add_tool_execution(
+            tool_name=tool_name,
+            arguments=arguments,
+            result=result,
+            success=success,
+            duration_ms=duration_ms,
+        )
 
     # ========== Brain Flow ==========
 

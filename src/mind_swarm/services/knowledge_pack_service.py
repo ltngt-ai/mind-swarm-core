@@ -129,43 +129,27 @@ class RuntimeKnowledgePack:
         """Convert the knowledge pack to prompt content."""
         content_parts = []
 
-        # Add header
+        # Add minimal header marker for tracking
         content_parts.append(f"-=-=-= Knowledge Pack: {self.id} -=-=-=")
-        content_parts.append(f"# {self.name}")
-        content_parts.append(self.description)
 
-        # Add metadata if present
-        if self.provides:
-            content_parts.append(f"\n**Provides**: {', '.join(self.provides)}")
-        if self.difficulty:
-            content_parts.append(f"**Difficulty**: {self.difficulty}")
-        if self.prerequisites:
-            content_parts.append(f"**Prerequisites**: {', '.join(self.prerequisites)}")
-
-        # Add default sections if specified
+        # If default sections are specified, only include those sections' content
         if self.default_sections:
-            content_parts.append("\n## Quick Reference")
             for section_id in self.default_sections:
                 section = self._find_section_by_id(section_id)
                 if section:
-                    content_parts.append(f"\n### {section.get('title', 'Section')}")
-                    content_parts.append(section.get("content", ""))
-
-        # Sections - only show all sections if NOT using default_sections
-        if not self.default_sections:
+                    # Add section content directly without extra headers
+                    content_parts.append(section.get("content", "").strip())
+        else:
+            # Show all sections without extra headers
             for section in self.sections:
                 if isinstance(section, dict):
-                    section_title = section.get("title", "Untitled Section")
                     section_content = section.get("content", "")
-                    content_parts.append(f"\n{'-'*60}")
-                    content_parts.append(f"## {section_title}")
-                    content_parts.append(f"{'-'*60}")
-                    content_parts.append(section_content)
+                    content_parts.append(section_content.strip())
 
         # Add end marker
-        content_parts.append(f"\n-=-=-= End Knowledge Pack: {self.id} -=-=-=")
+        content_parts.append(f"-=-=-= End Knowledge Pack: {self.id} -=-=-=")
 
-        return "\n".join(content_parts)
+        return "\n\n".join(content_parts)
 
     def has_tag(self, tag: str) -> bool:
         """Check if pack has a specific tag."""

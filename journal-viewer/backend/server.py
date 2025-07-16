@@ -303,6 +303,28 @@ class JournalService:
                 }
             )
 
+        # Add state changes
+        for state_change in journal_data.get("state_changes", []):
+            flat_entries.append(
+                {
+                    "timestamp": state_change.get("timestamp", ""),
+                    "entry_type": "state_change",
+                    "brain_name": state_change.get("brain_name"),
+                    "data": state_change,
+                }
+            )
+
+        # Add brain decisions
+        for brain_decision in journal_data.get("brain_decisions", []):
+            flat_entries.append(
+                {
+                    "timestamp": brain_decision.get("timestamp", ""),
+                    "entry_type": "brain_decision",
+                    "brain_name": brain_decision.get("brain_name"),
+                    "data": brain_decision,
+                }
+            )
+
         # Add session end entry
         if journal_data.get("end_time"):
             flat_entries.append(

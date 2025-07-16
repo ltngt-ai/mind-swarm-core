@@ -166,6 +166,10 @@ class BrainStaticMemory(TypedDict, total=False):
 # Keep the old name as an alias for backward compatibility temporarily
 StaticMemory = BrainStaticMemory
 
+# ROM (Read-Only Memory) aliases
+SharedROM = SharedStaticMemory
+BrainROM = BrainStaticMemory
+
 
 # =============================================================================
 # Mail and Communication Types
