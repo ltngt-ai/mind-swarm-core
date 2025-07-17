@@ -341,7 +341,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         {isReconnecting && (
           <Box mt={1}>
             <Typography variant="caption">
-              Reconnecting... (Attempt {reconnectAttempts + 1}/5)
+              Reconnecting... (Attempt {reconnectAttemptsRef.current + 1}/5)
             </Typography>
           </Box>
         )}
