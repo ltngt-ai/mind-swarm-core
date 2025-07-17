@@ -97,6 +97,11 @@ class MBrainSleepWakeManager:
             email_address: Email address of the agent to wake
         """
         try:
+            # Skip external user email addresses - these are not agents
+            if "@external." in email_address:
+                logger.debug(f"Skipping wake for external user email: {email_address}")
+                return
+
             # Parse email to get agent info
             agent_id, subspace_or_project = self._parse_email_address(email_address)
 

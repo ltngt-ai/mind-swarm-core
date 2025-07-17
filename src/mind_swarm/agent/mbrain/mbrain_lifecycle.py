@@ -211,6 +211,7 @@ class MBrainLifecycleManager:
             # From CREATED state
             MBrainLifecycleState.CREATED: {
                 MBrainLifecycleEvent.WAKE: MBrainLifecycleState.WAKING,
+                MBrainLifecycleEvent.SLEEP: MBrainLifecycleState.SLEEPING,  # Allow direct sleep from created
                 MBrainLifecycleEvent.DESTROY: MBrainLifecycleState.DESTROYING,
             },
             # From WAKING state

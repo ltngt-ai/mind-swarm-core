@@ -88,9 +88,9 @@ class MBrainStatePersistence:
             if self.state_file.exists():
                 self.state_file.rename(self.backup_file)
 
-            # Write new state
+            # Write new state using Pydantic's JSON method to handle datetime serialization
             with open(self.state_file, "w") as f:
-                json.dump(serialized.dict(), f, indent=2)
+                f.write(serialized.json(indent=2))
 
             logger.info(f"Saved M-Brain state to {self.state_file}")
             return True

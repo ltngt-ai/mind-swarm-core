@@ -348,7 +348,7 @@ class Mind_SwarmServer:
 
                                     # Register mail notification handler for the user's external email
                                     mailbox = get_mailbox()
-                                    
+
                                     # Capture email_address in outer scope to avoid B023
                                     user_email = email_address
 
@@ -577,10 +577,11 @@ class Mind_SwarmServer:
                     if root_email not in all_agents:
                         logger.info("Creating system ROOT agent...")
                         # Use the new create_mbrain_in_subspace method for system agents
+                        # Use "resilient" type which is appropriate for system administration
                         await agent_manager.create_mbrain_in_subspace(
                             subspace_name="system",
                             agent_id="root",
-                            mbrain_type="root",
+                            mbrain_type="resilient",
                             template_vars={
                                 "name": "System ROOT Agent",
                                 "subspace_name": "system",
