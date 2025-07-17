@@ -395,22 +395,9 @@ class MailboxSystem:
         except Exception as e:
             logger.debug(f"Failed to trace mail flow: {e}")
 
-        # Trigger notification if handler registered
-        if recipient in self._notification_handlers:
-            logger.debug(f"[MAILBOX] Triggering notification handler for '{recipient}'")
-            logger.debug(
-                f"[MAILBOX] Mail details - from: {mail.from_address}, subject: {mail.subject}"
-            )
-            handler = self._notification_handlers[recipient]
-            handler(mail)
-        else:
-            logger.debug(f"[MAILBOX] No notification handler for '{recipient}'")
-            logger.debug(
-                f"[MAILBOX] Registered handlers: {list(self._notification_handlers.keys())}"
-            )
-
         # AGENT PATTERN: Wake IDLE agents when mail arrives
         # This is the ONLY place agents are woken up
+        # IMPORTANT: Wake handler is called AFTER mail is safely in inbox to avoid race conditions
         if self._agent_wake_handler is not None and not is_external_address(recipient):
             logger.info(
                 f"[MAILBOX_WAKE] Agent wake handler exists for '{recipient}', checking if wake needed"
@@ -449,6 +436,33 @@ class MailboxSystem:
                 logger.debug(
                     f"[MAILBOX_WAKE] '{recipient}' is external address - no wake needed"
                 )
+
+        # Trigger notification handlers after wake (less critical than wake)
+        if recipient in self._notification_handlers:
+            logger.debug(f"[MAILBOX] Triggering notification handler for '{recipient}'")
+            logger.debug(
+                f"[MAILBOX] Mail details - from: {mail.from_address}, subject: {mail.subject}"
+            )
+            try:
+                handler = self._notification_handlers[recipient]
+                # Check if handler is async and handle appropriately
+                import inspect
+
+                if inspect.iscoroutinefunction(handler):
+                    # Create async task for async handlers
+                    asyncio.create_task(handler(mail))
+                else:
+                    # Call sync handlers directly
+                    handler(mail)
+            except Exception as e:
+                logger.error(
+                    f"[MAILBOX] Notification handler failed for '{recipient}': {e}"
+                )
+        else:
+            logger.debug(f"[MAILBOX] No notification handler for '{recipient}'")
+            logger.debug(
+                f"[MAILBOX] Registered handlers: {list(self._notification_handlers.keys())}"
+            )
 
         return MailSuccess(message_id=mail.message_id)
 

@@ -179,7 +179,10 @@ The agent manages its own persistent state.
             raise ValidationError(f"Invalid subspace name: {create_model.name}")
 
         # Check if subspace already exists
-        existing = await self.storage.get(f"subspace:{create_model.name}")
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", create_model.name)
+        existing = await self.storage.get(storage_key, dict, "system")
         if existing:
             raise ValidationError(f"Subspace '{create_model.name}' already exists")
 
@@ -210,7 +213,10 @@ The agent manages its own persistent state.
             )
 
             # Save subspace metadata to storage
-            await self.storage.set(f"subspace:{subspace.name}", subspace.dict())
+            from mind_swarm.storage.core import StorageKey, StorageScope
+
+            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace.name)
+            await self.storage.put(storage_key, subspace, "system")
 
             # Also save metadata to filesystem for reference
             metadata_path = subspace_path / "subspace.json"
@@ -246,11 +252,14 @@ The agent manages its own persistent state.
         Raises:
             NotFoundError: If subspace doesn't exist
         """
-        data = await self.storage.get(f"subspace:{subspace_name}")
-        if not data:
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        subspace = await self.storage.get(storage_key, Subspace, "system")
+        if not subspace:
             raise NotFoundError(f"Subspace '{subspace_name}' not found")
 
-        return Subspace(**data)
+        return subspace
 
     async def update_subspace(
         self, subspace_name: str, update_model: SubspaceUpdate
@@ -278,7 +287,10 @@ The agent manages its own persistent state.
         subspace.updated_at = datetime.utcnow()
 
         # Save to storage
-        await self.storage.set(f"subspace:{subspace_name}", subspace.dict())
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
 
         # Update filesystem metadata
         metadata_path = subspace.base_path / "subspace.json"
@@ -310,7 +322,10 @@ The agent manages its own persistent state.
             )
 
         # Delete from storage
-        await self.storage.delete(f"subspace:{subspace_name}")
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.delete(storage_key, "system")
 
         # Delete filesystem
         if subspace.base_path.exists():
@@ -332,14 +347,14 @@ The agent manages its own persistent state.
             List of subspace info objects
         """
         # Get all subspace keys
-        keys = await self.storage.list_keys("subspace:*")
+        from mind_swarm.storage.core import StorageScope
+
+        keys = await self.storage.list(StorageScope.SYSTEM, "subspaces", "system")
 
         subspaces = []
         for key in keys:
-            data = await self.storage.get(key)
-            if data:
-                subspace = Subspace(**data)
-
+            subspace = await self.storage.get(key, Subspace, "system")
+            if subspace:
                 # Filter by owner if specified
                 if owner_id and subspace.owner_id != owner_id:
                     continue
@@ -390,7 +405,10 @@ The agent manages its own persistent state.
 
         # Update subspace
         subspace.updated_at = datetime.utcnow()
-        await self.storage.set(f"subspace:{subspace_name}", subspace.dict())
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
 
         logger.info(
             f"Added agent '{agent_id}' to subspace '{subspace_name}'",
@@ -423,7 +441,10 @@ The agent manages its own persistent state.
 
         # Update subspace
         subspace.updated_at = datetime.utcnow()
-        await self.storage.set(f"subspace:{subspace_name}", subspace.dict())
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
 
         # Note: We don't delete the agent's home directory to preserve data
 

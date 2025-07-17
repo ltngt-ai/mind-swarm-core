@@ -216,6 +216,11 @@ class Mind_SwarmServer:
                     data = await websocket.receive_text()
                     message: dict[str, Any] = json.loads(data)
 
+                    # Debug log all incoming messages
+                    logger.info(
+                        f"WebSocket received message type: {message.get('type', 'unknown')}"
+                    )
+
                     # Handle identity declaration
                     if message.get("type") == "set_identity":
                         email_address = message.get("email_address")
@@ -287,7 +292,7 @@ class Mind_SwarmServer:
                                     "authenticated": False,
                                 }
                             else:
-                                # For authenticated users, create UI Agent
+                                # For authenticated users, create/resume M-Brain user agent
                                 if not session:
                                     logger.error(
                                         "Authenticated but no session - this shouldn't happen"
@@ -295,16 +300,91 @@ class Mind_SwarmServer:
                                     continue
 
                                 try:
-                                    # TODO: Implement persistent M-Brain user agent creation/resume
-                                    # For now, just confirm identity without agent creation
+                                    # Create/resume persistent M-Brain user agent
+                                    from pathlib import Path
+
+                                    from mind_swarm.core.settings import get_settings
+                                    from mind_swarm.services.subspace_service import (
+                                        SubspaceService,
+                                    )
+                                    from mind_swarm.utils.user_agent import (
+                                        get_or_create_user_agent,
+                                    )
+
+                                    # Initialize subspace service
+                                    settings = get_settings()
+                                    subspaces_path = Path(
+                                        settings.subspaces_dir
+                                    ).expanduser()
+                                    subspace_service = SubspaceService(
+                                        self.storage_service, subspaces_path
+                                    )
+
+                                    # Create/resume user agent
+                                    (
+                                        agent_id,
+                                        agent_email_address,
+                                    ) = await get_or_create_user_agent(
+                                        agent_manager=self.agent_manager,
+                                        subspace_service=subspace_service,
+                                        user_id=session.user_id,
+                                        user_login=session.username,
+                                    )
+
+                                    logger.info(
+                                        f"User agent ready: {agent_email_address} for user {email_address}"
+                                    )
+
                                     response = {
                                         "type": "identity_confirmed",
-                                        "email_address": email_address,
+                                        "email_address": email_address,  # User's permanent email
+                                        "user_agent_email": agent_email_address,  # Agent to send commands to
                                         "connection_id": connection_id,
                                         "authenticated": True,
                                     }
                                     logger.info(
-                                        f"WebSocket connection established for user {email_address}"
+                                        f"WebSocket connection established for user {email_address}, agent: {agent_email_address}"
+                                    )
+
+                                    # Register mail notification handler for the user's external email
+                                    mailbox = get_mailbox()
+                                    
+                                    # Capture email_address in outer scope to avoid B023
+                                    user_email = email_address
+
+                                    async def mail_notification_handler(
+                                        mail: Mail,
+                                    ) -> None:
+                                        """Send mail notification to WebSocket client."""
+                                        try:
+                                            logger.info(
+                                                f"MAIL NOTIFICATION: Sending notification for mail from {mail.from_address} to {mail.to_address}"
+                                            )
+                                            notification = {
+                                                "type": "mail_notification",
+                                                "message_id": mail.message_id,
+                                                "from": mail.from_address,
+                                                "to": mail.to_address,
+                                                "subject": mail.subject,
+                                                "body": mail.body,
+                                                "timestamp": mail.timestamp.isoformat(),
+                                                "in_reply_to": mail.in_reply_to,
+                                            }
+                                            await websocket.send_json(notification)
+                                            logger.info(
+                                                f"MAIL NOTIFICATION: Successfully sent notification to user {user_email}"
+                                            )
+                                        except Exception as e:
+                                            logger.error(
+                                                f"MAIL NOTIFICATION: Failed to send notification: {e}"
+                                            )
+
+                                    # Register handler for mail sent TO the user's external email
+                                    mailbox.register_notification_handler(
+                                        email_address, mail_notification_handler
+                                    )
+                                    logger.info(
+                                        f"Registered mail notification handler for {email_address}"
                                     )
                                 except Exception as e:
                                     logger.error(
@@ -351,7 +431,7 @@ class Mind_SwarmServer:
                                     from_address=email_address
                                     or f"connection-{connection_id}@temp.mindswarm",
                                     to_address=to_address,
-                                    subject=mail_data.get("subject", ""),
+                                    subject=headers.get("Subject", ""),
                                     body=mail_data.get("body", ""),
                                 )
 
@@ -397,7 +477,45 @@ class Mind_SwarmServer:
                 for email, conn_id in list(self.email_to_connection.items()):
                     if conn_id == connection_id:
                         del self.email_to_connection[email]
-                        # TODO: Shutdown persistent M-Brain user agent
+
+                        # Cleanup persistent M-Brain user agent if this was an authenticated user
+                        if authenticated and session:
+                            try:
+                                from mind_swarm.utils.user_agent import (
+                                    cleanup_user_agent,
+                                    sanitize_user_to_agent_id,
+                                )
+
+                                # Calculate agent details same way as creation
+                                user_id_short = session.user_id[:8]
+                                login_sanitized = sanitize_user_to_agent_id(
+                                    session.username
+                                )
+                                agent_id = f"user-{user_id_short}-{login_sanitized}"
+                                subspace_name = (
+                                    "system"  # User agents live in system subspace
+                                )
+                                from mind_swarm.communication.mailbox import (
+                                    make_email_address,
+                                )
+
+                                agent_email_address = make_email_address(
+                                    agent_id, subspace_name
+                                )
+
+                                # Put agent to sleep to conserve resources
+                                await cleanup_user_agent(
+                                    agent_manager=self.agent_manager,
+                                    agent_id=agent_id,
+                                    email_address=agent_email_address,
+                                )
+
+                                logger.info(
+                                    f"Cleaned up user agent {agent_email_address} for disconnected user {email}"
+                                )
+                            except Exception as e:
+                                logger.error(f"Error cleaning up user agent: {e}")
+
                         logger.info(
                             f"Unregistered WebSocket {connection_id} for user {email}"
                         )
@@ -446,6 +564,10 @@ class Mind_SwarmServer:
 
             agent_manager = get_agent_manager()
             if agent_manager:
+                # Start the agent manager to initialize wake handlers
+                await agent_manager.start()
+                logger.info("Agent manager started with wake handlers initialized")
+
                 try:
                     # Check if ROOT agent exists
                     # TODO: Add agent_manager.agent_exists(email) to avoid loading all agents

@@ -142,9 +142,32 @@ class AgentManager:
 
         # AGENT PATTERN: Register ourselves as the wake handler
         # ONLY the mailbox can wake agents, and it calls us to do it
-        self.mailbox.set_agent_wake_handler(self._wake_agent_if_idle)
+
+        # Initialize M-Brain sleep/wake system
+        self._mbrain_sleep_wake_manager: Any = None
+        self._initialize_mbrain_sleep_wake_system()
 
         # MLflow will be initialized separately for M-Brain agents
+
+    def _initialize_mbrain_sleep_wake_system(self) -> None:
+        """Initialize the M-Brain sleep/wake management system."""
+        from mind_swarm.agent.mbrain.mbrain_sleep_wake_manager import (
+            get_sleep_wake_manager,
+        )
+
+        # Get configuration for sleep/wake system
+        # These will be used when implementing full resource management (GitHub issue #83)
+        # idle_timeout = self.config.get("mbrain_idle_timeout_minutes", 30)
+        # cleanup_interval = self.config.get("mbrain_cleanup_interval_minutes", 5)
+        # max_concurrent_wakes = self.config.get("mbrain_max_concurrent_wakes", 10)
+        # Initialize the manager
+        self._mbrain_sleep_wake_manager = get_sleep_wake_manager()
+
+        # Store original wake handler and set new one for the mailbox
+        original_wake_handler = self._wake_agent_if_idle
+        self._mbrain_sleep_wake_manager.set_mail_wake_handler(original_wake_handler)
+
+        logger.info("M-Brain sleep/wake system initialized")
 
     def _validate_no_id_conflicts(self) -> None:
         """Validate that ALL agent IDs are unique across all registries."""
@@ -212,11 +235,27 @@ class AgentManager:
     async def start(self) -> None:
         """Start the agent manager."""
         self._running = True
+
+        # Start the M-Brain sleep/wake system
+        if self._mbrain_sleep_wake_manager:
+            await self._mbrain_sleep_wake_manager.start()
+
+            # Register with mailbox as the agent wake handler
+            self.mailbox.set_agent_wake_handler(
+                self._mbrain_sleep_wake_manager.handle_mail_wake
+            )
+            logger.info("M-Brain sleep/wake system started and registered with mailbox")
+
         logger.info("Agent manager started")
 
     async def stop(self) -> None:
         """Stop all agents and cleanup."""
         self._running = False
+
+        # Stop the M-Brain sleep/wake system
+        if self._mbrain_sleep_wake_manager:
+            await self._mbrain_sleep_wake_manager.stop()
+            logger.info("M-Brain sleep/wake system stopped")
 
         # Stop all agent sessions
         all_sessions: list[AgentSession] = []
@@ -450,6 +489,43 @@ class AgentManager:
                 "created_at": datetime.now(timezone.utc),
             },
         )
+
+        # Register with M-Brain lifecycle system
+        try:
+            from pathlib import Path
+
+            from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
+            from mind_swarm.core.settings import get_settings
+
+            # Get agent home directory
+            settings = get_settings()
+            subspaces_dir = Path(settings.subspaces_dir).expanduser()
+            agent_home_path = str(subspaces_dir / subspace_name / "home" / agent_id)
+
+            # Create lifecycle context
+            lifecycle_manager = get_lifecycle_manager()
+            await lifecycle_manager.create_agent(
+                agent_id=agent_id,
+                subspace_name=subspace_name,
+                agent_email=metadata["email"],
+                agent_home_path=agent_home_path,
+                priority=1,
+            )
+
+            # Associate executor with lifecycle context
+            context = lifecycle_manager.get_agent_context(agent_id)
+            if context:
+                context.executor_instance = executor
+                logger.info(
+                    f"Registered M-brain agent {agent_id} with lifecycle system"
+                )
+            else:
+                logger.warning(f"Failed to get lifecycle context for agent {agent_id}")
+
+        except Exception as e:
+            logger.error(
+                f"Failed to register M-brain agent {agent_id} with lifecycle system: {e}"
+            )
 
         logger.info(
             f"Created M-brain agent {agent_id} of type {mbrain_config.id} in subspace {subspace_name}"

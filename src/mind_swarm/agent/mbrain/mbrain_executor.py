@@ -711,8 +711,11 @@ class MBrainExecutor:
         # Return with proper formatting and newlines
         return f"- {tool_name}({param_str})\n    {description}"
 
-    async def process_wake(self) -> dict[str, Any]:
+    async def process_wake(self, agent_home_path: str | None = None) -> dict[str, Any]:
         """Process wake event using the new state machine architecture.
+
+        Args:
+            agent_home_path: Optional path to agent home directory for state persistence
 
         Returns:
             Dict with processing results
@@ -722,12 +725,32 @@ class MBrainExecutor:
         if not self.brains:
             raise RuntimeError("M-brain executor has no configured brains.")
 
+        # Try to load saved state if agent home path is provided
+        state_loaded = False
+        if agent_home_path:
+            try:
+                state_loaded = await self.load_state(agent_home_path)
+                if state_loaded:
+                    logger.info("Resumed M-brain from saved state")
+                else:
+                    logger.debug("No saved state found, starting fresh")
+            except Exception as e:
+                logger.warning(f"Failed to load saved state, starting fresh: {e}")
+
         # Set the starting brain in the unified state machine
-        self.current_brain = self.mbrain_config.starting_brain
+        # Use saved current brain if state was loaded, otherwise use config default
+        if state_loaded and self.state.current_state.current_brain:
+            self.current_brain = self.state.current_state.current_brain
+            logger.info(f"Resuming with brain: {self.current_brain}")
+        else:
+            self.current_brain = self.mbrain_config.starting_brain
+            logger.info(f"Starting with brain: {self.current_brain}")
+
         self.unified_state_machine.set_current_brain(self.current_brain)
 
-        # Initialize state to INIT
-        self.state.current_state.state = MBrainAgentState.INIT
+        # Initialize state to INIT if not loaded from persistence
+        if not state_loaded:
+            self.state.current_state.state = MBrainAgentState.INIT
 
         # Log awakening to narrative
         if self.narrative_logger:
@@ -797,6 +820,14 @@ class MBrainExecutor:
         # Save journal summary
         self.journal.save_summary()
 
+        # Save state if agent home path was provided and execution completed
+        if agent_home_path:
+            try:
+                await self.save_state(agent_home_path)
+                logger.info("Saved M-brain state after completion")
+            except Exception as e:
+                logger.warning(f"Failed to save M-brain state after completion: {e}")
+
         # Close the enhanced narrative logger
         if self.narrative_logger and hasattr(self.narrative_logger, "close"):
             self.narrative_logger.close()
@@ -835,9 +866,177 @@ class MBrainExecutor:
             all_tools.update(brain_context.tools)
         return all_tools
 
-    async def shutdown(self) -> None:
-        """Shutdown the executor and cleanup resources."""
+    async def save_state(self, agent_home_path: str) -> bool:
+        """Save M-Brain state for sleep/wake persistence.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if state was saved successfully, False otherwise
+        """
+        if not self.state:
+            logger.warning("No M-Brain state to save")
+            return False
+
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            success = await persistence.save_state(self.state)
+
+            if success:
+                logger.info(f"Saved M-Brain state to {agent_home_path}")
+            else:
+                logger.error(f"Failed to save M-Brain state to {agent_home_path}")
+
+            return success
+
+        except Exception as e:
+            logger.error(f"Error saving M-Brain state: {e}")
+            return False
+
+    async def load_state(self, agent_home_path: str) -> bool:
+        """Load M-Brain state from persistent storage.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if state was loaded successfully, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            serialized_state = await persistence.load_state()
+
+            if not serialized_state:
+                logger.debug(f"No saved state found in {agent_home_path}")
+                return False
+
+            if not self.state:
+                logger.warning("No M-Brain state initialized to restore into")
+                return False
+
+            success = await persistence.restore_mbrain_state(
+                self.state, serialized_state
+            )
+
+            if success:
+                logger.info(f"Loaded M-Brain state from {agent_home_path}")
+
+                # Re-initialize components that depend on restored state
+                await self._restore_state_dependencies()
+            else:
+                logger.error(f"Failed to restore M-Brain state from {agent_home_path}")
+
+            return success
+
+        except Exception as e:
+            logger.error(f"Error loading M-Brain state: {e}")
+            return False
+
+    async def has_saved_state(self, agent_home_path: str) -> bool:
+        """Check if saved state exists for this agent.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if saved state exists, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            return await persistence.state_exists()
+
+        except Exception as e:
+            logger.error(f"Error checking for saved state: {e}")
+            return False
+
+    async def delete_saved_state(self, agent_home_path: str) -> bool:
+        """Delete saved state for this agent.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if deletion was successful, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            return await persistence.delete_state()
+
+        except Exception as e:
+            logger.error(f"Error deleting saved state: {e}")
+            return False
+
+    async def _restore_state_dependencies(self) -> None:
+        """Restore components that depend on the loaded state."""
+        if not self.state:
+            return
+
+        try:
+            # Update narrative logger with restored state
+            if self.narrative_logger:
+                self.narrative_logger.narrative_logger.state = self.state
+
+            # Update memory curator with restored hierarchical memory
+            if (
+                hasattr(self.state, "hierarchical_integration")
+                and self.state.hierarchical_integration
+            ):
+                self.state.memory_curator.hierarchical_memory = (
+                    self.state.hierarchical_integration.memory
+                )
+
+            # Restore working memory systems
+            if self.state.shared_working_memory:
+                # Re-initialize shared working memory with restored state
+                # from dspy_modules.mbrain_modules.working_memory_system import (
+                #     WorkingMemorySystem,
+                # )
+                # self.state.shared_working_memory = WorkingMemorySystem(
+                #     "shared", self.state
+                # )
+                # TODO: Uncomment when working memory system is available
+                pass
+
+            # Update unified state machine if it exists
+            if self.unified_state_machine:
+                self.unified_state_machine.working_memory = (
+                    self.state.shared_working_memory
+                )
+                if self.journal:
+                    self.unified_state_machine.journal = self.journal
+
+            logger.debug("Restored M-Brain state dependencies")
+
+        except Exception as e:
+            logger.warning(f"Failed to restore some state dependencies: {e}")
+
+    async def shutdown(
+        self, agent_home_path: str | None = None, save_state: bool = True
+    ) -> None:
+        """Shutdown the executor and cleanup resources.
+
+        Args:
+            agent_home_path: Optional path to agent home directory for state persistence
+            save_state: Whether to save state before shutdown (default: True)
+        """
         logger.info("Shutting down M-brain executor")
+
+        # Save state before shutdown if requested and agent home path is provided
+        if save_state and agent_home_path and self.state:
+            try:
+                await self.save_state(agent_home_path)
+                logger.info("Saved M-brain state before shutdown")
+            except Exception as e:
+                logger.warning(f"Failed to save M-brain state before shutdown: {e}")
 
         # Close the enhanced narrative logger
         if self.narrative_logger and hasattr(self.narrative_logger, "close"):

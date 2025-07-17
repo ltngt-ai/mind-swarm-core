@@ -90,62 +90,93 @@ class JournalService:
         self._start_file_watcher()
 
     def scan_journals(self) -> list[JournalFile]:
-        """Scan directory for all journal files."""
+        """Scan agent home directories for all journal files."""
         journals: list[JournalFile] = []
 
-        if not self.journal_dir.exists():
+        # Search in agent home directories: ~/.mind-swarm/subspaces/*/home/*/journals/
+        home_dir = Path.home()
+        subspaces_dir = home_dir / ".mind-swarm" / "subspaces"
+
+        if not subspaces_dir.exists():
             return journals
 
-        for journal_path in self.journal_dir.glob("*.journal"):
-            # Parse filename: project_id_agent_id_session_id.journal
-            parts = journal_path.stem.split("_")
-            if len(parts) >= 3:
-                project_id = parts[0]
-                agent_id = parts[1]
-                session_id = "_".join(parts[2:])
+        for subspace_dir in subspaces_dir.iterdir():
+            if not subspace_dir.is_dir():
+                continue
 
-                # Read entries to get metadata and count
-                entries = self._read_journal_file(journal_path)
-                start_time = None
-                end_time = None
-                entry_count = 0
+            homes_dir = subspace_dir / "home"
+            if not homes_dir.exists():
+                continue
 
-                if entries and entries[0].get("entry_type") == "hierarchical_journal":
-                    # For hierarchical journals, extract metadata directly from session fields
-                    start_time = self._parse_timestamp(entries[0].get("start_time", ""))
-                    end_time = self._parse_timestamp(entries[0].get("end_time", ""))
+            for agent_home in homes_dir.iterdir():
+                if not agent_home.is_dir():
+                    continue
 
-                    # Count actual entries: session metadata + all executions + transitions + summary
-                    entry_count = 1  # session metadata
-                    for execution in entries[0].get("executions", []):
-                        entry_count += self._count_execution_entries(execution)
-                    entry_count += len(entries[0].get("transitions", []))
-                    if entries[0].get("end_time"):
-                        entry_count += 1  # session end
-                elif entries:
-                    # For old flat format
-                    if "timestamp" in entries[0]:
-                        start_time = self._parse_timestamp(entries[0]["timestamp"])
-                    if "timestamp" in entries[-1]:
-                        end_time = self._parse_timestamp(entries[-1]["timestamp"])
-                    entry_count = len(entries)
+                agent_journals_dir = agent_home / "journals"
+                if not agent_journals_dir.exists():
+                    continue
 
-                # Check for summary file
-                summary_path = journal_path.with_suffix(".summary.json")
-                has_summary = summary_path.exists()
+                for journal_path in agent_journals_dir.glob("*.journal"):
+                    # Parse filename: project_id_agent_id_session_id.journal
+                    parts = journal_path.stem.split("_")
+                    if len(parts) >= 3:
+                        project_id = parts[0]
+                        agent_id = parts[1]
+                        session_id = "_".join(parts[2:])
 
-                journals.append(
-                    JournalFile(
-                        project_id=project_id,
-                        agent_id=agent_id,
-                        session_id=session_id,
-                        file_path=str(journal_path),
-                        start_time=start_time,
-                        end_time=end_time,
-                        entry_count=entry_count,
-                        has_summary=has_summary,
-                    )
-                )
+                        # Read entries to get metadata and count
+                        entries = self._read_journal_file(journal_path)
+                        start_time = None
+                        end_time = None
+                        entry_count = 0
+
+                        if (
+                            entries
+                            and entries[0].get("entry_type") == "hierarchical_journal"
+                        ):
+                            # For hierarchical journals, extract metadata directly from session fields
+                            start_time = self._parse_timestamp(
+                                entries[0].get("start_time", "")
+                            )
+                            end_time = self._parse_timestamp(
+                                entries[0].get("end_time", "")
+                            )
+
+                            # Count actual entries: session metadata + all executions + transitions + summary
+                            entry_count = 1  # session metadata
+                            for execution in entries[0].get("executions", []):
+                                entry_count += self._count_execution_entries(execution)
+                            entry_count += len(entries[0].get("transitions", []))
+                            if entries[0].get("end_time"):
+                                entry_count += 1  # session end
+                        elif entries:
+                            # For old flat format
+                            if "timestamp" in entries[0]:
+                                start_time = self._parse_timestamp(
+                                    entries[0]["timestamp"]
+                                )
+                            if "timestamp" in entries[-1]:
+                                end_time = self._parse_timestamp(
+                                    entries[-1]["timestamp"]
+                                )
+                            entry_count = len(entries)
+
+                        # Check for summary file
+                        summary_path = journal_path.with_suffix(".summary.json")
+                        has_summary = summary_path.exists()
+
+                        journals.append(
+                            JournalFile(
+                                project_id=project_id,
+                                agent_id=agent_id,
+                                session_id=session_id,
+                                file_path=str(journal_path),
+                                start_time=start_time,
+                                end_time=end_time,
+                                entry_count=entry_count,
+                                has_summary=has_summary,
+                            )
+                        )
 
         return journals
 
@@ -494,9 +525,13 @@ class JournalService:
                     break
 
     def _start_file_watcher(self) -> None:
-        """Start watching the journal directory for new files."""
-        if not self.journal_dir.exists():
-            self.journal_dir.mkdir(parents=True, exist_ok=True)
+        """Start watching agent home directories for new journal files."""
+        # Watch the subspaces directory for new journals
+        home_dir = Path.home()
+        subspaces_dir = home_dir / ".mind-swarm" / "subspaces"
+
+        if not subspaces_dir.exists():
+            subspaces_dir.mkdir(parents=True, exist_ok=True)
 
         class JournalFileHandler(FileSystemEventHandler):
             def __init__(self, service: "JournalService"):
@@ -555,7 +590,7 @@ class JournalService:
 
         self.observer = Observer()
         self.observer.schedule(
-            JournalFileHandler(self), str(self.journal_dir), recursive=False
+            JournalFileHandler(self), str(subspaces_dir), recursive=True
         )
         self.observer.start()
 
@@ -602,7 +637,8 @@ class JournalService:
         self.connected_clients.discard(websocket)
 
 
-# Initialize service with default journal directory
+# Initialize service - it now searches agent home directories automatically
+# The journal_dir parameter is kept for backward compatibility but unused
 journal_dir = Path.home() / ".mind-swarm" / "journals"
 journal_service = JournalService(journal_dir)
 
