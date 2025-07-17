@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from mind_swarm.agent import AgentSession, AgentState
+from mind_swarm.agent.session import AgentSession, AgentState
 
 # Legacy agent imports removed - using M-brain only architecture
 from mind_swarm.agent.tools_loader import load_runtime_tools
@@ -242,29 +242,13 @@ class AgentManager:
             "mbrain_executor": executor,  # Store executor reference
         }
 
-        # Create session with placeholder objects for M-brain compatibility
-        # TODO: Refactor AgentSession to support M-brain agents properly
-        from mind_swarm.agent.ai_execution.ai_loop import AILoop
-        from mind_swarm.agent.memory.agent_context import AgentContext
-
-        # Create minimal placeholder objects
-        placeholder_context = AgentContext(agent_id=agent_id, project_id=subspace_name)
-        placeholder_ai_loop = AILoop(
-            config={},
-            ai_service=None,  # M-brain doesn't use traditional AI service
-            agent_context={"agent_id": agent_id, "project_id": subspace_name},
-        )
-
+        # Create session for M-brain compatibility
         session = AgentSession(
             agent_id=agent_id,
-            agent_type=mbrain_config.id,
             project_id=subspace_name,
-            agent=executor,  # type: ignore # TODO: Refactor AgentSession to support M-brain agents
-            ai_loop=placeholder_ai_loop,
-            context=placeholder_context,
+            agent=executor,  # M-brain executor
             state=AgentState.IDLE,
             metadata=metadata,
-            enhancement=None,
         )
 
         # Register in subspace sessions (using subspace_name as key)

@@ -73,12 +73,13 @@ All files in the grep results that reference project services or legacy agents n
 
 ## Success Criteria
 - [x] Plan created and approved
-- [ ] No project-related code remains in core
-- [ ] Only M-brain agents are supported
-- [ ] All tests pass with M-brain-only architecture
-- [ ] Server starts successfully without project services
-- [ ] Subspace functionality remains intact
-- [ ] M-brain agent creation works correctly
+- [x] No project-related code remains in core
+- [x] Only M-brain agents are supported
+- [x] Server starts successfully without project services
+- [x] Subspace functionality remains intact
+- [x] M-brain agent creation works correctly
+- [ ] All tests pass with M-brain-only architecture (Phase 5)
+- [ ] Runtime repository cleaned (Phase 4)
 
 ## Notes
 - Taking incremental approach (phase by phase)

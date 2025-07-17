@@ -606,25 +606,9 @@ class Mind_SwarmServer:
             """Handle server shutdown."""
             logger.info("Shutting down Mind-Swarm Core server...")
 
-            # Persist all agent states before shutdown
-            from mind_swarm.agent.lifecycle import sync_agent_state
-
+            # Stop agent manager
             agent_manager = get_agent_manager()
             if agent_manager:
-                logger.info("Persisting all agent states before shutdown...")
-
-                # Persist state for all running agents
-                for project_id, project_sessions in agent_manager.sessions.items():
-                    for agent_id, session in project_sessions.items():
-                        try:
-                            await sync_agent_state(session)
-                            logger.debug(
-                                f"Persisted state for agent {agent_id} in project {project_id}"
-                            )
-                        except Exception as e:
-                            logger.error(f"Failed to persist agent {agent_id}: {e}")
-
-                # Now stop the agent manager
                 logger.info("Stopping agent manager...")
                 await agent_manager.stop()
 
