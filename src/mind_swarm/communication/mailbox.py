@@ -39,7 +39,7 @@ from enum import Enum
 from typing import Any
 
 from mind_swarm.core.logging import get_logger
-from mind_swarm.utils.constants import MINDSWARM_LOCAL_DOMAIN
+from mind_swarm.utils.constants import get_mindswarm_domain
 
 from .consuming_handler import ConsumeDecision, ConsumingHandlerRegistry
 from .mail_result import MailError, MailErrorType, MailResult, MailSuccess
@@ -60,7 +60,7 @@ def generate_message_id() -> str:
     """
     import uuid
 
-    return f"<{uuid.uuid4()}@{MINDSWARM_LOCAL_DOMAIN}>"
+    return f"<{uuid.uuid4()}@{get_mindswarm_domain()}>"
 
 
 def validate_email_address(email: str) -> bool:
@@ -130,7 +130,7 @@ class Mail:
     """RFC 2822 compliant email message for agent communication.
 
     Follows RFC 2822 - Internet Message Format that LLMs inherently understand:
-    - Addresses: agent-id@project.local.mind_swarm.ai (RFC 2822 addr-spec)
+    - Addresses: agent-id@project.server.mind-swarm.ai (RFC 2822 addr-spec)
     - Headers: Standard RFC 2822 headers (From, To, Subject, Date, Message-ID, etc.)
     - Threading: In-Reply-To and References headers for conversation threads
     - Format: Headers and body separated by blank line (CRLF in RFC 2822)
@@ -139,8 +139,8 @@ class Mail:
     """
 
     # Required RFC Headers
-    from_address: str  # agent-51@project.local.mind_swarm.ai
-    to_address: str  # agent-99@project.local.mind_swarm.ai
+    from_address: str  # agent-51@project.server.mind-swarm.ai
+    to_address: str  # agent-99@project.server.mind-swarm.ai
     subject: str
 
     # Message Content
@@ -184,7 +184,7 @@ class Mail:
         """Create mail from dictionary."""
         return cls(
             message_id=data.get(
-                "message_id", f"<{uuid.uuid4()}@{MINDSWARM_LOCAL_DOMAIN}>"
+                "message_id", f"<{uuid.uuid4()}@{get_mindswarm_domain()}>"
             ),
             from_address=data.get("from", data.get("from_address", "")),
             to_address=data.get("to", data.get("to_address", "")),
@@ -211,14 +211,14 @@ def parse_email_address(address: str) -> tuple[str, str]:
     """Parse RFC email address into agent_id and project.
 
     Args:
-        address: Email like 'agent-51@test_project.local.mind_swarm.ai'
+        address: Email like 'agent-51@test_project.server.mind-swarm.ai'
 
     Returns:
         Tuple of (agent_id, project_id)
 
     Example:
-        'agent-51@test_project.local.mind-swarm.ai' -> ('agent-51', 'test_project')
-        'ui-agent@ui_agents.local.mind-swarm.ai' -> ('ui-agent', 'ui_agents')
+        'agent-51@test_project.server.mind-swarm.ai' -> ('agent-51', 'test_project')
+        'ui-agent@ui_agents.server.mind-swarm.ai' -> ('ui-agent', 'ui_agents')
     """
     if not validate_email_address(address):
         raise ValueError(f"Invalid email address: '{address}'")
@@ -227,13 +227,19 @@ def parse_email_address(address: str) -> tuple[str, str]:
     local_part, domain = address.split("@", 1)
 
     # Extract project from subdomain
-    # Format: project.local.mind-swarm.ai
-    domain_parts = domain.split(".")
-    if len(domain_parts) < 3 or ".".join(domain_parts[-2:]) != "mind-swarm.ai":
-        raise ValueError(f"Invalid Mind-Swarm domain: '{domain}'")
+    # Format: project.configured-domain
+    configured_domain = get_mindswarm_domain()
+    if not domain.endswith(configured_domain):
+        raise ValueError(
+            f"Invalid Mind-Swarm domain: '{domain}' (expected to end with '{configured_domain}')"
+        )
 
-    project_id = domain_parts[0]
+    # Remove the configured domain suffix to get the project_id
+    prefix = domain[: -len(configured_domain)].rstrip(".")
+    if not prefix:
+        raise ValueError(f"No project ID found in domain: '{domain}'")
 
+    project_id = prefix
     return local_part, project_id
 
 
@@ -245,16 +251,16 @@ def make_email_address(agent_id: str, project_id: str) -> str:
         project_id: Project identifier (e.g., 'test_project')
 
     Returns:
-        Email address like 'agent-51@test_project.local.mind-swarm.ai'
+        Email address like 'agent-51@test_project.server.mind-swarm.ai'
     """
-    return f"{agent_id}@{project_id}.{MINDSWARM_LOCAL_DOMAIN}"
+    return f"{agent_id}@{project_id}.{get_mindswarm_domain()}"
 
 
 def is_external_address(address: str) -> bool:
     """Check if email address is for external user.
 
     External addresses use the 'external' subdomain.
-    Example: 'user-123@external.local.mind-swarm.ai'
+    Example: 'user-123@external.server.mind-swarm.ai'
     """
     try:
         _, project_id = parse_email_address(address)
@@ -389,22 +395,9 @@ class MailboxSystem:
         except Exception as e:
             logger.debug(f"Failed to trace mail flow: {e}")
 
-        # Trigger notification if handler registered
-        if recipient in self._notification_handlers:
-            logger.debug(f"[MAILBOX] Triggering notification handler for '{recipient}'")
-            logger.debug(
-                f"[MAILBOX] Mail details - from: {mail.from_address}, subject: {mail.subject}"
-            )
-            handler = self._notification_handlers[recipient]
-            handler(mail)
-        else:
-            logger.debug(f"[MAILBOX] No notification handler for '{recipient}'")
-            logger.debug(
-                f"[MAILBOX] Registered handlers: {list(self._notification_handlers.keys())}"
-            )
-
         # AGENT PATTERN: Wake IDLE agents when mail arrives
         # This is the ONLY place agents are woken up
+        # IMPORTANT: Wake handler is called AFTER mail is safely in inbox to avoid race conditions
         if self._agent_wake_handler is not None and not is_external_address(recipient):
             logger.info(
                 f"[MAILBOX_WAKE] Agent wake handler exists for '{recipient}', checking if wake needed"
@@ -443,6 +436,33 @@ class MailboxSystem:
                 logger.debug(
                     f"[MAILBOX_WAKE] '{recipient}' is external address - no wake needed"
                 )
+
+        # Trigger notification handlers after wake (less critical than wake)
+        if recipient in self._notification_handlers:
+            logger.debug(f"[MAILBOX] Triggering notification handler for '{recipient}'")
+            logger.debug(
+                f"[MAILBOX] Mail details - from: {mail.from_address}, subject: {mail.subject}"
+            )
+            try:
+                handler = self._notification_handlers[recipient]
+                # Check if handler is async and handle appropriately
+                import inspect
+
+                if inspect.iscoroutinefunction(handler):
+                    # Create async task for async handlers
+                    asyncio.create_task(handler(mail))
+                else:
+                    # Call sync handlers directly
+                    handler(mail)
+            except Exception as e:
+                logger.error(
+                    f"[MAILBOX] Notification handler failed for '{recipient}': {e}"
+                )
+        else:
+            logger.debug(f"[MAILBOX] No notification handler for '{recipient}'")
+            logger.debug(
+                f"[MAILBOX] Registered handlers: {list(self._notification_handlers.keys())}"
+            )
 
         return MailSuccess(message_id=mail.message_id)
 

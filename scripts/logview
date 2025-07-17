@@ -501,12 +501,27 @@ def find_latest_server_log() -> Path | None:
 
 
 def find_narrative_logs(log_dir: str = "logs/agents") -> list[Path]:
-    """Find all narrative log files."""
-    log_path = Path(log_dir)
-    if not log_path.exists():
-        return []
+    """Find all narrative log files in agent home directories."""
+    logs = []
 
-    logs = list(log_path.glob("*.narrative.log"))
+    # Search agent home directories in subspaces: ~/.mind-swarm/subspaces/*/home/*/logs/
+    home_dir = Path.home()
+    subspaces_dir = home_dir / ".mind-swarm" / "subspaces"
+
+    if subspaces_dir.exists():
+        for subspace_dir in subspaces_dir.iterdir():
+            if subspace_dir.is_dir():
+                homes_dir = subspace_dir / "home"
+                if homes_dir.exists():
+                    for agent_home in homes_dir.iterdir():
+                        if agent_home.is_dir():
+                            agent_logs_dir = agent_home / "logs"
+                            if agent_logs_dir.exists():
+                                narrative_logs = list(
+                                    agent_logs_dir.glob("*.narrative.log")
+                                )
+                                logs.extend(narrative_logs)
+
     logs.sort(key=lambda p: p.stat().st_mtime, reverse=True)
     return logs
 

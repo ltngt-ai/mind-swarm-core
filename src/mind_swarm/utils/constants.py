@@ -28,10 +28,17 @@ DEFAULT_DATA_PATH = f"~/{DEFAULT_DATA_DIR_NAME}/{DEFAULT_DATA_SUBDIR}"
 PROJECT_MARKER_DIR = f".{APP_NAME}"  # .mind-swarm directory in each project
 PROJECT_CONFIG_FILE = "project.json"  # .mind-swarm/project.json
 
-# Mind-Swarm domain
-MINDSWARM_DOMAIN = f"{APP_NAME}.ai"
-MINDSWARM_LOCAL_DOMAIN = f"local.{MINDSWARM_DOMAIN}"
 
-# System agent emails
-ROOT_AGENT_EMAIL = f"root@system.{MINDSWARM_LOCAL_DOMAIN}"
-CONTEXT_MANAGER_EMAIL = f"context_manager@system.{MINDSWARM_LOCAL_DOMAIN}"
+# Mind-Swarm domain - dynamically loaded from settings
+# Import is done inside functions to avoid circular imports
+def get_mindswarm_domain() -> str:
+    """Get the configured Mind-Swarm domain."""
+    from mind_swarm.core.settings import get_settings
+
+    return get_settings().mindswarm_domain
+
+
+# System agent emails - use dynamic domain
+def get_root_agent_email() -> str:
+    """Get the root agent email address."""
+    return f"root@system.{get_mindswarm_domain()}"

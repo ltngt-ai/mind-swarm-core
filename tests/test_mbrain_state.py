@@ -8,7 +8,7 @@ from mind_swarm.agent.mbrain.mbrain_state import (
     MBrainState,
     SharedMemory,
 )
-from mind_swarm.agent.mbrain.mbrain_task_list import TaskList, TaskStatus
+from mind_swarm.agent.mbrain.mbrain_task_list import TaskList
 
 
 class TestSharedMemory:

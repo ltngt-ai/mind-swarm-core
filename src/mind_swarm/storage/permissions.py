@@ -65,8 +65,9 @@ async def check_storage_permission(
 def _is_admin_agent(agent_id: str) -> bool:
     """Check if agent has admin privileges."""
     # TODO: Implement proper admin checking
-    # For now, check if agent_id contains 'admin'
-    return "admin" in agent_id.lower()
+    # For now, check if agent_id contains 'admin' or is 'system'
+    agent_lower = agent_id.lower()
+    return "admin" in agent_lower or agent_lower == "system"
 
 
 def _extract_user_id_from_namespace(namespace: str) -> str:

@@ -25,7 +25,6 @@ class TestRuntimeLoader:
             (runtime_path / "agent_types").mkdir()
             (runtime_path / "tools").mkdir()
             (runtime_path / "knowledge").mkdir()
-            (runtime_path / "templates").mkdir()
 
             yield runtime_path
 
@@ -42,7 +41,6 @@ class TestRuntimeLoader:
             "agent_type": agent_type_id,
             "description": f"A test agent type {agent_type_id}",
             "tool_sets": ["filesystem", "communication"],
-            "static_template": "agent_types/test.j2",
             "metadata": {"author": "Test Suite", "version": "1.0.0"},
         }
 
@@ -228,29 +226,6 @@ def execute(**kwargs):
         assert "test-knowledge" in knowledge
         assert knowledge["test-knowledge"].validation.valid
 
-    @pytest.mark.skip(
-        reason="Template discovery not yet implemented (returns empty list)"
-    )
-    def test_load_templates(self, loader, temp_runtime_dir):
-        """Test loading templates."""
-        # Create template
-        template_data = {
-            "id": "greeting",
-            "name": "Greeting Template",
-            "content": "Hello {name}!",
-        }
-
-        template_file = temp_runtime_dir / "templates" / "greeting.json"
-        with open(template_file, "w") as f:
-            json.dump(template_data, f)
-
-        # Load
-        templates = loader.load_templates()
-
-        assert len(templates) == 1
-        assert "greeting" in templates
-        assert templates["greeting"].validation.valid
-
     def test_validate_runtime_data(self, loader, temp_runtime_dir):
         """Test validating all loaded data."""
         # Create valid component
@@ -272,20 +247,14 @@ def execute(**kwargs):
         self.create_test_agent_type(temp_runtime_dir, "agent1")
         self.create_test_tool(temp_runtime_dir, "tool1")
 
-        template_file = temp_runtime_dir / "templates" / "template1.j2"
-        template_file.parent.mkdir(parents=True, exist_ok=True)
-        with open(template_file, "w") as f:
-            f.write("Hello {{ name }}! This is template1.")
-
         # Load all
         results = loader.load_all()
 
-        assert len(results) == 4  # agent_types, tools, knowledge, templates
+        assert len(results) == 3  # agent_types, tools, knowledge
         assert len(results["agent_types"]) == 1
         assert (
             len(results["tools"]) == 0
         )  # Tools require runtime schema, won't load in tests
-        assert len(results["templates"]) == 1
         assert len(results["knowledge"]) == 0
 
     def test_get_component(self, loader, temp_runtime_dir):

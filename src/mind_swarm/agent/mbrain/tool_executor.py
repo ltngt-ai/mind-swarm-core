@@ -26,7 +26,7 @@ class ToolExecutor:
         journal: MBrainJournal | None = None,
         current_brain: str | None = None,
         agent_id: str | None = None,
-        project_id: str | None = None,
+        subspace_name: str | None = None,
         agent_email: str | None = None,
         narrative_logger: Any | None = None,
     ):
@@ -36,7 +36,7 @@ class ToolExecutor:
         self.journal = journal
         self.current_brain = current_brain
         self.agent_id = agent_id or "unknown"
-        self.project_id = project_id
+        self.subspace_name = subspace_name
         self.agent_email = agent_email
         self.narrative_logger = narrative_logger
 
@@ -104,7 +104,7 @@ class ToolExecutor:
 
             tool_context = ToolContext(
                 agent_id=self.agent_id,
-                project_id=self.project_id,
+                project_id=self.subspace_name,
                 agent_email=self.agent_email,
                 agent_type="mbrain",
                 metadata={"brain": self.current_brain},
@@ -334,7 +334,7 @@ def create_tool_executor(
     mbrain_state: MBrainState,
     journal: MBrainJournal | None = None,
     agent_id: str | None = None,
-    project_id: str | None = None,
+    subspace_name: str | None = None,
     agent_email: str | None = None,
     narrative_logger: Any | None = None,
 ) -> ToolExecutor:
@@ -346,7 +346,7 @@ def create_tool_executor(
         mbrain_state: M-brain state
         journal: Optional journal for logging
         agent_id: Agent ID for tool context
-        project_id: Project ID for tool context
+        subspace_name: Subspace name for tool context
         agent_email: Agent email for tool context
         narrative_logger: Narrative logger for tool execution
 
@@ -359,7 +359,7 @@ def create_tool_executor(
         journal=journal,
         current_brain=brain_name,
         agent_id=agent_id,
-        project_id=project_id,
+        subspace_name=subspace_name,
         agent_email=agent_email,
         narrative_logger=narrative_logger,
     )

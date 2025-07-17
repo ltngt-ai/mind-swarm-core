@@ -10,8 +10,6 @@ from typing import Any
 
 from mind_swarm.agent.ai_execution.ai_config import AgentContext
 from mind_swarm.core.logging import get_logger
-from mind_swarm.services.service_registry import get_service_registry
-from mind_swarm.services.training_data_service import TrainingDataService
 from mind_swarm.tools.tool_context import ToolContext
 from mind_swarm.tools.tool_registry import get_tool_registry
 
@@ -25,14 +23,10 @@ class ToolExecutor:
         """Initialize the tool executor.
 
         Args:
-            agent_context: Required agent context containing project_id, agent_id, etc.
+            agent_context: Required agent context containing subspace_name, agent_id, etc.
         """
         self.agent_context = agent_context
         self.tool_registry = get_tool_registry()
-
-        # Get training data service if available
-        service_registry = get_service_registry()
-        self.training_service = service_registry.get(TrainingDataService)
 
     async def execute_tool_calls(
         self,
@@ -216,20 +210,6 @@ class ToolExecutor:
             execute_async = tool.get("execute_async")
             if not execute_async:
                 raise ValueError(f"Tool '{tool_name}' has no execute_async function")
-
-            # Check if we should wrap with training data collection
-            if (
-                self.training_service
-                and self.agent_context.get("agent_type") == "project_foreman"
-                and self.agent_context.get("project_id")
-            ):
-                # Wrap the tool for training data collection
-                execute_async = self.training_service.create_tool_wrapper(
-                    execute_async,
-                    tool_name=tool_name,
-                    agent_type="project_foreman",
-                    extract_reasoning=self._extract_reasoning_from_context,
-                )
 
             # Execute with timeout - pass context as first parameter
             result = await asyncio.wait_for(

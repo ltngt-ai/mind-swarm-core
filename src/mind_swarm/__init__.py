@@ -14,7 +14,7 @@ from mind_swarm.core import exceptions as core_exceptions
 from mind_swarm.core import logging as core_logging
 
 # Schema imports for runtime interface definitions
-from mind_swarm.schemas import session, task
+from mind_swarm.schemas import session
 
 __all__ = [
     "__version__",
@@ -23,5 +23,4 @@ __all__ = [
     "core_logging",
     "core_exceptions",
     "session",
-    "task",
 ]

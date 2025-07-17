@@ -5,6 +5,7 @@ where brains are self-contained compute units that run until completion.
 """
 
 from enum import Enum
+from pathlib import Path
 from typing import Any, cast
 
 import dspy
@@ -116,15 +117,25 @@ class MBrainExecutor:
         self,
         mbrain_config: MBrainConfig,
         hierarchical_memory: HierarchicalMemory | None = None,
+        runtime_paths: list[Path] | None = None,
     ):
         """Initialize M-Brain executor.
 
         Args:
             mbrain_config: Configuration for the M-brain
             hierarchical_memory: Optional hierarchical memory instance
+            runtime_paths: List of runtime paths for loading modules
         """
         self.mbrain_config = mbrain_config
         self.hierarchical_memory = hierarchical_memory
+
+        # Use runtime paths from config source if not provided
+        if runtime_paths is None:
+            # Extract runtime path from where the config was loaded
+            config_runtime_path = self.mbrain_config.source_path.parent.parent
+            self.runtime_paths = [config_runtime_path]
+        else:
+            self.runtime_paths = runtime_paths
 
         # Core state
         self.state: MBrainState | None = None
@@ -142,7 +153,7 @@ class MBrainExecutor:
 
     async def setup(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str,
         agent_config: dict[str, Any],
@@ -151,7 +162,7 @@ class MBrainExecutor:
         """Set up the M-brain executor.
 
         Args:
-            project_id: Project identifier
+            subspace_name: Subspace identifier
             agent_id: Agent identifier
             agent_email: Agent email address
             agent_config: Agent configuration
@@ -159,12 +170,12 @@ class MBrainExecutor:
         """
         # Initialize core components
         await self._initialize_state(agent_config, agent_email)
-        await self._initialize_logging(project_id, agent_id, agent_email)
+        await self._initialize_logging(subspace_name, agent_id, agent_email)
         self._initialize_communication_channel()
 
         # Set up memory and ROM
         await self._initialize_memory_system()
-        await self._setup_shared_rom(project_id, agent_id, agent_email, agent_config)
+        await self._setup_shared_rom(subspace_name, agent_id, agent_email, agent_config)
 
         # Configure AI provider
         await self._configure_ai_provider(agent_config)
@@ -195,16 +206,20 @@ class MBrainExecutor:
         )
 
     async def _initialize_logging(
-        self, project_id: str, agent_id: str, agent_email: str
+        self, subspace_name: str, agent_id: str, agent_email: str
     ) -> None:
         """Initialize logging components."""
         logs_to = self.mbrain_config.metadata.get("logs_to", "mbrain_agents")
+        # Get agent home path for persistent logging
+        agent_home_path = await self._get_agent_home_path(subspace_name, agent_id)
+
         hierarchical_logger = create_mbrain_hierarchical_logger(
+            subspace_name=subspace_name,
             agent_id=agent_id,
-            project_id=project_id,
             agent_email=agent_email,
             agent_type=self.mbrain_config.id,
             logs_to=logs_to,
+            agent_home_path=agent_home_path,
         )
         self.narrative_logger = hierarchical_logger
 
@@ -213,6 +228,39 @@ class MBrainExecutor:
 
         # Use the journal from the hierarchical logger to ensure consistency
         self.journal = hierarchical_logger.journal
+
+    async def _get_agent_home_path(
+        self, subspace_name: str, agent_id: str
+    ) -> str | None:
+        """Get the agent's home directory path for persistent storage."""
+        try:
+            from pathlib import Path
+
+            from mind_swarm.core.settings import get_settings
+            from mind_swarm.services.service_registry import get_service_registry
+            from mind_swarm.services.subspace_service import SubspaceService
+            from mind_swarm.storage.service import StorageService
+
+            # Get storage service and create subspace service
+            registry = get_service_registry()
+            storage_service = registry.get(StorageService)
+            if not storage_service:
+                logger.warning("No storage service available for agent home path")
+                return None
+
+            settings = get_settings()
+            subspaces_path = Path(settings.subspaces_dir).expanduser()
+            subspace_service = SubspaceService(storage_service, subspaces_path)
+
+            # Get agent home path
+            agent_home_path = await subspace_service.get_agent_home_path(
+                subspace_name, agent_id
+            )
+            return str(agent_home_path)
+
+        except Exception as e:
+            logger.warning(f"Failed to get agent home path for {agent_id}: {e}")
+            return None
 
     def _initialize_communication_channel(self) -> None:
         """Initialize brain communication channel."""
@@ -224,15 +272,21 @@ class MBrainExecutor:
         if not self.state:
             raise RuntimeError("State not initialized")
 
-        from dspy_modules.mbrain_modules.working_memory_system import (
-            WorkingMemorySystem,
-        )
+        # Add runtime paths to sys.path before importing
+        import sys
+
+        for runtime_path in self.runtime_paths:
+            runtime_path_str = str(runtime_path)
+            if runtime_path_str not in sys.path:
+                sys.path.insert(0, runtime_path_str)
+
+        from mbrain_modules.working_memory_system import WorkingMemorySystem
 
         self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
 
     async def _setup_shared_rom(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str,
         agent_config: dict[str, Any],
@@ -241,7 +295,7 @@ class MBrainExecutor:
         # Set up shared ROM with complete identity and configuration
         shared_rom: SharedStaticMemory = {
             "agent_id": agent_id,
-            "project_id": project_id,
+            "subspace_name": subspace_name,
             "agent_email": agent_email,
             "mbrain_type": self.mbrain_config.id,
             "role": agent_config.get("role", "AI Assistant"),
@@ -328,13 +382,12 @@ class MBrainExecutor:
         # Import and create unified state machine
         import sys
 
-        runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-        if runtime_path_str not in sys.path:
-            sys.path.insert(0, runtime_path_str)
+        for runtime_path in self.runtime_paths:
+            runtime_path_str = str(runtime_path)
+            if runtime_path_str not in sys.path:
+                sys.path.insert(0, runtime_path_str)
 
-        from dspy_modules.mbrain_modules.base_brain_state_machine import (
-            MBrainStateMachine,
-        )
+        from mbrain_modules.base_brain_state_machine import MBrainStateMachine
 
         self.unified_state_machine = MBrainStateMachine(self.state)
 
@@ -443,14 +496,14 @@ class MBrainExecutor:
             import importlib
             import sys
 
-            # Add runtime path to sys.path if not already there
-            # Use the same path from the server setup: /home/deano/projects/mind-swarm-runtime
-            runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-            if runtime_path_str not in sys.path:
-                sys.path.insert(0, runtime_path_str)
+            # Add runtime paths to sys.path if not already there
+            for runtime_path in self.runtime_paths:
+                runtime_path_str = str(runtime_path)
+                if runtime_path_str not in sys.path:
+                    sys.path.insert(0, runtime_path_str)
 
-            # Convert module path to include dspy_modules prefix
-            full_module_path = f"dspy_modules.{actual_module_path}"
+            # Use the module path directly now
+            full_module_path = actual_module_path
             module = importlib.import_module(full_module_path)
             brain_class = getattr(module, class_name)
         else:
@@ -461,9 +514,7 @@ class MBrainExecutor:
 
         # Set up working memory
         # WorkingMemorySystem is now in the runtime modules
-        from dspy_modules.mbrain_modules.working_memory_system import (
-            WorkingMemorySystem,
-        )
+        from mbrain_modules.working_memory_system import WorkingMemorySystem
 
         brain_function_table.working_memory = WorkingMemorySystem(
             brain_name, self.state
@@ -489,11 +540,12 @@ class MBrainExecutor:
                 # Import shared tools
                 import sys
 
-                runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-                if runtime_path_str not in sys.path:
-                    sys.path.insert(0, runtime_path_str)
+                for runtime_path in self.runtime_paths:
+                    runtime_path_str = str(runtime_path)
+                    if runtime_path_str not in sys.path:
+                        sys.path.insert(0, runtime_path_str)
 
-                from dspy_modules.mbrain_modules.tools import get_tools_for_categories
+                from mbrain_modules.tools import get_tools_for_categories
 
                 shared_tools = get_tools_for_categories(brain_tool_categories)
 
@@ -517,11 +569,11 @@ class MBrainExecutor:
 
                         # Try to infer type from annotation
                         if param.annotation != inspect.Parameter.empty:
-                            if param.annotation == int:
+                            if param.annotation is int:
                                 param_type = "integer"
-                            elif param.annotation == bool:
+                            elif param.annotation is bool:
                                 param_type = "boolean"
-                            elif param.annotation == float:
+                            elif param.annotation is float:
                                 param_type = "number"
 
                         properties[param_name] = {
@@ -674,8 +726,11 @@ class MBrainExecutor:
         # Return with proper formatting and newlines
         return f"- {tool_name}({param_str})\n    {description}"
 
-    async def process_wake(self) -> dict[str, Any]:
+    async def process_wake(self, agent_home_path: str | None = None) -> dict[str, Any]:
         """Process wake event using the new state machine architecture.
+
+        Args:
+            agent_home_path: Optional path to agent home directory for state persistence
 
         Returns:
             Dict with processing results
@@ -685,12 +740,35 @@ class MBrainExecutor:
         if not self.brains:
             raise RuntimeError("M-brain executor has no configured brains.")
 
+        # Try to load saved state if agent home path is provided
+        state_loaded = False
+        if agent_home_path:
+            try:
+                state_loaded = await self.load_state(agent_home_path)
+                if state_loaded:
+                    logger.info("Resumed M-brain from saved state")
+                else:
+                    logger.debug("No saved state found, starting fresh")
+            except Exception as e:
+                logger.warning(f"Failed to load saved state, starting fresh: {e}")
+
         # Set the starting brain in the unified state machine
-        self.current_brain = self.mbrain_config.starting_brain
+        # Always store starting brain in state for error recovery
+        self.state.starting_brain = self.mbrain_config.starting_brain
+
+        # Use saved current brain if state was loaded, otherwise use config default
+        if state_loaded and self.state.current_state.current_brain:
+            self.current_brain = self.state.current_state.current_brain
+            logger.info(f"Resuming with brain: {self.current_brain}")
+        else:
+            self.current_brain = self.mbrain_config.starting_brain
+            logger.info(f"Starting with brain: {self.current_brain}")
+
         self.unified_state_machine.set_current_brain(self.current_brain)
 
-        # Initialize state to INIT
-        self.state.current_state.state = MBrainAgentState.INIT
+        # Initialize state to INIT if not loaded from persistence
+        if not state_loaded:
+            self.state.current_state.state = MBrainAgentState.INIT
 
         # Log awakening to narrative
         if self.narrative_logger:
@@ -760,6 +838,14 @@ class MBrainExecutor:
         # Save journal summary
         self.journal.save_summary()
 
+        # Save state if agent home path was provided and execution completed
+        if agent_home_path:
+            try:
+                await self.save_state(agent_home_path)
+                logger.info("Saved M-brain state after completion")
+            except Exception as e:
+                logger.warning(f"Failed to save M-brain state after completion: {e}")
+
         # Close the enhanced narrative logger
         if self.narrative_logger and hasattr(self.narrative_logger, "close"):
             self.narrative_logger.close()
@@ -798,9 +884,179 @@ class MBrainExecutor:
             all_tools.update(brain_context.tools)
         return all_tools
 
-    async def shutdown(self) -> None:
-        """Shutdown the executor and cleanup resources."""
+    async def save_state(self, agent_home_path: str) -> bool:
+        """Save M-Brain state for sleep/wake persistence.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if state was saved successfully, False otherwise
+        """
+        if not self.state:
+            logger.warning("No M-Brain state to save")
+            return False
+
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            success = await persistence.save_state(self.state)
+
+            if success:
+                logger.info(f"Saved M-Brain state to {agent_home_path}")
+            else:
+                logger.error(f"Failed to save M-Brain state to {agent_home_path}")
+
+            return success
+
+        except Exception as e:
+            logger.error(f"Error saving M-Brain state: {e}")
+            return False
+
+    async def load_state(self, agent_home_path: str) -> bool:
+        """Load M-Brain state from persistent storage.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if state was loaded successfully, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            serialized_state = await persistence.load_state()
+
+            if not serialized_state:
+                logger.debug(f"No saved state found in {agent_home_path}")
+                return False
+
+            if not self.state:
+                logger.warning("No M-Brain state initialized to restore into")
+                return False
+
+            success = await persistence.restore_mbrain_state(
+                self.state, serialized_state
+            )
+
+            if success:
+                logger.info(f"Loaded M-Brain state from {agent_home_path}")
+
+                # Re-initialize components that depend on restored state
+                await self._restore_state_dependencies()
+            else:
+                logger.error(f"Failed to restore M-Brain state from {agent_home_path}")
+
+            return success
+
+        except Exception as e:
+            logger.error(f"Error loading M-Brain state: {e}")
+            return False
+
+    async def has_saved_state(self, agent_home_path: str) -> bool:
+        """Check if saved state exists for this agent.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if saved state exists, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            return await persistence.state_exists()
+
+        except Exception as e:
+            logger.error(f"Error checking for saved state: {e}")
+            return False
+
+    async def delete_saved_state(self, agent_home_path: str) -> bool:
+        """Delete saved state for this agent.
+
+        Args:
+            agent_home_path: Path to agent's home directory
+
+        Returns:
+            True if deletion was successful, False otherwise
+        """
+        try:
+            from .mbrain_state_persistence import MBrainStatePersistence
+
+            persistence = MBrainStatePersistence(agent_home_path)
+            return await persistence.delete_state()
+
+        except Exception as e:
+            logger.error(f"Error deleting saved state: {e}")
+            return False
+
+    async def _restore_state_dependencies(self) -> None:
+        """Restore components that depend on the loaded state."""
+        if not self.state:
+            return
+
+        try:
+            # Update narrative logger with restored state
+            if self.narrative_logger:
+                # TODO: Fix narrative logger state attribute access issue
+                # self.narrative_logger.narrative_logger.state = self.state
+                pass
+
+            # Update memory curator with restored hierarchical memory
+            if (
+                hasattr(self.state, "hierarchical_integration")
+                and self.state.hierarchical_integration
+            ):
+                self.state.memory_curator.hierarchical_memory = (
+                    self.state.hierarchical_integration.memory
+                )
+
+            # Restore working memory systems
+            if self.state.shared_working_memory:
+                # Re-initialize shared working memory with restored state
+                # from dspy_modules.mbrain_modules.working_memory_system import (
+                #     WorkingMemorySystem,
+                # )
+                # self.state.shared_working_memory = WorkingMemorySystem(
+                #     "shared", self.state
+                # )
+                # TODO: Uncomment when working memory system is available
+                pass
+
+            # Update unified state machine if it exists
+            if self.unified_state_machine:
+                self.unified_state_machine.working_memory = (
+                    self.state.shared_working_memory
+                )
+                if self.journal:
+                    self.unified_state_machine.journal = self.journal
+
+            logger.debug("Restored M-Brain state dependencies")
+
+        except Exception as e:
+            logger.warning(f"Failed to restore some state dependencies: {e}")
+
+    async def shutdown(
+        self, agent_home_path: str | None = None, save_state: bool = True
+    ) -> None:
+        """Shutdown the executor and cleanup resources.
+
+        Args:
+            agent_home_path: Optional path to agent home directory for state persistence
+            save_state: Whether to save state before shutdown (default: True)
+        """
         logger.info("Shutting down M-brain executor")
+
+        # Save state before shutdown if requested and agent home path is provided
+        if save_state and agent_home_path and self.state:
+            try:
+                await self.save_state(agent_home_path)
+                logger.info("Saved M-brain state before shutdown")
+            except Exception as e:
+                logger.warning(f"Failed to save M-brain state before shutdown: {e}")
 
         # Close the enhanced narrative logger
         if self.narrative_logger and hasattr(self.narrative_logger, "close"):

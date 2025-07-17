@@ -1,0 +1,484 @@
+"""
+Subspace service for managing Mind-Swarm subspaces.
+
+Handles creation, management, and filesystem operations for subspaces.
+Each subspace is a sandboxed directory structure where agents live and work.
+"""
+
+import json
+import shutil
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+from mind_swarm.core.exceptions import Mind_SwarmError
+from mind_swarm.core.logging import get_logger
+from mind_swarm.schemas.subspace import (
+    Subspace,
+    SubspaceCreate,
+    SubspaceInfo,
+    SubspaceUpdate,
+)
+
+logger = get_logger(__name__)
+
+
+class SubspaceError(Mind_SwarmError):
+    """Subspace-specific errors."""
+
+    pass
+
+
+class NotFoundError(SubspaceError):
+    """Subspace not found error."""
+
+    pass
+
+
+class ValidationError(SubspaceError):
+    """Validation error."""
+
+    pass
+
+
+# Simple identifier validation
+def validate_identifier(name: str) -> bool:
+    """Validate identifier name."""
+    import re
+
+    return bool(re.match(r"^[a-zA-Z0-9][a-zA-Z0-9_-]*$", name))
+
+
+class SubspaceService:
+    """Service for managing Mind-Swarm subspaces."""
+
+    def __init__(self, storage: Any, base_path: Path):
+        """
+        Initialize the subspace service.
+
+        Args:
+            storage: Storage backend for subspace metadata
+            base_path: Base directory where all subspaces will be created
+        """
+        self.storage = storage
+        self.base_path = Path(base_path).resolve()
+        self._ensure_base_directory()
+
+    def _ensure_base_directory(self) -> None:
+        """Ensure the base directory for subspaces exists."""
+        self.base_path.mkdir(parents=True, exist_ok=True)
+
+    def _get_subspace_path(self, subspace_name: str) -> Path:
+        """Get the filesystem path for a subspace."""
+        return self.base_path / subspace_name
+
+    def _create_subspace_structure(self, subspace_path: Path) -> tuple[Path, Path]:
+        """
+        Create the standard subspace directory structure.
+
+        Returns:
+            Tuple of (work_path, home_path)
+        """
+        # Create main directories
+        work_path = subspace_path / "work"
+        home_path = subspace_path / "home"
+
+        work_path.mkdir(parents=True, exist_ok=True)
+        home_path.mkdir(parents=True, exist_ok=True)
+
+        # Create a README in the subspace root
+        readme_path = subspace_path / "README.md"
+        readme_content = """# Mind-Swarm Subspace
+
+This is a Mind-Swarm subspace directory. Do not modify the structure manually.
+
+## Directory Structure
+- `work/` - Git repositories and work files
+- `home/` - Agent home directories
+- `subspace.json` - Subspace metadata (do not edit)
+"""
+        readme_path.write_text(readme_content)
+
+        return work_path, home_path
+
+    def _create_agent_home_structure(self, agent_home: Path) -> None:
+        """
+        Create the full agent home directory structure for M-Brain persistence.
+
+        Args:
+            agent_home: Path to the agent's home directory
+        """
+        # Create main agent home directory
+        agent_home.mkdir(parents=True, exist_ok=True)
+
+        # Create subdirectories for M-Brain persistence
+        memory_dir = agent_home / "memory"
+        logs_dir = agent_home / "logs"
+        journals_dir = agent_home / "journals"
+
+        memory_dir.mkdir(exist_ok=True)
+        logs_dir.mkdir(exist_ok=True)
+        journals_dir.mkdir(exist_ok=True)
+
+        # Create initial config file if it doesn't exist
+        config_file = agent_home / "config.json"
+        if not config_file.exists():
+            initial_config = {
+                "created_at": datetime.utcnow().isoformat(),
+                "agent_type": "mbrain",
+                "version": "1.0",
+                "directories": {
+                    "memory": str(memory_dir),
+                    "logs": str(logs_dir),
+                    "journals": str(journals_dir),
+                },
+            }
+            config_file.write_text(json.dumps(initial_config, indent=2))
+
+        # Create README for agent home
+        readme_file = agent_home / "README.md"
+        if not readme_file.exists():
+            readme_content = """# M-Brain Agent Home Directory
+
+This directory contains all persistent data for this M-Brain agent.
+
+## Directory Structure
+- `memory/` - Agent memory storage (hierarchical memory, ROM, working memory)
+- `logs/` - Agent-specific logs (narrative, debug logs)
+- `journals/` - Agent journals and state history
+- `state.json` - Current agent state for sleep/wake cycles (created when needed)
+- `config.json` - Agent configuration and metadata
+
+## Important
+Do not manually edit files in this directory unless you know what you're doing.
+The agent manages its own persistent state.
+"""
+            readme_file.write_text(readme_content)
+
+        logger.debug(f"Created agent home structure at {agent_home}")
+
+    async def create_subspace(
+        self, create_model: SubspaceCreate, creator_agent_id: str | None = None
+    ) -> Subspace:
+        """
+        Create a new subspace.
+
+        Args:
+            create_model: Subspace creation model
+            creator_agent_id: ID of the agent creating the subspace
+
+        Returns:
+            Created subspace
+
+        Raises:
+            ValidationError: If the subspace name is invalid or already exists
+            SubspaceError: If creation fails
+        """
+        # Validate the subspace name
+        if not validate_identifier(create_model.name):
+            raise ValidationError(f"Invalid subspace name: {create_model.name}")
+
+        # Check if subspace already exists
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", create_model.name)
+        existing = await self.storage.get(storage_key, dict, "system")
+        if existing:
+            raise ValidationError(f"Subspace '{create_model.name}' already exists")
+
+        # Create filesystem structure
+        subspace_path = self._get_subspace_path(create_model.name)
+        if subspace_path.exists():
+            raise SubspaceError(f"Subspace directory already exists: {subspace_path}")
+
+        try:
+            subspace_path.mkdir(parents=True)
+            work_path, home_path = self._create_subspace_structure(subspace_path)
+
+            # Create the subspace object
+            now = datetime.utcnow()
+            subspace = Subspace(
+                name=create_model.name,
+                owner_id=create_model.owner_id,
+                display_name=create_model.display_name,
+                description=create_model.description,
+                base_path=subspace_path,
+                work_path=work_path,
+                home_path=home_path,
+                created_at=now,
+                updated_at=now,
+                mayor_agent_id="",  # Will be set when mayor is created
+                agent_ids=[],
+                is_sandboxed=False,  # TODO: Implement sandboxing
+            )
+
+            # Save subspace metadata to storage
+            from mind_swarm.storage.core import StorageKey, StorageScope
+
+            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace.name)
+            await self.storage.put(storage_key, subspace, "system")
+
+            # Also save metadata to filesystem for reference
+            metadata_path = subspace_path / "subspace.json"
+            metadata_path.write_text(json.dumps(subspace.dict(), indent=2, default=str))
+
+            logger.info(
+                f"Created subspace '{subspace.name}' at {subspace_path}",
+                extra={
+                    "subspace_name": subspace.name,
+                    "owner_id": subspace.owner_id,
+                    "creator_agent_id": creator_agent_id,
+                },
+            )
+
+            return subspace
+
+        except Exception as e:
+            # Clean up on failure
+            if subspace_path.exists():
+                shutil.rmtree(subspace_path)
+            raise SubspaceError(f"Failed to create subspace: {e}") from e
+
+    async def get_subspace(self, subspace_name: str) -> Subspace:
+        """
+        Get a subspace by name.
+
+        Args:
+            subspace_name: Name of the subspace
+
+        Returns:
+            Subspace object
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+        """
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        subspace = await self.storage.get(storage_key, Subspace, "system")
+        if not subspace:
+            raise NotFoundError(f"Subspace '{subspace_name}' not found")
+
+        return subspace  # type: ignore[no-any-return]
+
+    async def update_subspace(
+        self, subspace_name: str, update_model: SubspaceUpdate
+    ) -> Subspace:
+        """
+        Update a subspace.
+
+        Args:
+            subspace_name: Name of the subspace to update
+            update_model: Update model with new values
+
+        Returns:
+            Updated subspace
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+        """
+        subspace = await self.get_subspace(subspace_name)
+
+        # Apply updates
+        update_data = update_model.dict(exclude_unset=True)
+        for field, value in update_data.items():
+            setattr(subspace, field, value)
+
+        subspace.updated_at = datetime.utcnow()
+
+        # Save to storage
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
+
+        # Update filesystem metadata
+        metadata_path = subspace.base_path / "subspace.json"
+        metadata_path.write_text(json.dumps(subspace.dict(), indent=2, default=str))
+
+        logger.info(f"Updated subspace '{subspace_name}'")
+
+        return subspace
+
+    async def delete_subspace(self, subspace_name: str, force: bool = False) -> None:
+        """
+        Delete a subspace.
+
+        Args:
+            subspace_name: Name of the subspace to delete
+            force: If True, delete even if agents exist
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+            SubspaceError: If subspace has agents and force=False
+        """
+        subspace = await self.get_subspace(subspace_name)
+
+        # Check if agents exist
+        if subspace.agent_ids and not force:
+            raise SubspaceError(
+                f"Cannot delete subspace '{subspace_name}' with {len(subspace.agent_ids)} agents. "
+                "Use force=True to delete anyway."
+            )
+
+        # Delete from storage
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.delete(storage_key, "system")
+
+        # Delete filesystem
+        if subspace.base_path.exists():
+            shutil.rmtree(subspace.base_path)
+
+        logger.info(
+            f"Deleted subspace '{subspace_name}'",
+            extra={"force": force, "had_agents": len(subspace.agent_ids)},
+        )
+
+    async def list_subspaces(self, owner_id: str | None = None) -> list[SubspaceInfo]:
+        """
+        List all subspaces, optionally filtered by owner.
+
+        Args:
+            owner_id: Optional owner ID to filter by
+
+        Returns:
+            List of subspace info objects
+        """
+        # Get all subspace keys
+        from mind_swarm.storage.core import StorageScope
+
+        keys = await self.storage.list(StorageScope.SYSTEM, "subspaces", "system")
+
+        subspaces = []
+        for key in keys:
+            subspace = await self.storage.get(key, Subspace, "system")
+            if subspace:
+                # Filter by owner if specified
+                if owner_id and subspace.owner_id != owner_id:
+                    continue
+
+                info = SubspaceInfo(
+                    name=subspace.name,
+                    owner_id=subspace.owner_id,
+                    display_name=subspace.display_name,
+                    description=subspace.description,
+                    agent_count=subspace.agent_count,
+                    mayor_agent_id=subspace.mayor_agent_id,
+                    created_at=subspace.created_at,
+                )
+                subspaces.append(info)
+
+        # Sort by creation date (newest first)
+        subspaces.sort(key=lambda s: s.created_at, reverse=True)
+
+        return subspaces
+
+    async def add_agent_to_subspace(
+        self, subspace_name: str, agent_id: str, is_mayor: bool = False
+    ) -> None:
+        """
+        Add an agent to a subspace.
+
+        Args:
+            subspace_name: Name of the subspace
+            agent_id: ID of the agent to add
+            is_mayor: Whether this is the mayor agent
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+        """
+        subspace = await self.get_subspace(subspace_name)
+
+        # Add agent if not already present
+        if agent_id not in subspace.agent_ids:
+            subspace.agent_ids.append(agent_id)
+
+        # Set as mayor if specified
+        if is_mayor:
+            subspace.mayor_agent_id = agent_id
+
+        # Create agent home directory with full structure
+        agent_home = subspace.home_path / agent_id
+        self._create_agent_home_structure(agent_home)
+
+        # Update subspace
+        subspace.updated_at = datetime.utcnow()
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
+
+        logger.info(
+            f"Added agent '{agent_id}' to subspace '{subspace_name}'",
+            extra={"is_mayor": is_mayor},
+        )
+
+    async def remove_agent_from_subspace(
+        self, subspace_name: str, agent_id: str
+    ) -> None:
+        """
+        Remove an agent from a subspace.
+
+        Args:
+            subspace_name: Name of the subspace
+            agent_id: ID of the agent to remove
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+            SubspaceError: If trying to remove the mayor
+        """
+        subspace = await self.get_subspace(subspace_name)
+
+        # Don't allow removing the mayor
+        if agent_id == subspace.mayor_agent_id:
+            raise SubspaceError("Cannot remove the mayor agent from a subspace")
+
+        # Remove agent
+        if agent_id in subspace.agent_ids:
+            subspace.agent_ids.remove(agent_id)
+
+        # Update subspace
+        subspace.updated_at = datetime.utcnow()
+        from mind_swarm.storage.core import StorageKey, StorageScope
+
+        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+        await self.storage.put(storage_key, subspace, "system")
+
+        # Note: We don't delete the agent's home directory to preserve data
+
+        logger.info(f"Removed agent '{agent_id}' from subspace '{subspace_name}'")
+
+    async def get_agent_home_path(self, subspace_name: str, agent_id: str) -> Path:
+        """
+        Get the home directory path for an agent in a subspace.
+
+        Args:
+            subspace_name: Name of the subspace
+            agent_id: ID of the agent
+
+        Returns:
+            Path to agent's home directory
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+        """
+        subspace = await self.get_subspace(subspace_name)
+        return subspace.home_path / agent_id
+
+    async def get_work_path(self, subspace_name: str) -> Path:
+        """
+        Get the work directory path for a subspace.
+
+        Args:
+            subspace_name: Name of the subspace
+
+        Returns:
+            Path to work directory
+
+        Raises:
+            NotFoundError: If subspace doesn't exist
+        """
+        subspace = await self.get_subspace(subspace_name)
+        return subspace.work_path

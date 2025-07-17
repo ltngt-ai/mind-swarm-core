@@ -38,13 +38,12 @@ class ComponentDiscovery:
         agent_types = self.discover_agent_types()
         tools = self.discover_tools()
         knowledge = self.discover_knowledge()
-        templates = self.discover_templates()
 
-        total = len(agent_types) + len(tools) + len(knowledge) + len(templates)
+        total = len(agent_types) + len(tools) + len(knowledge)
 
         # Calculate by_repository breakdown
         by_repository: dict[str, Any] = {}
-        all_components = agent_types + tools + knowledge + templates
+        all_components = agent_types + tools + knowledge
 
         for component in all_components:
             source_path = Path(component.get("_source_path", ""))
@@ -66,14 +65,12 @@ class ComponentDiscovery:
             "agent_types": agent_types,
             "tools": tools,
             "knowledge": knowledge,
-            "templates": templates,
             "summary": {
                 "total": total,
                 "by_type": {
                     "agent_types": len(agent_types),
                     "tools": len(tools),
                     "knowledge": len(knowledge),
-                    "templates": len(templates),
                 },
                 "by_repository": by_repository,
             },
@@ -154,40 +151,3 @@ class ComponentDiscovery:
         """Discover knowledge packs."""
         # Placeholder - will be implemented in Issue #322
         return []
-
-    def discover_templates(self) -> list[dict[str, Any]]:
-        """Discover templates (Jinja2 .j2 files)."""
-        templates = []
-        for runtime_path in self.runtime_paths:
-            templates_dir = runtime_path / "templates"
-            if templates_dir.exists():
-                # Discover Jinja2 template files
-                for j2_file in templates_dir.glob("**/*.j2"):
-                    try:
-                        # For templates, we create metadata based on the file structure
-                        relative_path = j2_file.relative_to(templates_dir)
-                        template_id = (
-                            str(relative_path).replace("/", "_").replace(".j2", "")
-                        )
-
-                        # Read the template content
-                        with open(j2_file, encoding="utf-8") as f:
-                            content = f.read()
-
-                        template_data = {
-                            "id": template_id,
-                            "name": j2_file.stem,
-                            "content": content,  # Include the actual template content
-                            "path": str(relative_path),
-                            "content_type": "jinja2",
-                            "_source_path": str(j2_file),
-                            "_component_type": "template",
-                        }
-
-                        templates.append(template_data)
-
-                    except Exception as e:
-                        logger.warning(f"Failed to load template from {j2_file}: {e}")
-
-        logger.info(f"Discovered {len(templates)} templates from runtime repositories")
-        return templates

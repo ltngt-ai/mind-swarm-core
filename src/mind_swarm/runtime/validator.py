@@ -33,7 +33,7 @@ class ComponentValidator:
     """
     Validates runtime components against defined schemas.
 
-    Ensures that all runtime components (agents, tools, templates, etc.)
+    Ensures that all runtime components (agents, tools, knowledge, etc.)
     conform to the expected interfaces and schemas.
     """
 
@@ -61,7 +61,6 @@ class ComponentValidator:
         component_mappings = {
             "agent_types": "agent_type",
             "tools": "tool",
-            "templates": "template",
             "knowledge_packs": "knowledge",
         }
 
@@ -117,31 +116,6 @@ class ComponentValidator:
                 "category": {"type": "string"},
                 "version": {"type": "string"},
                 "dependencies": {"type": "array", "items": {"type": "string"}},
-            },
-        }
-
-        self._schemas["template"] = {
-            "type": "object",
-            "required": ["id", "name", "content"],
-            "properties": {
-                "id": {"type": "string", "pattern": "^[a-zA-Z0-9_-]+$"},
-                "name": {"type": "string"},
-                "description": {"type": "string"},
-                "content": {"type": "string"},
-                "variables": {
-                    "type": "array",
-                    "items": {
-                        "type": "object",
-                        "required": ["name", "type"],
-                        "properties": {
-                            "name": {"type": "string"},
-                            "type": {"type": "string"},
-                            "default": {},
-                            "required": {"type": "boolean"},
-                        },
-                    },
-                },
-                "metadata": {"type": "object"},
             },
         }
 
@@ -217,8 +191,6 @@ class ComponentValidator:
             self._validate_agent(component_data, errors, warnings)
         elif component_type == "tool":
             self._validate_tool(component_data, errors, warnings)
-        elif component_type == "template":
-            self._validate_template(component_data, errors, warnings)
         elif component_type == "knowledge":
             self._validate_knowledge(component_data, errors, warnings)
 
@@ -234,39 +206,15 @@ class ComponentValidator:
         self, agent_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform agent-specific validation."""
-        # For agent_types, check that all fields can be loaded into AgentTypeInfo
-        # This helps catch schema/dataclass mismatches
+        # M-brain agents have their own configuration structure
+        # Just do basic validation here
 
-        from mind_swarm.agent.registry import AgentTypeInfo
+        # Check for required fields
+        if "agent_type" not in agent_data:
+            errors.append("Missing required field 'agent_type'")
 
-        # Get all field names from AgentTypeInfo
-        agent_type_fields = {
-            field.name for field in AgentTypeInfo.__dataclass_fields__.values()
-        }
-
-        # Add special fields that are allowed in YAML but not in dataclass
-        allowed_extra_fields = {
-            "_source_path",
-            "_component_type",
-            "template_vars",
-            "deny_tags",
-            "name",
-            "knowledge_packs",
-            "wake_interval",
-            "priority",
-            "protected",
-        }
-        all_allowed_fields = agent_type_fields | allowed_extra_fields
-
-        # Check for unknown fields
-        for field in agent_data.keys():
-            if field not in all_allowed_fields:
-                errors.append(
-                    f"Unknown field '{field}' - not defined in AgentTypeInfo dataclass. "
-                    f"If this is a new field, update both AgentTypeInfo and the schema."
-                )
-                logger.error(f"Unknown field in agent type: {field}")
-                logger.error(f"Allowed fields: {sorted(all_allowed_fields)}")
+        if "description" not in agent_data:
+            errors.append("Missing required field 'description'")
 
     def _validate_tool(
         self, tool_data: dict[str, Any], errors: list[str], warnings: list[str]
@@ -293,24 +241,6 @@ class ComponentValidator:
         ]
         if category and category not in valid_categories:
             warnings.append(f"Non-standard tool category: {category}")
-
-    def _validate_template(
-        self, template_data: dict[str, Any], errors: list[str], warnings: list[str]
-    ) -> None:
-        """Perform template-specific validation."""
-        # Check template content
-        content = template_data.get("content", "")
-        if len(content) == 0:
-            errors.append("Template content is empty")
-
-        # Validate variables are used in content
-        variables = template_data.get("variables", [])
-        for var in variables:
-            var_name = var.get("name", "")
-            if var_name and f"{{{var_name}}}" not in content:
-                warnings.append(
-                    f"Variable '{var_name}' defined but not used in template"
-                )
 
     def _validate_knowledge(
         self, knowledge_data: dict[str, Any], errors: list[str], warnings: list[str]
