@@ -9,17 +9,6 @@ import {
   Stack,
   Tooltip
 } from '@mui/material';
-
-// Debug flag - set to false in production
-const DEBUG_LOGGING = false;
-
-// Debug logging helper
-const debugLog = (...args: any[]) => {
-  if (DEBUG_LOGGING) {
-    debugLog(...args);
-  }
-};
-
 import {
   ExpandMore,
   ExpandLess,
@@ -30,6 +19,16 @@ import {
 } from '@mui/icons-material';
 import { format } from 'date-fns';
 import { JournalEntry } from '../App';
+
+// Debug flag - set to false in production
+const DEBUG_LOGGING = false;
+
+// Debug logging helper
+const debugLog = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.log(...args);
+  }
+};
 
 interface ModuleNode {
   startEntry: JournalEntry;

@@ -1,21 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-
-// Debug flag - set to false in production
-const DEBUG_LOGGING = false;
-
-// Debug logging helpers
-const debugLog = (...args: any[]) => {
-  if (DEBUG_LOGGING) {
-    console.log(...args);
-  }
-};
-
-const debugError = (...args: any[]) => {
-  if (DEBUG_LOGGING) {
-    debugError(...args);
-  }
-};
-
 import {
   Box,
   Paper,
@@ -48,6 +31,22 @@ import { HierarchicalTimeline } from './HierarchicalTimeline';
 import { MemoryView } from './MemoryView';
 import { LLMCallView } from './LLMCallView';
 import { DetailedEntryView } from './DetailedEntryView';
+
+// Debug flag - set to false in production
+const DEBUG_LOGGING = false;
+
+// Debug logging helpers
+const debugLog = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.log(...args);
+  }
+};
+
+const debugError = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.error(...args);
+  }
+};
 
 interface TabPanelProps {
   children?: React.ReactNode;
