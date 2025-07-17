@@ -301,23 +301,38 @@ class Mind_SwarmServer:
 
                                 try:
                                     # Create/resume persistent M-Brain user agent
-                                    from pathlib import Path
 
-                                    from mind_swarm.core.settings import get_settings
-                                    from mind_swarm.services.subspace_service import (
-                                        SubspaceService,
-                                    )
+                                    # Get the user object to determine their base directory
+                                    from mind_swarm.auth import AuthService
                                     from mind_swarm.utils.user_agent import (
                                         get_or_create_user_agent,
                                     )
 
-                                    # Initialize subspace service
-                                    settings = get_settings()
-                                    subspaces_path = Path(
-                                        settings.subspaces_dir
-                                    ).expanduser()
-                                    subspace_service = SubspaceService(
-                                        self.storage_service, subspaces_path
+                                    # Initialize user-specific subspace service
+                                    from mind_swarm.utils.user_directories import (
+                                        create_user_subspace_service,
+                                        ensure_user_workspace,
+                                    )
+
+                                    auth_service = AuthService()
+                                    user = auth_service.user_storage.get_user_by_id(
+                                        session.user_id
+                                    )
+
+                                    if not user:
+                                        logger.error(
+                                            f"Could not find user {session.user_id} for subspace setup"
+                                        )
+                                        response = {
+                                            "type": "error",
+                                            "error": "User not found for workspace setup",
+                                        }
+                                        continue
+
+                                    # Ensure user workspace exists and create user-specific subspace service
+                                    ensure_user_workspace(user)
+                                    subspace_service = create_user_subspace_service(
+                                        user
                                     )
 
                                     # Create/resume user agent
@@ -329,6 +344,7 @@ class Mind_SwarmServer:
                                         subspace_service=subspace_service,
                                         user_id=session.user_id,
                                         user_login=session.username,
+                                        user=user,  # Pass user object for directory calculation
                                     )
 
                                     logger.info(

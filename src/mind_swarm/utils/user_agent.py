@@ -73,6 +73,7 @@ async def get_or_create_user_agent(
     subspace_service: Any,
     user_id: str,
     user_login: str,
+    user: Any = None,  # User object for determining base directory
 ) -> tuple[str, str]:
     """
     Get or create a persistent M-Brain user agent.
@@ -109,10 +110,16 @@ async def get_or_create_user_agent(
 
     agent_email_address = make_email_address(agent_id, subspace_name)
 
-    # Check if user agent already exists by looking at agent states
+    # Check if user agent already exists in both agent states and M-Brain lifecycle
     all_agents = agent_manager.get_agent_states()
 
-    if agent_email_address in all_agents:
+    # Also check M-Brain lifecycle manager for user-specific agents
+    from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
+
+    lifecycle_manager = get_lifecycle_manager()
+    lifecycle_context = lifecycle_manager.get_agent_context(agent_id)
+
+    if agent_email_address in all_agents or lifecycle_context is not None:
         logger.info(f"User agent {agent_email_address} already exists")
         # Don't wake the agent - it will wake when it receives mail
         # The mailbox wake handler is already set up and will handle this
@@ -130,19 +137,30 @@ async def get_or_create_user_agent(
         }
 
         try:
-            await agent_manager.create_mbrain_in_subspace(
-                subspace_name=subspace_name,
-                agent_id=agent_id,
-                mbrain_type="user_assistant",  # This agent type should exist in runtime
-                template_vars=template_vars,
-            )
+            # If we have a user object, create the agent in the user's directory
+            if user:
+                await create_user_mbrain_agent(
+                    agent_manager=agent_manager,
+                    subspace_service=subspace_service,
+                    user=user,
+                    agent_id=agent_id,
+                    template_vars=template_vars,
+                )
+            else:
+                # Fall back to global system subspace (for backward compatibility)
+                await agent_manager.create_mbrain_in_subspace(
+                    subspace_name=subspace_name,
+                    agent_id=agent_id,
+                    mbrain_type="user_assistant",  # This agent type should exist in runtime
+                    template_vars=template_vars,
+                )
 
-            # Add agent to system subspace (gets its own home directory)
-            await subspace_service.add_agent_to_subspace(
-                subspace_name=subspace_name,
-                agent_id=agent_id,
-                is_mayor=False,  # Not mayor of system subspace
-            )
+                # Add agent to system subspace (gets its own home directory)
+                await subspace_service.add_agent_to_subspace(
+                    subspace_name=subspace_name,
+                    agent_id=agent_id,
+                    is_mayor=False,  # Not mayor of system subspace
+                )
 
             logger.info(f"Created M-Brain user agent: {agent_email_address}")
 
@@ -151,6 +169,97 @@ async def get_or_create_user_agent(
             raise
 
     return agent_id, agent_email_address
+
+
+async def create_user_mbrain_agent(
+    agent_manager: Any,
+    subspace_service: Any,
+    user: Any,
+    agent_id: str,
+    template_vars: dict[str, Any],
+) -> None:
+    """Create an M-Brain agent in the user's directory structure.
+
+    Args:
+        agent_manager: Agent manager instance
+        subspace_service: User-specific subspace service
+        user: User object
+        agent_id: Agent ID to create
+        template_vars: Template variables for agent creation
+    """
+    from mind_swarm.utils.user_directories import get_user_subspaces_directory
+
+    subspace_name = "system"
+
+    # Get user's subspaces directory
+    user_subspaces_dir = get_user_subspaces_directory(user)
+
+    # Calculate agent home path in user's directory
+    agent_home_path = str(user_subspaces_dir / subspace_name / "home" / agent_id)
+
+    # Create M-Brain executor with user-specific path
+    from mind_swarm.agent.mbrain import MBrainExecutor
+    from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
+    from mind_swarm.communication.mailbox import make_email_address
+
+    # Get M-brain config
+    mbrain_config = agent_manager.mbrain_registry.get_config("user_assistant")
+    if not mbrain_config:
+        raise ValueError("Unknown M-brain type: user_assistant")
+
+    executor = MBrainExecutor(
+        mbrain_config=mbrain_config,
+        hierarchical_memory=HierarchicalMemory(),
+    )
+
+    # Setup the executor with user-specific home path
+    await executor.setup(
+        subspace_name=subspace_name,
+        agent_id=agent_id,
+        agent_email=make_email_address(agent_id, subspace_name),
+        agent_config={
+            "model_name": mbrain_config.default_ai_config.get("model"),
+            "context_length": mbrain_config.default_ai_config.get(
+                "context_length", 131072
+            ),
+            "provider": mbrain_config.default_ai_config.get("provider", "openrouter"),
+            "temperature": mbrain_config.default_ai_config.get("temperature", 0.5),
+            "max_tokens": mbrain_config.default_ai_config.get("max_tokens", 4096),
+        },
+    )
+
+    # Register with lifecycle system using user's path
+    from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
+
+    lifecycle_manager = get_lifecycle_manager()
+    await lifecycle_manager.create_agent(
+        agent_id=agent_id,
+        subspace_name=subspace_name,
+        agent_email=make_email_address(agent_id, subspace_name),
+        agent_home_path=agent_home_path,
+        priority=1,
+    )
+
+    # Associate executor with lifecycle context
+    context = lifecycle_manager.get_agent_context(agent_id)
+    if context:
+        context.executor_instance = executor
+        logger.info(
+            f"Registered M-brain agent {agent_id} with user-specific lifecycle system"
+        )
+    else:
+        logger.warning(f"Failed to get lifecycle context for agent {agent_id}")
+
+    # Add agent to user's system subspace
+    await subspace_service.add_agent_to_subspace(
+        subspace_name=subspace_name,
+        agent_id=agent_id,
+        is_mayor=False,  # Not mayor of system subspace
+    )
+
+    logger.info(
+        f"Created M-Brain user agent {agent_id} in user directory: {user_subspaces_dir}"
+    )
 
 
 async def cleanup_user_agent(
