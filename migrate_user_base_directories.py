@@ -6,7 +6,7 @@ import sqlite3
 from datetime import datetime, timezone
 
 
-def migrate_users():
+def migrate_users() -> None:
     """Add base_directory to users who don't have it."""
 
     conn = sqlite3.connect("data/users.db")

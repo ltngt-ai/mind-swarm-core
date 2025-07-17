@@ -11,7 +11,7 @@ import argon2
 os.environ["MIND_SWARM_JWT_SECRET"] = "dev_secret_key_change_in_production_fixed"
 
 
-def fix_user_password():
+def fix_user_password() -> None:
     """Fix the test user password to use Argon2."""
 
     username = "test@example.com"

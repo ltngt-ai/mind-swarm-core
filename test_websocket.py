@@ -11,7 +11,7 @@ import websockets
 TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZWE3Yzg4YjEtNTliMS00MzNiLWFlMzAtMGU2M2Q4YTc2MmIzIiwidXNlcm5hbWUiOiJ0ZXN0QGV4YW1wbGUuY29tIiwic2VjdXJpdHlfbGV2ZWwiOjQsInR5cGUiOiJhY2Nlc3MiLCJpYXQiOjE3NTI4MzUzNTgsImV4cCI6MTc1MzQ0MDE1OH0.MYhpvJVG7xPpGjfPJUzjYYJKXdOiSGJI-6b6SjLmTD8"
 
 
-async def test_websocket():
+async def test_websocket() -> None:
     """Test WebSocket connection and user agent creation."""
 
     # Connect to WebSocket

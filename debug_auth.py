@@ -9,11 +9,11 @@ from pathlib import Path
 # Add the src directory to Python path so we can import mind_swarm modules
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mind_swarm.auth import AuthService
-from mind_swarm.auth.password import PasswordManager
+from mind_swarm.auth import AuthService  # noqa: E402
+from mind_swarm.auth.password import PasswordManager  # noqa: E402
 
 
-def debug_auth():
+def debug_auth() -> None:
     """Debug authentication issues."""
     print("🔍 Debugging authentication...")
 

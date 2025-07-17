@@ -14,15 +14,16 @@ Run with: MIND_SWARM_JWT_SECRET="your-secret-key" python3 auth_demo.py
 import os
 import sys
 from pathlib import Path
+from typing import Any
 
 # Add the src directory to Python path so we can import mind_swarm modules
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mind_swarm.auth import AuthService, SecurityLevel
-from mind_swarm.auth.password import PasswordManager
+from mind_swarm.auth import AuthService, SecurityLevel  # noqa: E402
+from mind_swarm.auth.password import PasswordManager  # noqa: E402
 
 
-def demonstrate_user_creation():
+def demonstrate_user_creation() -> Any:
     """Demonstrate user creation and management."""
     print("🔵 USER CREATION DEMONSTRATION")
     print("=" * 50)
@@ -61,7 +62,7 @@ def demonstrate_user_creation():
     return None
 
 
-def demonstrate_login_flow(user):
+def demonstrate_login_flow(user: Any) -> Any:
     """Demonstrate the login flow."""
     print("\n🔵 LOGIN FLOW DEMONSTRATION")
     print("=" * 50)
@@ -76,8 +77,12 @@ def demonstrate_login_flow(user):
 
     if success and session:
         print(f"✅ Login successful: {message}")
-        print(f"🎫 Auth token: {session.auth_token[:30]}...")
-        print(f"🔄 Refresh token: {session.refresh_token[:30]}...")
+        print(
+            f"🎫 Auth token: {session.auth_token[:30] if session.auth_token else 'None'}..."
+        )
+        print(
+            f"🔄 Refresh token: {session.refresh_token[:30] if session.refresh_token else 'None'}..."
+        )
         print(f"📧 System email: {session.system_email}")
         print(f"🔒 Security level: {session.security_level}")
         print(f"⏰ Expires: {session.expires_at}")
@@ -97,7 +102,7 @@ def demonstrate_login_flow(user):
         return None
 
 
-def demonstrate_token_validation(session):
+def demonstrate_token_validation(session: Any) -> None:
     """Demonstrate token validation."""
     print("\n🔵 TOKEN VALIDATION DEMONSTRATION")
     print("=" * 50)
@@ -125,17 +130,20 @@ def demonstrate_token_validation(session):
 
         if success:
             print("✅ Token refresh successful!")
-            print(f"🎫 New access token: {new_access_token[:30]}...")
+            print(
+                f"🎫 New access token: {new_access_token[:30] if new_access_token else 'None'}..."
+            )
 
             # Validate the new token
-            is_valid, user_info = auth_service.validate_token(new_access_token)
+            if new_access_token:
+                is_valid, user_info = auth_service.validate_token(new_access_token)
             if is_valid:
                 print("✅ New token is valid!")
         else:
             print("❌ Token refresh failed!")
 
 
-def demonstrate_password_security():
+def demonstrate_password_security() -> None:
     """Demonstrate password security features."""
     print("\n🔵 PASSWORD SECURITY DEMONSTRATION")
     print("=" * 50)
@@ -191,7 +199,7 @@ def demonstrate_password_security():
     print(f"Wrong password fails: {password_manager.verify_password('wrong', hash1)}")
 
 
-def demonstrate_api_usage():
+def demonstrate_api_usage() -> None:
     """Demonstrate how to use authentication in API endpoints."""
     print("\n🔵 API USAGE DEMONSTRATION")
     print("=" * 50)
@@ -251,7 +259,7 @@ async def admin_endpoint(current_user: UserSession = Depends(get_current_user)):
     print("GET /api/protected?token=<your-jwt-token>")
 
 
-def main():
+def main() -> None:
     """Main demonstration function."""
     print("🚀 Mind-Swarm Authentication System Demonstration")
     print("=" * 60)

@@ -9,7 +9,7 @@ import json
 import websockets
 
 
-async def test_user_agent():
+async def test_user_agent() -> None:
     # Extract token from the login response
     token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX2lkIjoiZWE3Yzg4YjEtNTliMS00MzNiLWFlMzAtMGU2M2Q4YTc2MmIzIiwidXNlcm5hbWUiOiJ0ZXN0QGV4YW1wbGUuY29tIiwic2VjdXJpdHlfbGV2ZWwiOjQsInR5cGUiOiJhY2Nlc3MiLCJpYXQiOjE3NTI3NTczMDcsImV4cCI6MTc1MzM2MjEwN30.lcc7HhOcagOv_mTE7fwa5xCh1EII5x1POumQXSbBe9I"
 

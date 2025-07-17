@@ -12,11 +12,11 @@ from pathlib import Path
 # Add the src directory to Python path so we can import mind_swarm modules
 sys.path.insert(0, str(Path(__file__).parent.parent / "src"))
 
-from mind_swarm.auth import AuthService
-from mind_swarm.utils.user_directories import set_user_base_directory
+from mind_swarm.auth import AuthService  # noqa: E402
+from mind_swarm.utils.user_directories import set_user_base_directory  # noqa: E402
 
 
-def configure_test_user():
+def configure_test_user() -> bool:
     """Configure the test user to use ~/mind-swarm-test as base directory."""
     auth_service = AuthService()
 

@@ -11,7 +11,7 @@ import bcrypt
 os.environ["MIND_SWARM_JWT_SECRET"] = "dev_secret_key_change_in_production_fixed"
 
 
-def create_test_user():
+def create_test_user() -> None:
     """Create the test user directly in the database."""
 
     # User details

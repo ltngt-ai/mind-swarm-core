@@ -9,10 +9,10 @@ from pathlib import Path
 # Add the src directory to Python path so we can import mind_swarm modules
 sys.path.insert(0, str(Path(__file__).parent / "src"))
 
-from mind_swarm.auth import AuthService, SecurityLevel
+from mind_swarm.auth import AuthService, SecurityLevel  # noqa: E402
 
 
-def recreate_test_user():
+def recreate_test_user() -> bool:
     """Recreate the test user with proper password."""
     print("🔄 Recreating test user...")
 
