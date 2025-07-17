@@ -1,4 +1,21 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+
+// Debug flag - set to false in production
+const DEBUG_LOGGING = false;
+
+// Debug logging helpers
+const debugLog = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.log(...args);
+  }
+};
+
+const debugError = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    debugError(...args);
+  }
+};
+
 import {
   Box,
   Paper,
@@ -90,13 +107,13 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
     }
 
     const wsUrl = `ws://localhost:8001/ws/journal/${encodeURIComponent(journal.file_path)}`;
-    console.log('Connecting to WebSocket:', wsUrl);
+    debugLog('Connecting to WebSocket:', wsUrl);
 
     const ws = new WebSocket(wsUrl);
     wsRef.current = ws;
 
     ws.onopen = () => {
-      console.log('WebSocket connected for journal updates');
+      debugLog('WebSocket connected for journal updates');
       setReconnectAttempts(0);
       setIsReconnecting(false);
       setError(null);
@@ -108,22 +125,22 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
 
         if (message.type === 'initial_entries') {
           // Replace all entries with the initial data
-          console.log('Received initial entries:', message.entries.length);
+          debugLog('Received initial entries:', message.entries.length);
 
           // Debug: Check the raw data
           const hierarchical = message.entries.find((e: any) => e.entry_type === 'hierarchical_journal');
           if (hierarchical) {
-            console.log('Hierarchical journal executions:', hierarchical.data.executions?.length || 0);
+            debugLog('Hierarchical journal executions:', hierarchical.data.executions?.length || 0);
             // Check first execution's sub-executions
             if (hierarchical.data.executions && hierarchical.data.executions[0]) {
               const firstExec = hierarchical.data.executions[0];
-              console.log('First execution sub-executions count:', firstExec.sub_executions?.length || 0);
-              console.log('First execution sub-execution names:', firstExec.sub_executions?.map((se: any) => se.module_name));
+              debugLog('First execution sub-executions count:', firstExec.sub_executions?.length || 0);
+              debugLog('First execution sub-execution names:', firstExec.sub_executions?.map((se: any) => se.module_name));
 
               // Check the raw JSON string length to see if data is being truncated
               const jsonStr = JSON.stringify(firstExec);
-              console.log('First execution JSON length:', jsonStr.length);
-              console.log('First execution JSON preview:', jsonStr.substring(0, 500) + '...');
+              debugLog('First execution JSON length:', jsonStr.length);
+              debugLog('First execution JSON preview:', jsonStr.substring(0, 500) + '...');
             }
           }
 
@@ -133,26 +150,26 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
           setError(null);
         } else if (message.type === 'new_entry') {
           // Add new entry to the list
-          console.log('Received new entry:', message.entry.entry_type);
+          debugLog('Received new entry:', message.entry.entry_type);
           setEntries(prev => [...prev, message.entry]);
         } else if (message.type === 'error') {
-          console.error('WebSocket error:', message.message);
+          debugError('WebSocket error:', message.message);
           setError(message.message);
           setLoading(false);
         }
       } catch (err) {
-        console.error('Failed to parse WebSocket message:', err);
+        debugError('Failed to parse WebSocket message:', err);
       }
     };
 
     ws.onclose = (event) => {
-      console.log('WebSocket disconnected', event.code, event.reason);
+      debugLog('WebSocket disconnected', event.code, event.reason);
 
       // Only attempt reconnection if it wasn't a clean close (code 1000) or intentional close
       if (event.code !== 1000 && event.code !== 1001 && reconnectAttempts < 5) {
         setIsReconnecting(true);
         const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
-        console.log(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts + 1}/5)`);
+        debugLog(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts + 1}/5)`);
 
         // Clear any existing timeout
         if (reconnectTimeoutRef.current) {
@@ -170,11 +187,11 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
     };
 
     ws.onerror = (error) => {
-      console.error('WebSocket error:', error);
+      debugError('WebSocket error:', error);
       setError('WebSocket connection failed');
       setLoading(false);
     };
-  }, [journal.file_path]); // Remove reconnectAttempts dependency to prevent loop
+  }, [journal.file_path, reconnectAttempts]);
 
   useEffect(() => {
     // Don't load journal via HTTP, let WebSocket provide initial data
@@ -237,7 +254,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       setSummary(summaryRes.data);
     } catch (err) {
       setError('Failed to load journal');
-      console.error(err);
+      debugError(err);
     } finally {
       setLoading(false);
     }
@@ -249,7 +266,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       setSummary(summaryRes.data);
     } catch (err) {
       // Summary is optional, don't show error
-      console.log('No summary available');
+      debugLog('No summary available');
     }
   };
 

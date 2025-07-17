@@ -298,7 +298,7 @@ class HierarchicalJournal:
         self._execution_stack: list[ModuleExecution] = []
 
         # Track last save time for periodic saves
-        self._last_save_time = time.time()
+        self._last_save_time = time.monotonic()
         self._save_interval = 30.0  # Save every 30 seconds during active execution
 
         logger.info(f"Hierarchical journal initialized: {self.journal_file}")
@@ -501,7 +501,7 @@ class HierarchicalJournal:
             logger.error(f"Failed to save journal: {e}")
 
         # Update last save time
-        self._last_save_time = time.time()
+        self._last_save_time = time.monotonic()
 
     def _check_periodic_save(self) -> None:
         """Check if we should do a periodic save during long executions.
@@ -509,7 +509,7 @@ class HierarchicalJournal:
         Only saves at safe checkpoints (after tool execution) to avoid
         incomplete journal entries.
         """
-        current_time = time.time()
+        current_time = time.monotonic()
         if current_time - self._last_save_time > self._save_interval:
             # We're at a safe checkpoint (just completed a tool execution)
             # so we can save even though we're in the middle of executions

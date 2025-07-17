@@ -9,6 +9,17 @@ import {
   Stack,
   Tooltip
 } from '@mui/material';
+
+// Debug flag - set to false in production
+const DEBUG_LOGGING = false;
+
+// Debug logging helper
+const debugLog = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    debugLog(...args);
+  }
+};
+
 import {
   ExpandMore,
   ExpandLess,
@@ -66,16 +77,16 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
     // Find the hierarchical journal entry
     const hierarchicalEntry = entries.find(e => e.entry_type === 'hierarchical_journal');
     if (!hierarchicalEntry) {
-      console.log('No hierarchical journal entry found in entries');
+      debugLog('No hierarchical journal entry found in entries');
       return roots;
     }
 
     const journalData = hierarchicalEntry.data;
-    console.log('=== HIERARCHICAL JOURNAL DATA ===');
-    console.log('Total executions in journal data:', journalData.executions?.length || 0);
+    debugLog('=== HIERARCHICAL JOURNAL DATA ===');
+    debugLog('Total executions in journal data:', journalData.executions?.length || 0);
     if (journalData.executions) {
       journalData.executions.forEach((exec: any, idx: number) => {
-        console.log(`Execution ${idx}: ${exec.module_name} (${exec.brain_name}) - timestamp: ${exec.timestamp}`);
+        debugLog(`Execution ${idx}: ${exec.module_name} (${exec.brain_name}) - timestamp: ${exec.timestamp}`);
       });
     }
 
@@ -118,7 +129,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
       // Add tool calls from this execution
       if (execution.tools_called_full) {
-        console.log(`Execution ${execution.module_name} has ${execution.tools_called_full.length} full tool calls`);
+        debugLog(`Execution ${execution.module_name} has ${execution.tools_called_full.length} full tool calls`);
         execution.tools_called_full.forEach((toolCall: any, idx: number) => {
           node.toolCalls.push({
             entry: {
@@ -134,7 +145,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
           });
         });
       } else if (execution.tools_called) {
-        console.log(`Execution ${execution.module_name} has ${execution.tools_called.length} tool calls (simple format)`);
+        debugLog(`Execution ${execution.module_name} has ${execution.tools_called.length} tool calls (simple format)`);
         execution.tools_called.forEach((toolCall: any, idx: number) => {
           node.toolCalls.push({
             entry: {
@@ -189,22 +200,22 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     // Process root executions - maintain hierarchy
     if (journalData.executions) {
-      console.log('Processing executions from journal data:', journalData.executions.length);
+      debugLog('Processing executions from journal data:', journalData.executions.length);
       journalData.executions.forEach((execution: any, idx: number) => {
-        console.log(`Processing execution ${idx}: ${execution.module_name} (${execution.brain_name})`);
+        debugLog(`Processing execution ${idx}: ${execution.module_name} (${execution.brain_name})`);
         const processedNode = processExecution(execution, 0, idx);
         chronologicalEvents.push(processedNode);
-        console.log(`Added execution ${idx} to chronological events. Total llm_calls: ${processedNode.llmCalls.length}, tools: ${processedNode.toolCalls.length}`);
+        debugLog(`Added execution ${idx} to chronological events. Total llm_calls: ${processedNode.llmCalls.length}, tools: ${processedNode.toolCalls.length}`);
       });
-      console.log('Total chronological events after executions:', chronologicalEvents.length);
+      debugLog('Total chronological events after executions:', chronologicalEvents.length);
     }
 
     // Add state changes as nodes
     if (journalData.state_changes) {
-      console.log('Processing state changes:', journalData.state_changes.length);
-    console.log('State changes data:', journalData.state_changes);
+      debugLog('Processing state changes:', journalData.state_changes.length);
+    debugLog('State changes data:', journalData.state_changes);
       journalData.state_changes.forEach((stateChange: any, idx: number) => {
-        console.log(`State change ${idx}: ${stateChange.state_type} at ${stateChange.timestamp}`);
+        debugLog(`State change ${idx}: ${stateChange.state_type} at ${stateChange.timestamp}`);
         const stateChangeNode: ModuleNode = {
           startEntry: {
             timestamp: new Date(stateChange.timestamp),
@@ -325,23 +336,23 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
     });
 
     // Debug: Log the chronological sequence
-    console.log('Chronological events order:');
+    debugLog('Chronological events order:');
     chronologicalEvents.forEach((event, idx) => {
-      console.log(`${idx}: ${event.startEntry.entry_type} (${event.startEntry.brain_name || 'system'}) at ${event.startEntry.timestamp}`);
+      debugLog(`${idx}: ${event.startEntry.entry_type} (${event.startEntry.brain_name || 'system'}) at ${event.startEntry.timestamp}`);
       if (event.startEntry.data?.module_name) {
-        console.log(`   Module: ${event.startEntry.data.module_name}`);
+        debugLog(`   Module: ${event.startEntry.data.module_name}`);
       }
       if (event.startEntry.data?.name) {
-        console.log(`   Tool: ${event.startEntry.data.name}`);
+        debugLog(`   Tool: ${event.startEntry.data.name}`);
       }
     });
 
-    console.log('=== FINAL MODULE TREE ===');
-    console.log('Total events in chronologicalEvents:', chronologicalEvents.length);
+    debugLog('=== FINAL MODULE TREE ===');
+    debugLog('Total events in chronologicalEvents:', chronologicalEvents.length);
     chronologicalEvents.forEach((event, idx) => {
       const type = event.startEntry.entry_type;
       const name = event.startEntry.data?.module_name || type;
-      console.log(`${idx}: ${type} - ${name}`);
+      debugLog(`${idx}: ${type} - ${name}`);
     });
 
     return chronologicalEvents;
@@ -360,8 +371,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
   };
 
   const handleModuleClick = (entry: JournalEntry, index: number, moduleKey: string, hasChildren: boolean) => {
-    console.log('Clicked entry data:', entry.data);
-    console.log('Sub-executions in clicked entry:', entry.data.sub_executions?.length || 0);
+    debugLog('Clicked entry data:', entry.data);
+    debugLog('Sub-executions in clicked entry:', entry.data.sub_executions?.length || 0);
     // Clear any existing timeout
     if (clickTimeoutRef.current) {
       clearTimeout(clickTimeoutRef.current);
@@ -436,7 +447,7 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
     const isExpanded = expandedModules.has(expansionKey);
     const isSelected = selectedEntryIndex === index;
 
-    console.log(`Rendering node: ${entry.entry_type} with moduleName: ${moduleName}`);
+    debugLog(`Rendering node: ${entry.entry_type} with moduleName: ${moduleName}`);
 
     // For non-execution entries (state changes, session events), render a simpler card
     if (entry.entry_type !== 'module_execution') {
@@ -493,9 +504,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
 
     // Use the execution data directly - no global searching!
     // Create a module node from the entry's execution data
-    console.log(`Creating moduleNode for ${moduleName}, sub_executions count:`, entry.data.sub_executions?.length || 0);
+    debugLog(`Creating moduleNode for ${moduleName}, sub_executions count:`, entry.data.sub_executions?.length || 0);
     if (entry.data.sub_executions) {
-      console.log(`Sub-execution names for ${moduleName} (debug index: ${entry.data._debugExecutionIndex}):`, entry.data.sub_executions.map((se: any) => se.module_name));
+      debugLog(`Sub-execution names for ${moduleName} (debug index: ${entry.data._debugExecutionIndex}):`, entry.data.sub_executions.map((se: any) => se.module_name));
     }
     const moduleNode = {
       startEntry: entry,
@@ -711,8 +722,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                 }}
                 onClick={(e) => {
                   e.stopPropagation();
-                  console.log('LLM call clicked:', llmEntry.data);
-                  console.log('LLM call module_context:', llmEntry.data.module_context);
+                  debugLog('LLM call clicked:', llmEntry.data);
+                  debugLog('LLM call module_context:', llmEntry.data.module_context);
                   onEntrySelect?.(llmEntry, llmIndex);
                 }}
               >
@@ -840,8 +851,8 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
                           }}
                           onClick={(e) => {
                             e.stopPropagation();
-                            console.log('Child LLM call clicked:', llmEntry.data);
-                            console.log('Child LLM call module_context:', llmEntry.data.module_context);
+                            debugLog('Child LLM call clicked:', llmEntry.data);
+                            debugLog('Child LLM call module_context:', llmEntry.data.module_context);
                             onEntrySelect?.(llmEntry, llmIndex);
                           }}
                         >
@@ -1100,12 +1111,12 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
   );
 
   // Debug output
-  console.log('=== HIERARCHICAL TIMELINE RENDER ===');
-  console.log('Total moduleTree items:', moduleTree.length);
+  debugLog('=== HIERARCHICAL TIMELINE RENDER ===');
+  debugLog('Total moduleTree items:', moduleTree.length);
   const executionNodes = moduleTree.filter(node => node.startEntry.entry_type === 'module_execution');
-  console.log('Execution nodes:', executionNodes.length);
+  debugLog('Execution nodes:', executionNodes.length);
   executionNodes.forEach((node, idx) => {
-    console.log(`Execution ${idx}: ${node.startEntry.data?.module_name} (index: ${node.startEntry.data?._debugExecutionIndex})`);
+    debugLog(`Execution ${idx}: ${node.startEntry.data?.module_name} (index: ${node.startEntry.data?._debugExecutionIndex})`);
   });
 
   return (
@@ -1208,9 +1219,9 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             }> = [];
 
             // Add all root-level nodes to timeline (including session start/end, transitions)
-            console.log('Adding moduleTree items to timeline:', moduleTree.length);
+            debugLog('Adding moduleTree items to timeline:', moduleTree.length);
             moduleTree.forEach((moduleNode, idx) => {
-              console.log(`Adding item ${idx}: ${moduleNode.startEntry.entry_type} at ${moduleNode.startEntry.timestamp}`);
+              debugLog(`Adding item ${idx}: ${moduleNode.startEntry.entry_type} at ${moduleNode.startEntry.timestamp}`);
               timelineItems.push({
                 type: 'module',
                 entry: moduleNode.startEntry,
@@ -1239,22 +1250,22 @@ export const HierarchicalTimeline: React.FC<HierarchicalTimelineProps> = ({
             // Sort by timestamp
             timelineItems.sort((a, b) => a.timestamp - b.timestamp);
 
-            console.log('Final timeline items for rendering:', timelineItems.length);
+            debugLog('Final timeline items for rendering:', timelineItems.length);
             timelineItems.forEach((item, idx) => {
-              console.log(`Rendering item ${idx}: ${item.entry.entry_type} at ${item.entry.timestamp}`);
+              debugLog(`Rendering item ${idx}: ${item.entry.entry_type} at ${item.entry.timestamp}`);
             });
 
             // Render sorted items
-            console.log(`=== RENDERING ${timelineItems.length} TIMELINE ITEMS ===`);
+            debugLog(`=== RENDERING ${timelineItems.length} TIMELINE ITEMS ===`);
             const moduleItems = timelineItems.filter(item => item.type === 'module');
-            console.log(`Found ${moduleItems.length} module items to render`);
+            debugLog(`Found ${moduleItems.length} module items to render`);
             moduleItems.forEach((item, idx) => {
-              console.log(`Module ${idx}: ${item.entry.data?.module_name} (execution index: ${item.entry.data?._debugExecutionIndex})`);
+              debugLog(`Module ${idx}: ${item.entry.data?.module_name} (execution index: ${item.entry.data?._debugExecutionIndex})`);
             });
 
             return timelineItems.map((item, index) => {
               if (item.type === 'module') {
-                console.log(`Rendering module ${index}: ${item.entry.data?.module_name} with debug index ${item.entry.data?._debugExecutionIndex}`);
+                debugLog(`Rendering module ${index}: ${item.entry.data?.module_name} with debug index ${item.entry.data?._debugExecutionIndex}`);
                 return renderHorizontalModuleNode(item.entry, item.actualIndex);
               }
 

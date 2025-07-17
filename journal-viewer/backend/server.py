@@ -6,6 +6,7 @@ for browsing and analyzing M-brain agent journals.
 
 import asyncio
 import json
+import logging
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -15,6 +16,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from watchdog.events import FileSystemEventHandler
 from watchdog.observers import Observer
+
+# Set up logging
+logger = logging.getLogger(__name__)
 
 app = FastAPI(title="M-Brain Journal Viewer")
 
@@ -257,15 +261,15 @@ class JournalService:
 
                     except json.JSONDecodeError as e:
                         # Fall back to line-by-line parsing (old format)
-                        print(f"JSON decode error in {path}: {e}")
+                        logger.error(f"JSON decode error in {path}: {e}")
                         entries = self._parse_line_by_line(content)
 
         except FileNotFoundError:
-            print(f"Journal file not found: {path}")
+            logger.error(f"Journal file not found: {path}")
         except PermissionError:
-            print(f"Permission denied reading journal file: {path}")
+            logger.error(f"Permission denied reading journal file: {path}")
         except Exception as e:
-            print(f"Unexpected error reading journal file {path}: {e}")
+            logger.error(f"Unexpected error reading journal file {path}: {e}")
 
         return entries
 
@@ -471,14 +475,16 @@ class JournalService:
                         last_change_time = current_time
 
                     except Exception as read_error:
-                        print(f"Error reading journal during watch: {read_error}")
+                        logger.error(
+                            f"Error reading journal during watch: {read_error}"
+                        )
                         # Don't break the loop, try again next time
                         continue
 
             except WebSocketDisconnect:
                 break
             except Exception as e:
-                print(f"Error in watch_journal: {e}")
+                logger.error(f"Error in watch_journal: {e}")
                 # Send error to client if connection is still alive
                 try:
                     await websocket.send_json(
@@ -498,7 +504,7 @@ class JournalService:
 
             def on_created(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
-                    print(f"New journal file created: {event.src_path}")
+                    logger.info(f"New journal file created: {event.src_path}")
                     # Schedule notification in the event loop
                     try:
                         loop = asyncio.get_event_loop()
@@ -513,7 +519,7 @@ class JournalService:
 
             def on_modified(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
-                    print(f"Journal file modified: {event.src_path}")
+                    logger.info(f"Journal file modified: {event.src_path}")
                     # Clear from cache to force reload
                     if event.src_path in self.service.journal_cache:
                         del self.service.journal_cache[event.src_path]
@@ -531,7 +537,7 @@ class JournalService:
 
             def on_deleted(self, event: Any) -> None:
                 if not event.is_directory and event.src_path.endswith(".journal"):
-                    print(f"Journal file deleted: {event.src_path}")
+                    logger.info(f"Journal file deleted: {event.src_path}")
                     # Clear from cache
                     if event.src_path in self.service.journal_cache:
                         del self.service.journal_cache[event.src_path]
@@ -578,14 +584,14 @@ class JournalService:
                 except (WebSocketDisconnect, asyncio.TimeoutError):
                     disconnected_clients.add(client)
                 except Exception as e:
-                    print(f"Error sending to client: {e}")
+                    logger.error(f"Error sending to client: {e}")
                     disconnected_clients.add(client)
 
             # Clean up disconnected clients
             self.connected_clients -= disconnected_clients
 
         except Exception as e:
-            print(f"Error in _notify_clients_of_change: {e}")
+            logger.error(f"Error in _notify_clients_of_change: {e}")
 
     def add_client(self, websocket: WebSocket) -> None:
         """Add a WebSocket client for notifications."""
@@ -683,12 +689,12 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
         decoded_path = unquote(file_path)
 
         # Debug logging
-        print(f"WebSocket connection for journal: {decoded_path}")
+        logger.info(f"WebSocket connection for journal: {decoded_path}")
 
         # Clear cache to ensure fresh read
         if decoded_path in journal_service.journal_cache:
             del journal_service.journal_cache[decoded_path]
-            print("Cleared journal cache")
+            logger.info("Cleared journal cache")
 
         # Send current entries first
         entries = journal_service.read_journal(decoded_path)
@@ -697,11 +703,13 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
         for entry in entries:
             if entry.entry_type == "hierarchical_journal":
                 exec_count = len(entry.data.get("executions", []))
-                print(f"Backend found {exec_count} executions in hierarchical journal")
+                logger.debug(
+                    f"Backend found {exec_count} executions in hierarchical journal"
+                )
                 # Check sub-executions
                 for idx, execution in enumerate(entry.data.get("executions", [])):
                     sub_exec_count = len(execution.get("sub_executions", []))
-                    print(
+                    logger.debug(
                         f"  Execution {idx} ({execution.get('module_name')}) has {sub_exec_count} sub-executions"
                     )
                     # Check the actual sub-execution data being serialized
@@ -709,11 +717,13 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
                         serialized = entry.model_dump(mode="json", round_trip=True)
                         exec_data = serialized["data"]["executions"][0]
                         actual_sub_exec_count = len(exec_data.get("sub_executions", []))
-                        print(
+                        logger.debug(
                             f"  After serialization: Execution 0 has {actual_sub_exec_count} sub-executions"
                         )
                         if actual_sub_exec_count != sub_exec_count:
-                            print("  WARNING: Data truncated during serialization!")
+                            logger.warning(
+                                "  WARNING: Data truncated during serialization!"
+                            )
         # Try sending raw data to see if Pydantic is truncating
 
         raw_entries = []
@@ -742,9 +752,9 @@ async def websocket_journal(websocket: WebSocket, file_path: str) -> None:
         await journal_service.watch_journal(decoded_path, websocket)
 
     except WebSocketDisconnect:
-        print("WebSocket disconnected")
+        logger.info("WebSocket disconnected")
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        logger.error(f"WebSocket error: {e}")
         try:
             await websocket.send_json({"type": "error", "message": str(e)})
         except Exception:
@@ -775,7 +785,7 @@ async def websocket_updates(websocket: WebSocket) -> None:
             except WebSocketDisconnect:
                 break
     except Exception as e:
-        print(f"WebSocket error: {e}")
+        logger.error(f"WebSocket error: {e}")
     finally:
         journal_service.remove_client(websocket)
 
