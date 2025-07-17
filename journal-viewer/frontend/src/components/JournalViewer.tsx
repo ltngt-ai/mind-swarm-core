@@ -1,21 +1,4 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-
-// Debug flag - set to false in production
-const DEBUG_LOGGING = false;
-
-// Debug logging helpers
-const debugLog = (...args: any[]) => {
-  if (DEBUG_LOGGING) {
-    console.log(...args);
-  }
-};
-
-const debugError = (...args: any[]) => {
-  if (DEBUG_LOGGING) {
-    debugError(...args);
-  }
-};
-
 import {
   Box,
   Paper,
@@ -49,6 +32,22 @@ import { MemoryView } from './MemoryView';
 import { LLMCallView } from './LLMCallView';
 import { DetailedEntryView } from './DetailedEntryView';
 
+// Debug flag - set to false in production
+const DEBUG_LOGGING = false;
+
+// Debug logging helpers
+const debugLog = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.log(...args);
+  }
+};
+
+const debugError = (...args: any[]) => {
+  if (DEBUG_LOGGING) {
+    console.error(...args);
+  }
+};
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -81,10 +80,10 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
   const [detailedEntry, setDetailedEntry] = useState<JournalEntry | null>(null);
 
   // WebSocket reconnection state
-  const [reconnectAttempts, setReconnectAttempts] = useState(0);
   const [isReconnecting, setIsReconnecting] = useState(false);
   const wsRef = useRef<WebSocket | null>(null);
   const reconnectTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const reconnectAttemptsRef = useRef(0);
 
   // Filters
   const [entryTypeFilter, setEntryTypeFilter] = useState<string>('all');
@@ -114,7 +113,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
 
     ws.onopen = () => {
       debugLog('WebSocket connected for journal updates');
-      setReconnectAttempts(0);
+      reconnectAttemptsRef.current = 0;
       setIsReconnecting(false);
       setError(null);
     };
@@ -166,10 +165,10 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       debugLog('WebSocket disconnected', event.code, event.reason);
 
       // Only attempt reconnection if it wasn't a clean close (code 1000) or intentional close
-      if (event.code !== 1000 && event.code !== 1001 && reconnectAttempts < 5) {
+      if (event.code !== 1000 && event.code !== 1001 && reconnectAttemptsRef.current < 5) {
         setIsReconnecting(true);
-        const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
-        debugLog(`Reconnecting in ${delay}ms (attempt ${reconnectAttempts + 1}/5)`);
+        const delay = Math.min(1000 * Math.pow(2, reconnectAttemptsRef.current), 30000);
+        debugLog(`Reconnecting in ${delay}ms (attempt ${reconnectAttemptsRef.current + 1}/5)`);
 
         // Clear any existing timeout
         if (reconnectTimeoutRef.current) {
@@ -177,7 +176,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         }
 
         reconnectTimeoutRef.current = setTimeout(() => {
-          setReconnectAttempts(prev => prev + 1);
+          reconnectAttemptsRef.current += 1;
           connectWebSocket();
         }, delay);
       } else if (event.code !== 1000 && event.code !== 1001) {
@@ -191,12 +190,12 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       setError('WebSocket connection failed');
       setLoading(false);
     };
-  }, [journal.file_path, reconnectAttempts]);
+  }, [journal.file_path]);
 
   useEffect(() => {
     // Don't load journal via HTTP, let WebSocket provide initial data
     setLoading(true);
-    setReconnectAttempts(0); // Reset attempts when journal changes
+    reconnectAttemptsRef.current = 0; // Reset attempts when journal changes
 
     // Connect WebSocket
     connectWebSocket();
@@ -342,7 +341,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         {isReconnecting && (
           <Box mt={1}>
             <Typography variant="caption">
-              Reconnecting... (Attempt {reconnectAttempts + 1}/5)
+              Reconnecting... (Attempt {reconnectAttemptsRef.current + 1}/5)
             </Typography>
           </Box>
         )}
