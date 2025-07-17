@@ -7,11 +7,13 @@ from datetime import datetime, timezone
 
 import bcrypt
 
-# Set JWT secret
-os.environ["MIND_SWARM_JWT_SECRET"] = "dev_secret_key_change_in_production_fixed"
+# Load JWT secret from environment - must be set before running
+jwt_secret = os.getenv("MIND_SWARM_JWT_SECRET")
+if not jwt_secret:
+    raise OSError("MIND_SWARM_JWT_SECRET environment variable must be set")
 
 
-def update_test_user():
+def update_test_user() -> None:
     """Update the test user with correct details."""
 
     # User details
@@ -61,7 +63,9 @@ def update_test_user():
     print(f"Updated user: {username}")
     print(f"New User ID: {new_user_id}")
     print(f"New System email: {system_email}")
-    print(f"Password: {password}")
+    print(
+        f"Password hash: {hashed_password[:20]}..."
+    )  # Only show first 20 chars of hash
 
 
 if __name__ == "__main__":

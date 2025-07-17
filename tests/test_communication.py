@@ -121,7 +121,7 @@ class TestEmailValidation:
         # Test with default domain
         from mind_swarm.utils.constants import get_mindswarm_domain
 
-        domain = get_mindswarm_domain()
+        domain = get_test_domain()
         agent_id, project_id = parse_email_address(f"agent-51@test_project.{domain}")
         assert agent_id == "agent-51"
         assert project_id == "test_project"
@@ -147,7 +147,7 @@ class TestMailbox:
         # Register test mailboxes
         from mind_swarm.utils.constants import get_mindswarm_domain
 
-        domain = get_mindswarm_domain()
+        domain = get_test_domain()
         self.mailbox.register_mailbox(f"agent-1@project.{domain}", "agent-1", "project")
         self.mailbox.register_mailbox(f"agent-2@project.{domain}", "agent-2", "project")
 
