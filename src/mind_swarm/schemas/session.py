@@ -27,7 +27,7 @@ class Session(BaseSchema):
     expires_at: datetime | None = None
 
     # Context
-    current_project_id: str | None = None
+    current_subspace_id: str | None = None
     metadata: dict[str, Any] = field(default_factory=dict)
 
     # Timestamps
@@ -42,7 +42,7 @@ class Session(BaseSchema):
             "username": self.username,
             "auth_token": self.auth_token,
             "expires_at": self.expires_at.isoformat() if self.expires_at else None,
-            "current_project_id": self.current_project_id,
+            "current_subspace_id": self.current_subspace_id,
             "metadata": self.metadata,
             "created_at": self.created_at.isoformat(),
             "last_activity": self.last_activity.isoformat(),

@@ -14,7 +14,7 @@ The lifecycle system supports resource-limited executor pools and persistent sta
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from enum import Enum
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -60,10 +60,10 @@ class MBrainLifecycleMetrics:
     """Metrics for M-Brain lifecycle tracking."""
 
     created_at: datetime = field(default_factory=datetime.utcnow)
-    last_wake_at: Optional[datetime] = None
-    last_sleep_at: Optional[datetime] = None
-    last_pause_at: Optional[datetime] = None
-    last_resume_at: Optional[datetime] = None
+    last_wake_at: datetime | None = None
+    last_sleep_at: datetime | None = None
+    last_pause_at: datetime | None = None
+    last_resume_at: datetime | None = None
 
     total_wake_count: int = 0
     total_sleep_count: int = 0
@@ -156,15 +156,15 @@ class MBrainLifecycleContext:
 
     # Current state
     current_state: MBrainLifecycleState = MBrainLifecycleState.CREATED
-    previous_state: Optional[MBrainLifecycleState] = None
+    previous_state: MBrainLifecycleState | None = None
 
     # Metrics and tracking
     metrics: MBrainLifecycleMetrics = field(default_factory=MBrainLifecycleMetrics)
 
     # Runtime information
     executor_instance: Any = None  # MBrainExecutor instance when active
-    last_execution_result: Optional[dict[str, Any]] = None
-    last_error: Optional[str] = None
+    last_execution_result: dict[str, Any] | None = None
+    last_error: str | None = None
 
     # Resource management
     priority: int = 1  # Higher numbers = higher priority for executor allocation
@@ -173,7 +173,7 @@ class MBrainLifecycleContext:
     def update_state(
         self,
         new_state: MBrainLifecycleState,
-        event: Optional[MBrainLifecycleEvent] = None,
+        event: MBrainLifecycleEvent | None = None,
     ) -> None:
         """Update the lifecycle state and track the transition."""
         self.previous_state = self.current_state
@@ -252,7 +252,7 @@ class MBrainLifecycleManager:
         agent_email: str,
         agent_home_path: str,
         priority: int = 1,
-        resource_requirements: Optional[dict[str, Any]] = None,
+        resource_requirements: dict[str, Any] | None = None,
     ) -> MBrainLifecycleContext:
         """Create a new M-Brain agent lifecycle context.
 
@@ -469,7 +469,7 @@ class MBrainLifecycleManager:
 
         logger.info(f"M-Brain agent {agent_id} has been destroyed")
 
-    def get_agent_context(self, agent_id: str) -> Optional[MBrainLifecycleContext]:
+    def get_agent_context(self, agent_id: str) -> MBrainLifecycleContext | None:
         """Get the lifecycle context for an agent.
 
         Args:
@@ -481,7 +481,7 @@ class MBrainLifecycleManager:
         return self._contexts.get(agent_id)
 
     def list_agents(
-        self, state_filter: Optional[MBrainLifecycleState] = None
+        self, state_filter: MBrainLifecycleState | None = None
     ) -> list[MBrainLifecycleContext]:
         """List all agents, optionally filtered by state.
 
@@ -534,7 +534,7 @@ class MBrainLifecycleManager:
 
 
 # Global lifecycle manager instance
-_lifecycle_manager: Optional[MBrainLifecycleManager] = None
+_lifecycle_manager: MBrainLifecycleManager | None = None
 
 
 def get_lifecycle_manager() -> MBrainLifecycleManager:
@@ -551,7 +551,7 @@ async def create_mbrain_agent(
     agent_email: str,
     agent_home_path: str,
     priority: int = 1,
-    resource_requirements: Optional[dict[str, Any]] = None,
+    resource_requirements: dict[str, Any] | None = None,
 ) -> MBrainLifecycleContext:
     """Convenience function to create an M-Brain agent."""
     manager = get_lifecycle_manager()

@@ -563,6 +563,7 @@ class Mind_SwarmServer:
                         owner_id="system",
                         display_name="System",
                         description="System subspace for system agents",
+                        mayor_config=None,
                     )
                     await self.subspace_service.create_subspace(system_subspace)
                     logger.info("System subspace created successfully")

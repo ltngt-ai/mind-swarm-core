@@ -25,10 +25,9 @@ def temp_runtime_dir(tmp_path: Path) -> Generator[Path, None, None]:
     runtime_dir.mkdir()
 
     # Create basic structure
-    (runtime_dir / "agents").mkdir()
-    (runtime_dir / "tools").mkdir()
+    (runtime_dir / "agent_types").mkdir()
+    (runtime_dir / "mbrain_modules").mkdir()
     (runtime_dir / "knowledge").mkdir()
-    (runtime_dir / "templates").mkdir()
     (runtime_dir / "configs").mkdir()
 
     yield runtime_dir

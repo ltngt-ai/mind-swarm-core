@@ -259,7 +259,7 @@ The agent manages its own persistent state.
         if not subspace:
             raise NotFoundError(f"Subspace '{subspace_name}' not found")
 
-        return subspace  # type: ignore[return-value]
+        return subspace  # type: ignore[no-any-return]
 
     async def update_subspace(
         self, subspace_name: str, update_model: SubspaceUpdate

@@ -569,11 +569,11 @@ class MBrainExecutor:
 
                         # Try to infer type from annotation
                         if param.annotation != inspect.Parameter.empty:
-                            if param.annotation == int:
+                            if param.annotation is int:
                                 param_type = "integer"
-                            elif param.annotation == bool:
+                            elif param.annotation is bool:
                                 param_type = "boolean"
-                            elif param.annotation == float:
+                            elif param.annotation is float:
                                 param_type = "number"
 
                         properties[param_name] = {

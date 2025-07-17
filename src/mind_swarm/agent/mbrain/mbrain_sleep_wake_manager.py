@@ -7,7 +7,7 @@ idle timeout handling.
 
 import asyncio
 from datetime import datetime, timedelta
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -44,11 +44,11 @@ class MBrainSleepWakeManager:
         # Tracking
         self._active_wakes: set[str] = set()
         self._last_activity: dict[str, datetime] = {}
-        self._cleanup_task: Optional[asyncio.Task] = None
+        self._cleanup_task: asyncio.Task | None = None
         self._running = False
 
         # Mail integration
-        self._mail_wake_handler: Optional[Any] = None
+        self._mail_wake_handler: Any | None = None
 
     async def start(self) -> None:
         """Start the sleep/wake management system."""
@@ -134,7 +134,7 @@ class MBrainSleepWakeManager:
         self,
         context: MBrainLifecycleContext,
         reason: str,
-        timeout_seconds: Optional[float] = 300.0,
+        timeout_seconds: float | None = 300.0,
     ) -> bool:
         """Wake an M-Brain agent and execute it.
 
@@ -235,7 +235,7 @@ class MBrainSleepWakeManager:
             return False
 
     async def manually_wake_agent(
-        self, agent_id: str, timeout_seconds: Optional[float] = 300.0
+        self, agent_id: str, timeout_seconds: float | None = 300.0
     ) -> bool:
         """Manually wake an M-Brain agent.
 
@@ -408,7 +408,7 @@ class MBrainSleepWakeManager:
 
 
 # Global instance
-_sleep_wake_manager: Optional[MBrainSleepWakeManager] = None
+_sleep_wake_manager: MBrainSleepWakeManager | None = None
 
 
 def get_sleep_wake_manager() -> MBrainSleepWakeManager:
@@ -470,7 +470,7 @@ async def wake_mbrain_by_email(email_address: str) -> bool:
 
 
 async def manually_wake_mbrain(
-    agent_id: str, timeout_seconds: Optional[float] = 300.0
+    agent_id: str, timeout_seconds: float | None = 300.0
 ) -> bool:
     """Manually wake an M-Brain agent.
 

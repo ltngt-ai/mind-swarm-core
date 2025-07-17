@@ -206,39 +206,15 @@ class ComponentValidator:
         self, agent_data: dict[str, Any], errors: list[str], warnings: list[str]
     ) -> None:
         """Perform agent-specific validation."""
-        # For agent_types, check that all fields can be loaded into AgentTypeInfo
-        # This helps catch schema/dataclass mismatches
+        # M-brain agents have their own configuration structure
+        # Just do basic validation here
 
-        from mind_swarm.agent.registry import AgentTypeInfo
+        # Check for required fields
+        if "agent_type" not in agent_data:
+            errors.append("Missing required field 'agent_type'")
 
-        # Get all field names from AgentTypeInfo
-        agent_type_fields = {
-            field.name for field in AgentTypeInfo.__dataclass_fields__.values()
-        }
-
-        # Add special fields that are allowed in YAML but not in dataclass
-        allowed_extra_fields = {
-            "_source_path",
-            "_component_type",
-            "template_vars",
-            "deny_tags",
-            "name",
-            "knowledge_packs",
-            "wake_interval",
-            "priority",
-            "protected",
-        }
-        all_allowed_fields = agent_type_fields | allowed_extra_fields
-
-        # Check for unknown fields
-        for field in agent_data.keys():
-            if field not in all_allowed_fields:
-                errors.append(
-                    f"Unknown field '{field}' - not defined in AgentTypeInfo dataclass. "
-                    f"If this is a new field, update both AgentTypeInfo and the schema."
-                )
-                logger.error(f"Unknown field in agent type: {field}")
-                logger.error(f"Allowed fields: {sorted(all_allowed_fields)}")
+        if "description" not in agent_data:
+            errors.append("Missing required field 'description'")
 
     def _validate_tool(
         self, tool_data: dict[str, Any], errors: list[str], warnings: list[str]

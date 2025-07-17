@@ -5,7 +5,7 @@ with the existing agent system and services.
 """
 
 import asyncio
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 
@@ -33,7 +33,7 @@ async def create_and_setup_mbrain(
     agent_config: dict[str, Any],
     mbrain_config: MBrainConfig,
     agent_home_path: str,
-    mail_content: Optional[dict[str, Any]] = None,
+    mail_content: dict[str, Any] | None = None,
     priority: int = 1,
 ) -> MBrainLifecycleContext:
     """Create and fully set up an M-Brain agent with lifecycle management.
@@ -97,8 +97,8 @@ async def create_and_setup_mbrain(
 
 async def wake_and_execute_mbrain(
     agent_id: str,
-    executor_instance: Optional[MBrainExecutor] = None,
-    timeout_seconds: Optional[float] = None,
+    executor_instance: MBrainExecutor | None = None,
+    timeout_seconds: float | None = None,
 ) -> dict[str, Any]:
     """Wake an M-Brain agent and execute it with optional timeout.
 
@@ -330,7 +330,7 @@ async def resume_mbrain_with_executor(
         return False
 
 
-def get_mbrain_status(agent_id: str) -> Optional[dict[str, Any]]:
+def get_mbrain_status(agent_id: str) -> dict[str, Any] | None:
     """Get detailed status information for an M-Brain agent.
 
     Args:
@@ -362,7 +362,7 @@ def get_mbrain_status(agent_id: str) -> Optional[dict[str, Any]]:
 
 
 def list_mbrain_agents_by_state(
-    state: Optional[MBrainLifecycleState] = None,
+    state: MBrainLifecycleState | None = None,
 ) -> list[dict[str, Any]]:
     """List all M-Brain agents, optionally filtered by state.
 

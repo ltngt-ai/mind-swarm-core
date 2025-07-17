@@ -1,7 +1,8 @@
 """Tests for M-brain registry functionality."""
 
 from pathlib import Path
-from mind_swarm.agent.mbrain.mbrain_registry import MBrainRegistry, MBrainConfig
+
+from mind_swarm.agent.mbrain.mbrain_registry import MBrainConfig, MBrainRegistry
 
 
 class TestMBrainRegistry:

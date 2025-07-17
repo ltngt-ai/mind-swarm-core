@@ -59,7 +59,7 @@ class StoredSession:
         session = Session(
             user_id=self.user_id,
             username=self.username,
-            current_project_id=self.current_project_id,
+            current_subspace_id=self.current_project_id,
             last_activity=datetime.fromisoformat(
                 self.last_activity.replace("Z", "+00:00")
             ),

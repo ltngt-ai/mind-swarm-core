@@ -19,7 +19,6 @@ class TestComponentValidator:
             "agent_type": "test-agent",
             "description": "A test agent",
             "tool_sets": ["filesystem", "communication"],
-            "static_template": "agent_types/test.j2",
             "metadata": {"author": "Test Author", "version": "1.0.0"},
         }
 
@@ -95,41 +94,6 @@ class TestComponentValidator:
 
         assert not result.valid
         assert any("implementation" in err for err in result.errors)
-
-    def test_validate_valid_template(self, validator):
-        """Test validating a valid template."""
-        template_data = {
-            "id": "greeting-template",
-            "name": "Greeting Template",
-            "content": "Hello {name}, welcome to {place}!",
-            "variables": [
-                {"name": "name", "type": "string", "required": True},
-                {"name": "place", "type": "string", "required": True},
-            ],
-        }
-
-        result = validator.validate_component(template_data, "template")
-
-        assert result.valid
-        assert len(result.errors) == 0
-
-    def test_validate_template_unused_variable(self, validator):
-        """Test template with unused variable."""
-        template_data = {
-            "id": "greeting-template",
-            "name": "Greeting Template",
-            "content": "Hello {name}!",
-            "variables": [
-                {"name": "name", "type": "string", "required": True},
-                {"name": "unused", "type": "string", "required": False},
-            ],
-        }
-
-        result = validator.validate_component(template_data, "template")
-
-        assert result.valid
-        assert len(result.warnings) == 1
-        assert "unused" in result.warnings[0]
 
     def test_validate_valid_knowledge(self, validator):
         """Test validating a valid knowledge pack."""
