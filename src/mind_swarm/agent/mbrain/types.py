@@ -126,7 +126,7 @@ class SharedStaticMemory(TypedDict, total=False):
 
     # Agent identity
     agent_id: str
-    project_id: str
+    subspace_name: str
     agent_email: str
     mbrain_type: str
 

@@ -142,7 +142,7 @@ class MBrainExecutor:
 
     async def setup(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str,
         agent_config: dict[str, Any],
@@ -151,7 +151,7 @@ class MBrainExecutor:
         """Set up the M-brain executor.
 
         Args:
-            project_id: Project identifier
+            subspace_name: Subspace identifier
             agent_id: Agent identifier
             agent_email: Agent email address
             agent_config: Agent configuration
@@ -159,12 +159,12 @@ class MBrainExecutor:
         """
         # Initialize core components
         await self._initialize_state(agent_config, agent_email)
-        await self._initialize_logging(project_id, agent_id, agent_email)
+        await self._initialize_logging(subspace_name, agent_id, agent_email)
         self._initialize_communication_channel()
 
         # Set up memory and ROM
         await self._initialize_memory_system()
-        await self._setup_shared_rom(project_id, agent_id, agent_email, agent_config)
+        await self._setup_shared_rom(subspace_name, agent_id, agent_email, agent_config)
 
         # Configure AI provider
         await self._configure_ai_provider(agent_config)
@@ -195,13 +195,13 @@ class MBrainExecutor:
         )
 
     async def _initialize_logging(
-        self, project_id: str, agent_id: str, agent_email: str
+        self, subspace_name: str, agent_id: str, agent_email: str
     ) -> None:
         """Initialize logging components."""
         logs_to = self.mbrain_config.metadata.get("logs_to", "mbrain_agents")
         hierarchical_logger = create_mbrain_hierarchical_logger(
+            subspace_name=subspace_name,
             agent_id=agent_id,
-            project_id=project_id,
             agent_email=agent_email,
             agent_type=self.mbrain_config.id,
             logs_to=logs_to,
@@ -232,7 +232,7 @@ class MBrainExecutor:
 
     async def _setup_shared_rom(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str,
         agent_config: dict[str, Any],
@@ -241,7 +241,7 @@ class MBrainExecutor:
         # Set up shared ROM with complete identity and configuration
         shared_rom: SharedStaticMemory = {
             "agent_id": agent_id,
-            "project_id": project_id,
+            "subspace_name": subspace_name,
             "agent_email": agent_email,
             "mbrain_type": self.mbrain_config.id,
             "role": agent_config.get("role", "AI Assistant"),

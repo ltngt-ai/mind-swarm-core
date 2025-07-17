@@ -18,17 +18,19 @@ logger = get_logger(__name__)
 class MBrainNarrativeLogger:
     """Narrative logger specifically for M-brain agents."""
 
-    def __init__(self, agent_id: str, project_id: str, logs_to: str = "mbrain_agents"):
+    def __init__(
+        self, agent_id: str, subspace_name: str, logs_to: str = "mbrain_agents"
+    ):
         """
         Initialize M-brain narrative logger.
 
         Args:
             agent_id: The M-brain agent ID
-            project_id: Project ID the agent belongs to
+            subspace_name: Subspace name the agent belongs to
             logs_to: Subdirectory under logs/agents/ for this agent type
         """
         self.agent_id = agent_id
-        self.project_id = project_id
+        self.subspace_name = subspace_name
         self.logs_to = logs_to
 
         # Module context tracking for LLM calls (used by enhanced logger)
@@ -69,7 +71,7 @@ class MBrainNarrativeLogger:
 ════════════════════════════════════════════════════════════
    🧠 M-BRAIN AGENT NARRATIVE LOG
    Agent ID: {self.agent_id}
-   Project: {self.project_id}
+   Subspace: {self.subspace_name}
    Started: {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
 ════════════════════════════════════════════════════════════
 

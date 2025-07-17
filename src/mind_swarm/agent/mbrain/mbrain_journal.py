@@ -99,10 +99,10 @@ class MBrainJournal:
     """Structured journal for M-brain execution."""
 
     def __init__(
-        self, project_id: str, agent_id: str, journal_dir: Path | None = None
+        self, subspace_name: str, agent_id: str, journal_dir: Path | None = None
     ) -> None:
         """Initialize the journal."""
-        self.project_id = project_id
+        self.subspace_name = subspace_name
         self.agent_id = agent_id
         self.entries: list[JournalEntry] = []
 
@@ -117,7 +117,7 @@ class MBrainJournal:
         # Create session file
         self.session_id = datetime.now().strftime("%Y%m%d_%H%M%S")
         self.journal_file = (
-            self.journal_dir / f"{project_id}_{agent_id}_{self.session_id}.journal"
+            self.journal_dir / f"{subspace_name}_{agent_id}_{self.session_id}.journal"
         )
 
         logger.info(f"M-Brain journal initialized: {self.journal_file}")

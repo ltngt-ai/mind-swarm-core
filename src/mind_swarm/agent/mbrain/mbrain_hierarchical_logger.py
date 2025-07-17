@@ -20,7 +20,7 @@ class MBrainHierarchicalLogger:
 
     def __init__(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str = "",
         agent_type: str = "",
@@ -29,12 +29,12 @@ class MBrainHierarchicalLogger:
         """Initialize both loggers."""
         # Keep narrative logger for backwards compatibility
         self.narrative_logger = MBrainNarrativeLoggerEnhanced(
-            agent_id=agent_id, project_id=project_id, logs_to=logs_to
+            agent_id=agent_id, subspace_name=subspace_name, logs_to=logs_to
         )
 
         # Create hierarchical journal
         self.journal = HierarchicalJournal(
-            project_id=project_id,
+            subspace_name=subspace_name,
             agent_id=agent_id,
             agent_email=agent_email,
             agent_type=agent_type,
@@ -327,7 +327,7 @@ class MBrainHierarchicalLogger:
 
 
 def create_mbrain_hierarchical_logger(
-    project_id: str,
+    subspace_name: str,
     agent_id: str,
     agent_email: str = "",
     agent_type: str = "",
@@ -335,7 +335,7 @@ def create_mbrain_hierarchical_logger(
 ) -> MBrainHierarchicalLogger:
     """Factory function to create a hierarchical logger."""
     return MBrainHierarchicalLogger(
-        project_id=project_id,
+        subspace_name=subspace_name,
         agent_id=agent_id,
         agent_email=agent_email,
         agent_type=agent_type,

@@ -6,6 +6,7 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 """
 
 import asyncio
+import warnings
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -194,7 +195,7 @@ class AgentManager:
         """Resolve an email address to its session.
 
         Args:
-            email_address: Email like 'agent-51@project.local.mind-swarm.ai'
+            email_address: Email like 'agent-51@project.server.mind-swarm.ai'
 
         Returns:
             AgentSession if found, None otherwise
@@ -239,7 +240,17 @@ class AgentManager:
         instance_id: str | None = None,
         template_vars: dict[str, Any] | None = None,
     ) -> AgentSession:
-        """Create a new agent with specified configuration."""
+        """Create a new agent with specified configuration.
+
+        DEPRECATED: This method is deprecated and will be removed in a future version.
+        Projects are being replaced by subspaces. Use create_mbrain_in_subspace() instead.
+        """
+        warnings.warn(
+            "create_agent() is deprecated and will be removed in a future version. "
+            "Projects are being replaced by subspaces. Use create_mbrain_in_subspace() instead.",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         # Validate and get agent_id
         agent_id = validate_agent_creation_params(
@@ -257,8 +268,9 @@ class AgentManager:
         # Check M-brain registry first
         mbrain_config = self.mbrain_registry.get_config(agent_type)
         if mbrain_config:
+            # For backward compatibility, use project_id as subspace_name
             return await self._create_mbrain_agent(
-                project_id=project_id,
+                subspace_name=project_id,
                 agent_id=agent_id,
                 mbrain_config=mbrain_config,
                 template_vars=template_vars,
@@ -350,7 +362,7 @@ class AgentManager:
 
     async def _create_mbrain_agent(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         mbrain_config: Any,  # MBrainConfig
         template_vars: dict[str, Any] | None = None,
@@ -370,9 +382,9 @@ class AgentManager:
 
         # Setup the executor (initializes state, journal, channel, brains)
         await executor.setup(
-            project_id=project_id,
+            subspace_name=subspace_name,
             agent_id=agent_id,
-            agent_email=make_email_address(agent_id, project_id),
+            agent_email=make_email_address(agent_id, subspace_name),
             agent_config={
                 "model_name": mbrain_config.default_ai_config.get("model"),
                 "context_length": mbrain_config.default_ai_config.get(
@@ -389,7 +401,7 @@ class AgentManager:
         # Create a minimal session for registry tracking
         # M-brain agents don't use traditional Agent class
         metadata = {
-            "email": make_email_address(agent_id, project_id),
+            "email": make_email_address(agent_id, subspace_name),
             "agent_type": mbrain_config.id,
             "is_mbrain": True,
             "instance_id": instance_id or agent_id,
@@ -402,17 +414,17 @@ class AgentManager:
         from mind_swarm.agent.memory.agent_context import AgentContext
 
         # Create minimal placeholder objects
-        placeholder_context = AgentContext(agent_id=agent_id, project_id=project_id)
+        placeholder_context = AgentContext(agent_id=agent_id, project_id=subspace_name)
         placeholder_ai_loop = AILoop(
             config={},
             ai_service=None,  # M-brain doesn't use traditional AI service
-            agent_context={"agent_id": agent_id, "project_id": project_id},
+            agent_context={"agent_id": agent_id, "project_id": subspace_name},
         )
 
         session = AgentSession(
             agent_id=agent_id,
             agent_type=mbrain_config.id,
-            project_id=project_id,
+            project_id=subspace_name,
             agent=executor,  # type: ignore # TODO: Refactor AgentSession to support M-brain agents
             ai_loop=placeholder_ai_loop,
             context=placeholder_context,
@@ -421,17 +433,17 @@ class AgentManager:
             enhancement=None,
         )
 
-        # Register in project sessions
-        if project_id not in self.sessions:
-            self.sessions[project_id] = {}
-        self.sessions[project_id][agent_id] = session
+        # Register in subspace sessions (using subspace_name as key)
+        if subspace_name not in self.sessions:
+            self.sessions[subspace_name] = {}
+        self.sessions[subspace_name][agent_id] = session
 
         # Register mailbox
         mailbox = get_mailbox()
         mailbox.register_mailbox(
             email_address=metadata["email"],
             agent_id=agent_id,
-            project_id=project_id,
+            project_id=subspace_name,  # Using subspace_name as project_id for now
             metadata={
                 "agent_type": mbrain_config.id,
                 "is_mbrain": True,
@@ -440,10 +452,53 @@ class AgentManager:
         )
 
         logger.info(
-            f"Created M-brain agent {agent_id} of type {mbrain_config.id} in project {project_id}"
+            f"Created M-brain agent {agent_id} of type {mbrain_config.id} in subspace {subspace_name}"
         )
 
         return session
+
+    async def create_mbrain_in_subspace(
+        self,
+        subspace_name: str,
+        agent_id: str,
+        mbrain_type: str,
+        template_vars: dict[str, Any] | None = None,
+        instance_id: str | None = None,
+    ) -> AgentSession:
+        """Create a new M-brain agent in a subspace.
+
+        This is the new preferred method for creating agents.
+
+        Args:
+            subspace_name: Name of the subspace
+            agent_id: Unique agent identifier
+            mbrain_type: Type of M-brain agent to create
+            template_vars: Optional template variables
+            instance_id: Optional instance identifier
+
+        Returns:
+            AgentSession for the created agent
+        """
+        # Check if agent already exists in subspace
+        email = make_email_address(agent_id, subspace_name)
+        if self._resolve_agent_session(email):
+            raise ValueError(
+                f"Agent {agent_id} already exists in subspace {subspace_name}"
+            )
+
+        # Get M-brain config
+        mbrain_config = self.mbrain_registry.get_config(mbrain_type)
+        if not mbrain_config:
+            raise ValueError(f"Unknown M-brain type: {mbrain_type}")
+
+        # Create the M-brain agent
+        return await self._create_mbrain_agent(
+            subspace_name=subspace_name,
+            agent_id=agent_id,
+            mbrain_config=mbrain_config,
+            template_vars=template_vars,
+            instance_id=instance_id,
+        )
 
     async def stop_agent(self, agent_identifier: str) -> None:
         """Stop an agent by email address or agent_id@project_id."""

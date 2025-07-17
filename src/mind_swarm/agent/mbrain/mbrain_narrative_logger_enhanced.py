@@ -17,8 +17,10 @@ from .mbrain_narrative_logger import MBrainNarrativeLogger
 class MBrainNarrativeLoggerEnhanced(MBrainNarrativeLogger):
     """Enhanced narrative logger with state tracking and intelligent filtering."""
 
-    def __init__(self, agent_id: str, project_id: str, logs_to: str = "mbrain_agents"):
-        super().__init__(agent_id, project_id, logs_to)
+    def __init__(
+        self, agent_id: str, subspace_name: str, logs_to: str = "mbrain_agents"
+    ):
+        super().__init__(agent_id, subspace_name, logs_to)
 
         # State tracking for reducing repetition
         self.seen_tools: set[str] = set()

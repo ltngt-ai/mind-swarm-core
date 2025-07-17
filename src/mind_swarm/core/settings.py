@@ -38,6 +38,16 @@ class MindSwarmSettings(BaseSettings):
         default="../mind-swarm-runtime", description="Path to runtime directory"
     )
     data_dir: str = Field(default="~/.mind-swarm/data", description="Data directory")
+    subspaces_dir: str = Field(
+        default="~/.mind-swarm/subspaces",
+        description="Base directory for all subspaces",
+    )
+
+    # Domain Configuration
+    mindswarm_domain: str = Field(
+        default="local.mind-swarm.ai",
+        description="Mind-Swarm domain for agent email addresses",
+    )
 
     # Feature Flags
     enable_hot_reload: bool = Field(default=True, description="Enable hot reload")

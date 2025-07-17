@@ -20,7 +20,7 @@ from mind_swarm.communication.mailbox import (
     make_email_address,
 )
 from mind_swarm.core.logging import get_logger
-from mind_swarm.utils.constants import CONTEXT_MANAGER_EMAIL
+from mind_swarm.utils.constants import get_context_manager_email
 
 logger = get_logger(__name__)
 
@@ -319,7 +319,7 @@ async def resume_agent(
 
     # Send resume notification mail to the agent
     resume_mail = Mail(
-        from_address=CONTEXT_MANAGER_EMAIL,
+        from_address=get_context_manager_email(),
         to_address=make_email_address(session.agent_id, session.project_id),
         subject="Context Management Complete",
         body=f"Your context has been optimized during the pause. Reason for pause: {pause_reason}. You may now continue with your tasks.",
@@ -797,7 +797,7 @@ async def check_context_policy(session: AgentSession) -> None:
 
                     mail = Mail(
                         from_address=agent_email,
-                        to_address=CONTEXT_MANAGER_EMAIL,
+                        to_address=get_context_manager_email(),
                         subject="Context compaction needed",
                         body=f"Agent {session.agent_id} is at {size_info.usage_percentage:.1f}% context capacity ({size_info.estimated_tokens}/{size_info.model_context_limit} tokens). Please compact the context.",
                         metadata={

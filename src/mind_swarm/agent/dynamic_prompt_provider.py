@@ -153,7 +153,7 @@ class TagBasedDynamicPromptProvider:
         Extract role from council member email format.
 
         Args:
-            email: Email in format like "project_speaker_123@project.local.mind-swarm.ai"
+            email: Email in format like "project_speaker_123@project.server.mind-swarm.ai"
 
         Returns:
             Role name like "Speaker" or "Unknown" if parsing fails

@@ -210,7 +210,7 @@ class AgentSession:
     """Represents an entire agent session."""
 
     agent_id: str
-    project_id: str
+    subspace_name: str
     agent_email: str
     agent_type: str
     start_time: datetime = field(default_factory=datetime.now)
@@ -238,7 +238,7 @@ class AgentSession:
         """Convert to dict with specified detail level for executions."""
         return {
             "agent_id": self.agent_id,
-            "project_id": self.project_id,
+            "subspace_name": self.subspace_name,
             "agent_email": self.agent_email,
             "agent_type": self.agent_type,
             "start_time": self.start_time.isoformat(),
@@ -265,7 +265,7 @@ class HierarchicalJournal:
 
     def __init__(
         self,
-        project_id: str,
+        subspace_name: str,
         agent_id: str,
         agent_email: str = "",
         agent_type: str = "",
@@ -274,7 +274,7 @@ class HierarchicalJournal:
         """Initialize the journal."""
         self.session = AgentSession(
             agent_id=agent_id,
-            project_id=project_id,
+            subspace_name=subspace_name,
             agent_email=agent_email,
             agent_type=agent_type,
         )
@@ -291,7 +291,7 @@ class HierarchicalJournal:
             :-3
         ]  # Include milliseconds
         self.journal_file = (
-            self.journal_dir / f"{project_id}_{agent_id}_{self.session_id}.journal"
+            self.journal_dir / f"{subspace_name}_{agent_id}_{self.session_id}.journal"
         )
 
         # Track current execution stack for nested modules
