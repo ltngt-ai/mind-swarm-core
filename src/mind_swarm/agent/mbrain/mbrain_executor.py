@@ -199,12 +199,16 @@ class MBrainExecutor:
     ) -> None:
         """Initialize logging components."""
         logs_to = self.mbrain_config.metadata.get("logs_to", "mbrain_agents")
+        # Get agent home path for persistent logging
+        agent_home_path = await self._get_agent_home_path(subspace_name, agent_id)
+
         hierarchical_logger = create_mbrain_hierarchical_logger(
             subspace_name=subspace_name,
             agent_id=agent_id,
             agent_email=agent_email,
             agent_type=self.mbrain_config.id,
             logs_to=logs_to,
+            agent_home_path=agent_home_path,
         )
         self.narrative_logger = hierarchical_logger
 
@@ -213,6 +217,39 @@ class MBrainExecutor:
 
         # Use the journal from the hierarchical logger to ensure consistency
         self.journal = hierarchical_logger.journal
+
+    async def _get_agent_home_path(
+        self, subspace_name: str, agent_id: str
+    ) -> str | None:
+        """Get the agent's home directory path for persistent storage."""
+        try:
+            from pathlib import Path
+
+            from mind_swarm.core.settings import get_settings
+            from mind_swarm.services.service_registry import get_service_registry
+            from mind_swarm.services.subspace_service import SubspaceService
+            from mind_swarm.storage.service import StorageService
+
+            # Get storage service and create subspace service
+            registry = get_service_registry()
+            storage_service = registry.get(StorageService)
+            if not storage_service:
+                logger.warning("No storage service available for agent home path")
+                return None
+
+            settings = get_settings()
+            subspaces_path = Path(settings.subspaces_dir).expanduser()
+            subspace_service = SubspaceService(storage_service, subspaces_path)
+
+            # Get agent home path
+            agent_home_path = await subspace_service.get_agent_home_path(
+                subspace_name, agent_id
+            )
+            return str(agent_home_path)
+
+        except Exception as e:
+            logger.warning(f"Failed to get agent home path for {agent_id}: {e}")
+            return None
 
     def _initialize_communication_channel(self) -> None:
         """Initialize brain communication channel."""

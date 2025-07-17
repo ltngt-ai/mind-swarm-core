@@ -19,7 +19,11 @@ class MBrainNarrativeLogger:
     """Narrative logger specifically for M-brain agents."""
 
     def __init__(
-        self, agent_id: str, subspace_name: str, logs_to: str = "mbrain_agents"
+        self,
+        agent_id: str,
+        subspace_name: str,
+        logs_to: str = "mbrain_agents",
+        agent_home_path: str | None = None,
     ):
         """
         Initialize M-brain narrative logger.
@@ -37,14 +41,20 @@ class MBrainNarrativeLogger:
         self._current_module_context: str | None = None
 
         # Determine log directory
-        server_port = os.environ.get("MIND_SWARM_PORT", "8000")
-        if server_port != "8000":
-            base_log_dir = Path(os.getcwd()) / "logs" / f"agents_port{server_port}"
+        if agent_home_path:
+            # Use agent home directory for persistent storage
+            self.log_dir = Path(agent_home_path) / "logs"
         else:
-            base_log_dir = Path(os.getcwd()) / "logs" / "agents"
+            # Fallback to global logs directory
+            server_port = os.environ.get("MIND_SWARM_PORT", "8000")
+            if server_port != "8000":
+                base_log_dir = Path(os.getcwd()) / "logs" / f"agents_port{server_port}"
+            else:
+                base_log_dir = Path(os.getcwd()) / "logs" / "agents"
 
-        # Create subdirectory for this agent type
-        self.log_dir = base_log_dir / logs_to
+            # Create subdirectory for this agent type
+            self.log_dir = base_log_dir / logs_to
+
         self.log_dir.mkdir(parents=True, exist_ok=True)
 
         # Create log file with timestamp

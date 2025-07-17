@@ -25,11 +25,15 @@ class MBrainHierarchicalLogger:
         agent_email: str = "",
         agent_type: str = "",
         logs_to: str = "mbrain_agents",
+        agent_home_path: str | None = None,
     ):
         """Initialize both loggers."""
         # Keep narrative logger for backwards compatibility
         self.narrative_logger = MBrainNarrativeLoggerEnhanced(
-            agent_id=agent_id, subspace_name=subspace_name, logs_to=logs_to
+            agent_id=agent_id,
+            subspace_name=subspace_name,
+            logs_to=logs_to,
+            agent_home_path=agent_home_path,
         )
 
         # Create hierarchical journal
@@ -38,6 +42,7 @@ class MBrainHierarchicalLogger:
             agent_id=agent_id,
             agent_email=agent_email,
             agent_type=agent_type,
+            agent_home_path=agent_home_path,
         )
 
         # Buffer for collecting module data
@@ -331,6 +336,7 @@ def create_mbrain_hierarchical_logger(
     agent_id: str,
     agent_email: str = "",
     agent_type: str = "",
+    agent_home_path: str | None = None,
     **kwargs: Any,
 ) -> MBrainHierarchicalLogger:
     """Factory function to create a hierarchical logger."""
@@ -339,5 +345,6 @@ def create_mbrain_hierarchical_logger(
         agent_id=agent_id,
         agent_email=agent_email,
         agent_type=agent_type,
+        agent_home_path=agent_home_path,
         **kwargs,
     )

@@ -270,6 +270,7 @@ class HierarchicalJournal:
         agent_email: str = "",
         agent_type: str = "",
         journal_dir: Path | None = None,
+        agent_home_path: str | None = None,
     ):
         """Initialize the journal."""
         self.session = AgentSession(
@@ -282,7 +283,11 @@ class HierarchicalJournal:
         # Set journal directory
         if journal_dir:
             self.journal_dir = journal_dir
+        elif agent_home_path:
+            # Use agent home directory for persistent storage
+            self.journal_dir = Path(agent_home_path) / "journals"
         else:
+            # Fallback to global journals directory
             self.journal_dir = Path.home() / ".mind-swarm" / "journals"
         self.journal_dir.mkdir(parents=True, exist_ok=True)
 

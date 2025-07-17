@@ -101,6 +101,62 @@ This is a Mind-Swarm subspace directory. Do not modify the structure manually.
 
         return work_path, home_path
 
+    def _create_agent_home_structure(self, agent_home: Path) -> None:
+        """
+        Create the full agent home directory structure for M-Brain persistence.
+
+        Args:
+            agent_home: Path to the agent's home directory
+        """
+        # Create main agent home directory
+        agent_home.mkdir(parents=True, exist_ok=True)
+
+        # Create subdirectories for M-Brain persistence
+        memory_dir = agent_home / "memory"
+        logs_dir = agent_home / "logs"
+        journals_dir = agent_home / "journals"
+
+        memory_dir.mkdir(exist_ok=True)
+        logs_dir.mkdir(exist_ok=True)
+        journals_dir.mkdir(exist_ok=True)
+
+        # Create initial config file if it doesn't exist
+        config_file = agent_home / "config.json"
+        if not config_file.exists():
+            initial_config = {
+                "created_at": datetime.utcnow().isoformat(),
+                "agent_type": "mbrain",
+                "version": "1.0",
+                "directories": {
+                    "memory": str(memory_dir),
+                    "logs": str(logs_dir),
+                    "journals": str(journals_dir),
+                },
+            }
+            config_file.write_text(json.dumps(initial_config, indent=2))
+
+        # Create README for agent home
+        readme_file = agent_home / "README.md"
+        if not readme_file.exists():
+            readme_content = """# M-Brain Agent Home Directory
+
+This directory contains all persistent data for this M-Brain agent.
+
+## Directory Structure
+- `memory/` - Agent memory storage (hierarchical memory, ROM, working memory)
+- `logs/` - Agent-specific logs (narrative, debug logs)
+- `journals/` - Agent journals and state history
+- `state.json` - Current agent state for sleep/wake cycles (created when needed)
+- `config.json` - Agent configuration and metadata
+
+## Important
+Do not manually edit files in this directory unless you know what you're doing.
+The agent manages its own persistent state.
+"""
+            readme_file.write_text(readme_content)
+
+        logger.debug(f"Created agent home structure at {agent_home}")
+
     async def create_subspace(
         self, create_model: SubspaceCreate, creator_agent_id: str | None = None
     ) -> Subspace:
@@ -328,9 +384,9 @@ This is a Mind-Swarm subspace directory. Do not modify the structure manually.
         if is_mayor:
             subspace.mayor_agent_id = agent_id
 
-        # Create agent home directory
+        # Create agent home directory with full structure
         agent_home = subspace.home_path / agent_id
-        agent_home.mkdir(exist_ok=True)
+        self._create_agent_home_structure(agent_home)
 
         # Update subspace
         subspace.updated_at = datetime.utcnow()
