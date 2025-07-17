@@ -91,7 +91,7 @@ class TestEmailValidation:
         domain = get_test_domain()
         valid_emails = [
             f"agent-1@project.{domain}",
-            f"ui-agent@ui_agents.{domain}",
+            f"user-agent@system.{domain}",
             f"test123@test_project.{domain}",
             f"a@b.{domain}",
         ]
@@ -126,9 +126,9 @@ class TestEmailValidation:
         assert agent_id == "agent-51"
         assert project_id == "test_project"
 
-        agent_id, project_id = parse_email_address(f"ui-agent@ui_agents.{domain}")
-        assert agent_id == "ui-agent"
-        assert project_id == "ui_agents"
+        agent_id, project_id = parse_email_address(f"user-agent@system.{domain}")
+        assert agent_id == "user-agent"
+        assert project_id == "system"
 
     def test_make_email_address(self):
         """Test creating email addresses."""

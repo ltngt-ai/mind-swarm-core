@@ -12,15 +12,8 @@ from typing import Any
 
 from mind_swarm.agent import AgentSession, AgentState
 from mind_swarm.ai_models.model_capabilities import has_quirk
-from mind_swarm.communication.mail_result import MailSuccess
-from mind_swarm.communication.mailbox import (
-    Mail,
-    MessagePriority,
-    get_mailbox,
-    make_email_address,
-)
+from mind_swarm.communication.mailbox import get_mailbox, make_email_address
 from mind_swarm.core.logging import get_logger
-from mind_swarm.utils.constants import get_context_manager_email
 
 logger = get_logger(__name__)
 
@@ -317,23 +310,8 @@ async def resume_agent(
             },
         )
 
-    # Send resume notification mail to the agent
-    resume_mail = Mail(
-        from_address=get_context_manager_email(),
-        to_address=make_email_address(session.agent_id, session.project_id),
-        subject="Context Management Complete",
-        body=f"Your context has been optimized during the pause. Reason for pause: {pause_reason}. You may now continue with your tasks.",
-        priority=MessagePriority.NORMAL,
-    )
-    mailbox = get_mailbox()
-    result = mailbox.send_mail(resume_mail)
-
-    if isinstance(result, MailSuccess):
-        logger.info(f"Sent resume notification to {session.agent_id}")
-    else:
-        logger.warning(
-            f"Failed to send resume notification to {session.agent_id}: {result.message if hasattr(result, 'message') else 'Unknown error'}"
-        )
+    # Log resume completion (context_manager agent removed)
+    logger.info(f"Agent {session.agent_id} resumed after pause. Reason: {pause_reason}")
 
     return True
 
@@ -741,7 +719,7 @@ async def check_context_policy(session: AgentSession) -> None:
                 )
 
     elif strategy == "automatic":
-        # Automatic strategy - request context compaction from context_manager
+        # Automatic strategy - log warning when context approaches limit
         compact_at = params.get("compact_at", 0.8)  # Default 80% threshold
 
         # Get model info and check usage
@@ -783,55 +761,26 @@ async def check_context_policy(session: AgentSession) -> None:
             if size_info.usage_percentage and size_info.usage_percentage >= (
                 compact_at * 100
             ):
-                # Send mail to context_manager requesting compaction
-                from mind_swarm.communication.mailbox import get_mailbox
+                # Log warning about context size (context_manager agent removed)
+                logger.warning(
+                    f"Agent {session.agent_id} context at {size_info.usage_percentage:.1f}% capacity "
+                    f"({size_info.estimated_tokens}/{size_info.model_context_limit} tokens). "
+                    f"Consider manual context management.",
+                    extra={
+                        "agent_id": session.agent_id,
+                        "usage_percentage": size_info.usage_percentage,
+                    },
+                )
 
-                try:
-                    mailbox = get_mailbox()
-
-                    # Get agent's email for the request
-                    agent_email = f"{session.agent_id}@{getattr(context, 'project_id', 'system')}.local.mind_swarm.ai"
-
-                    # Send request to context manager
-                    from mind_swarm.communication.mailbox import Mail
-
-                    mail = Mail(
-                        from_address=agent_email,
-                        to_address=get_context_manager_email(),
-                        subject="Context compaction needed",
-                        body=f"Agent {session.agent_id} is at {size_info.usage_percentage:.1f}% context capacity ({size_info.estimated_tokens}/{size_info.model_context_limit} tokens). Please compact the context.",
-                        metadata={
-                            "request_type": "context_compaction",
-                            "agent_id": session.agent_id,
-                            "project_id": getattr(context, "project_id", "unknown"),
-                            "usage_percentage": size_info.usage_percentage,
-                            "preserve_recent": params.get("preserve_recent", 10),
-                        },
+                # Log to narrative
+                if (
+                    hasattr(session.agent, "_narrative_logger")
+                    and session.agent._narrative_logger
+                ):
+                    session.agent._narrative_logger.log_agent_thinking(
+                        session.agent_id,
+                        f"Context approaching limit - currently at {size_info.usage_percentage:.1f}% capacity.",
                     )
-
-                    # Offload synchronous send_mail to avoid blocking event loop
-                    await asyncio.to_thread(mailbox.send_mail, mail)
-
-                    logger.info(
-                        f"Sent context compaction request for {session.agent_id} at {size_info.usage_percentage:.1f}% capacity",
-                        extra={
-                            "agent_id": session.agent_id,
-                            "usage_percentage": size_info.usage_percentage,
-                        },
-                    )
-
-                    # Log to narrative
-                    if (
-                        hasattr(session.agent, "_narrative_logger")
-                        and session.agent._narrative_logger
-                    ):
-                        session.agent._narrative_logger.log_agent_thinking(
-                            session.agent_id,
-                            f"Requesting context compaction - currently at {size_info.usage_percentage:.1f}% capacity.",
-                        )
-
-                except Exception as e:
-                    logger.error(f"Failed to send context compaction request: {e}")
         else:
             logger.warning(
                 f"No model name available for agent {session.agent_id}, cannot check automatic threshold"

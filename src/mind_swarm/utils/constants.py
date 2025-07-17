@@ -42,8 +42,3 @@ def get_mindswarm_domain() -> str:
 def get_root_agent_email() -> str:
     """Get the root agent email address."""
     return f"root@system.{get_mindswarm_domain()}"
-
-
-def get_context_manager_email() -> str:
-    """Get the context manager email address."""
-    return f"context_manager@system.{get_mindswarm_domain()}"
