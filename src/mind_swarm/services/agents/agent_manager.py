@@ -261,8 +261,6 @@ class AgentManager:
 
         # Register with M-Brain lifecycle system
         try:
-            from pathlib import Path
-
             from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
             from mind_swarm.core.settings import get_settings
 

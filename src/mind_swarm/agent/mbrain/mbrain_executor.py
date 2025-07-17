@@ -272,6 +272,14 @@ class MBrainExecutor:
         if not self.state:
             raise RuntimeError("State not initialized")
 
+        # Add runtime paths to sys.path before importing
+        import sys
+
+        for runtime_path in self.runtime_paths:
+            runtime_path_str = str(runtime_path)
+            if runtime_path_str not in sys.path:
+                sys.path.insert(0, runtime_path_str)
+
         from mbrain_modules.working_memory_system import WorkingMemorySystem
 
         self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
