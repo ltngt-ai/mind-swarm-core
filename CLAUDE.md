@@ -42,10 +42,16 @@ Everything is driven by intelligent AI agents with their own loops and context.
 - No runtime-specific logic in the engine
 
 ### 4. Precision and Correctness
-- Always use FQNs (project_id.agent_id) for agent identification
+- Always use FQNs (subspace_name.agent_id) for agent identification
 - Comprehensive type hints (avoid `Any` unless absolutely necessary)
 - Test every change before committing
 - Verify WebSocket/HTTP endpoints work as expected
+
+### 5. M-brain Only Architecture
+- **No Legacy Agents**: Only M-brain agents are supported
+- **No Projects**: Replaced with subspaces for organization
+- **No Templates**: M-brains generate responses dynamically
+- **DSPy-based Tools**: Tools are in dspy_modules, not separate tool files
 
 ## Project Structure
 
@@ -283,7 +289,7 @@ class AgentNotFoundError(MindSwarmError):
     """Raised when agent doesn't exist."""
 
 # Include context in errors
-raise AgentNotFoundError(f"Agent {agent_id} not found in project {project_id}")
+raise AgentNotFoundError(f"Agent {agent_id} not found in subspace {subspace_name}")
 ```
 
 ### Testing

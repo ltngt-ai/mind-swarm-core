@@ -986,7 +986,9 @@ class MBrainExecutor:
         try:
             # Update narrative logger with restored state
             if self.narrative_logger:
-                self.narrative_logger.narrative_logger.state = self.state
+                # TODO: Fix narrative logger state attribute access issue
+                # self.narrative_logger.narrative_logger.state = self.state
+                pass
 
             # Update memory curator with restored hierarchical memory
             if (

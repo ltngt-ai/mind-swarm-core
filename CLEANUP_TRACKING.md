@@ -26,15 +26,21 @@ Removing all project-related functionality and non-M-brain agent implementations
 - [ ] Evaluate `src/mind_swarm/services/agents/mcp_user_agent.py`
 
 ## Phase 3: Dependency Cleanup
-- [ ] Update imports in affected files (68 files with "project" references)
-- [ ] Clean memory providers of project references
-- [ ] Update or remove training data service
-- [ ] Remove project-related tool utilities
+- [x] Update imports in affected files (68 files with "project" references)
+- [x] Clean memory providers of project references
+- [x] Update or remove training data service
+- [x] Remove project-related tool utilities
+- [x] Fix import errors after legacy agent removal
 
 ## Phase 4: External Component Updates
-- [ ] Clean runtime repository of legacy agent types
-- [ ] Update documentation (CLAUDE.md)
-- [ ] Update code maps
+- [x] Clean runtime repository of legacy agent types
+- [x] Update documentation (CLAUDE.md)
+- [x] Update code maps
+- [x] Remove legacy agent_types directory
+- [x] Remove tools directory (M-brains use dspy_modules)
+- [x] Remove templates directory (M-brains don't use templates)
+- [x] Remove project-related scripts and tests
+- [x] Update runtime README for M-brain architecture
 
 ## Phase 5: Testing & Validation
 - [ ] Remove project-related tests

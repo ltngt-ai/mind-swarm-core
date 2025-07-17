@@ -350,39 +350,44 @@ class Mind_SwarmServer:
                                     # Register mail notification handler for the user's external email
                                     mailbox = get_mailbox()
 
-                                    # Capture email_address in outer scope to avoid B023
-                                    user_email = email_address
-
-                                    async def mail_notification_handler(
-                                        mail: Mail,
-                                    ) -> None:
-                                        """Send mail notification to WebSocket client."""
-                                        try:
-                                            logger.info(
-                                                f"MAIL NOTIFICATION: Sending notification for mail from {mail.from_address} to {mail.to_address}"
-                                            )
-                                            notification = {
-                                                "type": "mail_notification",
-                                                "message_id": mail.message_id,
-                                                "from": mail.from_address,
-                                                "to": mail.to_address,
-                                                "subject": mail.subject,
-                                                "body": mail.body,
-                                                "timestamp": mail.timestamp.isoformat(),
-                                                "in_reply_to": mail.in_reply_to,
-                                            }
-                                            await websocket.send_json(notification)
-                                            logger.info(
-                                                f"MAIL NOTIFICATION: Successfully sent notification to user {user_email}"
-                                            )
-                                        except Exception as e:
-                                            logger.error(
-                                                f"MAIL NOTIFICATION: Failed to send notification: {e}"
-                                            )
+                                    # Create mail notification handler with proper closure
+                                    def make_mail_notification_handler(
+                                        user_email: str,
+                                    ) -> Any:
+                                        """Create mail notification handler with proper closure."""
+                                        
+                                        async def mail_notification_handler(
+                                            mail: Mail,
+                                        ) -> None:
+                                            """Send mail notification to WebSocket client."""
+                                            try:
+                                                logger.info(
+                                                    f"MAIL NOTIFICATION: Sending notification for mail from {mail.from_address} to {mail.to_address}"
+                                                )
+                                                notification = {
+                                                    "type": "mail_notification",
+                                                    "message_id": mail.message_id,
+                                                    "from": mail.from_address,
+                                                    "to": mail.to_address,
+                                                    "subject": mail.subject,
+                                                    "body": mail.body,
+                                                    "timestamp": mail.timestamp.isoformat(),
+                                                    "in_reply_to": mail.in_reply_to,
+                                                }
+                                                await websocket.send_json(notification)
+                                                logger.info(
+                                                    f"MAIL NOTIFICATION: Successfully sent notification to user {user_email}"
+                                                )
+                                            except Exception as e:
+                                                logger.error(
+                                                    f"MAIL NOTIFICATION: Failed to send notification: {e}"
+                                                )
+                                        
+                                        return mail_notification_handler
 
                                     # Register handler for mail sent TO the user's external email
                                     mailbox.register_notification_handler(
-                                        email_address, mail_notification_handler
+                                        email_address, make_mail_notification_handler(email_address)
                                     )
                                     logger.info(
                                         f"Registered mail notification handler for {email_address}"

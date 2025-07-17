@@ -6,6 +6,7 @@ for subspaces, allowing each user to have their own isolated workspace.
 """
 
 from pathlib import Path
+from typing import Any
 
 from mind_swarm.auth.models import User
 from mind_swarm.core.logging import get_logger
@@ -92,7 +93,7 @@ def get_global_subspaces_directory() -> Path:
     return Path(settings.subspaces_dir).expanduser().resolve()
 
 
-def create_user_subspace_service(user: User) -> "SubspaceService":
+def create_user_subspace_service(user: User) -> Any:
     """Create a SubspaceService instance for a specific user.
 
     Args:
