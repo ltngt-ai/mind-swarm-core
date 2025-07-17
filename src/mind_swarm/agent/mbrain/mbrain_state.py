@@ -162,6 +162,9 @@ class MBrainState:
             str, int
         ] | None = None  # (cached_history, message_count)
 
+        # Store starting brain for error recovery
+        self.starting_brain: str | None = None
+
         # Shared working memory system for all brains
         self.shared_working_memory = None
 

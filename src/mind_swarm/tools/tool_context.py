@@ -13,7 +13,6 @@ if TYPE_CHECKING:
     from mind_swarm.agent.ai_execution.ai_config import AgentContext
     from mind_swarm.services.agents.agent_manager import AgentManager
     from mind_swarm.services.event_service import EventService
-    from mind_swarm.services.project_service import ProjectService
     from mind_swarm.tools.tool_storage import ToolStorage
 
 
@@ -56,16 +55,7 @@ class ToolContext:
 
     # Service access via properties
 
-    @property
-    def project_service(self) -> Optional["ProjectService"]:
-        """Get project service from registry."""
-        try:
-            from mind_swarm.services.project_service import ProjectService
-            from mind_swarm.services.service_registry import get_service_registry
-
-            return get_service_registry().get(ProjectService)
-        except ImportError:
-            return None
+    # project_service removed - using subspace-only architecture
 
     @property
     def agent_manager(self) -> Optional["AgentManager"]:

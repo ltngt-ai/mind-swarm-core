@@ -738,6 +738,9 @@ class MBrainExecutor:
                 logger.warning(f"Failed to load saved state, starting fresh: {e}")
 
         # Set the starting brain in the unified state machine
+        # Always store starting brain in state for error recovery
+        self.state.starting_brain = self.mbrain_config.starting_brain
+
         # Use saved current brain if state was loaded, otherwise use config default
         if state_loaded and self.state.current_state.current_brain:
             self.current_brain = self.state.current_state.current_brain

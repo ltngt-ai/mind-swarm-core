@@ -99,11 +99,11 @@ async def get_or_create_user_agent(
     login_sanitized = sanitize_user_to_agent_id(user_login)
     agent_id = f"user-{user_id_short}-{login_sanitized}"
 
-    # User agents live in the system subspace, not their own subspace
-    # Users can create their own subspaces later
+    # User agents live in the server's system subspace (not user's directory)
+    # This allows them to exist independently of user subspaces for initial communication
     subspace_name = "system"
 
-    logger.info(f"Setting up user agent: {agent_id} in system subspace")
+    logger.info(f"Setting up user agent: {agent_id} in {subspace_name} subspace")
 
     # Construct user agent email address (different from user's permanent email)
     from mind_swarm.communication.mailbox import make_email_address
@@ -137,30 +137,22 @@ async def get_or_create_user_agent(
         }
 
         try:
-            # If we have a user object, create the agent in the user's directory
-            if user:
-                await create_user_mbrain_agent(
-                    agent_manager=agent_manager,
-                    subspace_service=subspace_service,
-                    user=user,
-                    agent_id=agent_id,
-                    template_vars=template_vars,
-                )
-            else:
-                # Fall back to global system subspace (for backward compatibility)
-                await agent_manager.create_mbrain_in_subspace(
-                    subspace_name=subspace_name,
-                    agent_id=agent_id,
-                    mbrain_type="user_assistant",  # This agent type should exist in runtime
-                    template_vars=template_vars,
-                )
+            # User agents always live in the server's system subspace
+            # Use the global agent manager and subspace service for this
+            await agent_manager.create_mbrain_in_subspace(
+                subspace_name=subspace_name,
+                agent_id=agent_id,
+                mbrain_type="user_assistant",  # This agent type should exist in runtime
+                template_vars=template_vars,
+            )
 
-                # Add agent to system subspace (gets its own home directory)
-                await subspace_service.add_agent_to_subspace(
-                    subspace_name=subspace_name,
-                    agent_id=agent_id,
-                    is_mayor=False,  # Not mayor of system subspace
-                )
+            # Add agent to system subspace (gets its own home directory)
+            # The subspace_service parameter is already the global subspace service
+            await subspace_service.add_agent_to_subspace(
+                subspace_name=subspace_name,
+                agent_id=agent_id,
+                is_mayor=False,  # Not mayor of system subspace
+            )
 
             logger.info(f"Created M-Brain user agent: {agent_email_address}")
 
@@ -238,6 +230,23 @@ async def create_user_mbrain_agent(
         agent_email=make_email_address(agent_id, subspace_name),
         agent_home_path=agent_home_path,
         priority=1,
+    )
+
+    # Register mailbox for the agent
+    from datetime import datetime, timezone
+
+    from mind_swarm.communication.mailbox import get_mailbox
+
+    mailbox = get_mailbox()
+    mailbox.register_mailbox(
+        email_address=make_email_address(agent_id, subspace_name),
+        agent_id=agent_id,
+        project_id=subspace_name,  # Using subspace_name as project_id for now
+        metadata={
+            "agent_type": "user_assistant",
+            "is_mbrain": True,
+            "created_at": datetime.now(timezone.utc),
+        },
     )
 
     # Associate executor with lifecycle context

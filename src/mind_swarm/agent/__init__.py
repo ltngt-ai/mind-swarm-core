@@ -6,16 +6,15 @@ what an agent is and how it operates, independent of service-layer
 management concerns.
 """
 
-from .agent import Agent
-from .agent_session import AgentSession, AgentState
+# Legacy Agent class removed - using M-brain only architecture
 from .config import AgentConfig
+from .session import AgentSession, AgentState  # Simplified for M-brain
 from .template_engine import PromptContext, TemplateEngine
 
 __all__ = [
-    "Agent",
+    "AgentConfig",
     "AgentSession",
     "AgentState",
-    "AgentConfig",
     "PromptContext",
     "TemplateEngine",
 ]

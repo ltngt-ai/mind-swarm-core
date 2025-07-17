@@ -81,10 +81,7 @@ class Mind_SwarmServer:
         # Expand tilde to home directory
         data_dir = Path(data_dir).expanduser()
 
-        # Initialize ProjectService
-        from mind_swarm.services.project_service import ProjectService
-
-        self.project_service = ProjectService(str(data_dir))
+        # Project service removed - using subspace-only architecture
 
         # Initialize StorageService
         from mind_swarm.storage import EnhancedJSONStorage, StorageService
@@ -92,21 +89,12 @@ class Mind_SwarmServer:
         storage_backend = EnhancedJSONStorage(data_dir / "storage")
         self.storage_service = StorageService(storage_backend, enable_cache=True)
 
-        # Register services with ServiceRegistry like in LEGACY
+        # Register services with ServiceRegistry
         from mind_swarm.services.service_registry import get_service_registry
-        from mind_swarm.services.training_data_service import (
-            TrainingDataService,
-            get_training_data_service,
-        )
 
         registry = get_service_registry()
-        registry.register(ProjectService, self.project_service)
         registry.register(AgentManager, self.agent_manager)
         registry.register(StorageService, self.storage_service)
-
-        # Initialize and register training data service
-        training_service = get_training_data_service()
-        registry.register(TrainingDataService, training_service)
 
         # Initialize and register knowledge pack service
         from mind_swarm.services.knowledge_pack_service import KnowledgePackService
@@ -310,7 +298,6 @@ class Mind_SwarmServer:
 
                                     # Initialize user-specific subspace service
                                     from mind_swarm.utils.user_directories import (
-                                        create_user_subspace_service,
                                         ensure_user_workspace,
                                     )
 
@@ -329,22 +316,20 @@ class Mind_SwarmServer:
                                         }
                                         continue
 
-                                    # Ensure user workspace exists and create user-specific subspace service
+                                    # Ensure user workspace exists (creates base directory structure)
                                     ensure_user_workspace(user)
-                                    subspace_service = create_user_subspace_service(
-                                        user
-                                    )
 
-                                    # Create/resume user agent
+                                    # Create/resume user agent in server's system subspace
+                                    # Pass global subspace service since user agents live in system subspace
                                     (
                                         agent_id,
                                         agent_email_address,
                                     ) = await get_or_create_user_agent(
                                         agent_manager=self.agent_manager,
-                                        subspace_service=subspace_service,
+                                        subspace_service=self.subspace_service,  # Global subspace service
                                         user_id=session.user_id,
                                         user_login=session.username,
-                                        user=user,  # Pass user object for directory calculation
+                                        user=user,  # Pass user object for future reference
                                     )
 
                                     logger.info(
@@ -556,11 +541,13 @@ class Mind_SwarmServer:
 
                 settings = get_settings()
                 subspaces_path = Path(settings.subspaces_dir).expanduser()
-                subspace_service = SubspaceService(self.storage_service, subspaces_path)
+                self.subspace_service = SubspaceService(
+                    self.storage_service, subspaces_path
+                )
 
                 try:
                     # Check if system subspace exists
-                    await subspace_service.get_subspace("system")
+                    await self.subspace_service.get_subspace("system")
                     logger.info("System subspace already exists")
                 except Exception:
                     # Create system subspace
@@ -571,7 +558,7 @@ class Mind_SwarmServer:
                         display_name="System",
                         description="System subspace for system agents",
                     )
-                    await subspace_service.create_subspace(system_subspace)
+                    await self.subspace_service.create_subspace(system_subspace)
                     logger.info("System subspace created successfully")
 
             except Exception as e:

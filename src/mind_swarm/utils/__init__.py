@@ -31,14 +31,6 @@ from .helpers import (
 # Path management
 from .path import PathError, PathManager
 
-# Project utilities
-from .project_utils import (
-    ProjectError,
-    ProjectNotFoundError,
-    create_project,
-    find_project,
-)
-
 # Validation utilities
 from .validation import (
     SchemaError,
@@ -50,15 +42,13 @@ from .validation import (
     validate_type,
 )
 
+# Project utilities removed - using subspace-only architecture
+
+
 __all__ = [
     # Path
     "PathManager",
     "PathError",
-    # Project
-    "find_project",
-    "create_project",
-    "ProjectError",
-    "ProjectNotFoundError",
     # Validation
     "load_schema",
     "validate_data",

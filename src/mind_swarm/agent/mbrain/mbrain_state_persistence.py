@@ -48,6 +48,7 @@ class SerializedMBrainState(BaseModel):
     # Metadata
     saved_at: datetime = Field(default_factory=datetime.utcnow)
     version: str = "1.0"
+    starting_brain: str | None = None
 
     class Config:
         """Pydantic configuration."""
@@ -88,9 +89,9 @@ class MBrainStatePersistence:
             if self.state_file.exists():
                 self.state_file.rename(self.backup_file)
 
-            # Write new state using Pydantic's JSON method to handle datetime serialization
+            # Write new state using Pydantic's model_dump_json method to handle datetime serialization
             with open(self.state_file, "w") as f:
-                f.write(serialized.json(indent=2))
+                f.write(serialized.model_dump_json(indent=2))
 
             logger.info(f"Saved M-Brain state to {self.state_file}")
             return True
@@ -299,6 +300,7 @@ class MBrainStatePersistence:
                 current_state=current_state,
                 memory_budget=memory_budget,
                 hierarchical_memory_data=hierarchical_memory_data,
+                starting_brain=getattr(mbrain_state, "starting_brain", None),
             )
 
         except Exception as e:
@@ -357,6 +359,7 @@ class MBrainStatePersistence:
             mbrain_state.agent_email = serialized.agent_email
             mbrain_state.model_name = serialized.model_name
             mbrain_state.context_length = serialized.context_length
+            mbrain_state.starting_brain = serialized.starting_brain
 
             # Restore task list
             if serialized.task_list_data and hasattr(

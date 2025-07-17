@@ -24,11 +24,7 @@ def get_project_path(context: Any) -> str | None:
     if hasattr(context, "agent") and hasattr(context.agent, "project_path"):
         return str(context.agent.project_path)
 
-    # Try to get from project service
-    if hasattr(context, "project_service"):
-        project = context.project_service.get_current_project()
-        if project and hasattr(project, "path"):
-            return str(project.path)
+    # Project service removed - using subspace-only architecture
 
     # Try to get from context metadata
     if hasattr(context, "metadata") and isinstance(context.metadata, dict):

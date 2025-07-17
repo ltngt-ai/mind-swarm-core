@@ -70,7 +70,7 @@ class AuthService:
         # Hash password
         password_hash = self.password_manager.hash_password(password)
 
-        # Create user with system email
+        # Create user with system email and base directory
         user = User(
             username=username,
             password_hash=password_hash,
@@ -80,6 +80,12 @@ class AuthService:
         # Generate system email address for Mind-Swarm mailbox
         # Use first 8 chars of user_id to keep email shorter (avoids AI model confusion)
         user.system_email = f"user-{user.user_id[:8]}@external.local.mind_swarm.ai"
+
+        # Set default base directory for all users
+        # Extract username part for directory name (remove domain if email)
+        username_part = username.split("@")[0] if "@" in username else username
+        safe_username = username_part.replace(".", "-").replace(" ", "-").lower()
+        user.settings["base_directory"] = f"~/mind-swarm-{safe_username}"
 
         if self.user_storage.create_user(user):
             # Register mailbox for the system_email
