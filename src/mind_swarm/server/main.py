@@ -355,7 +355,7 @@ class Mind_SwarmServer:
                                         user_email: str,
                                     ) -> Any:
                                         """Create mail notification handler with proper closure."""
-                                        
+
                                         async def mail_notification_handler(
                                             mail: Mail,
                                         ) -> None:
@@ -382,12 +382,13 @@ class Mind_SwarmServer:
                                                 logger.error(
                                                     f"MAIL NOTIFICATION: Failed to send notification: {e}"
                                                 )
-                                        
+
                                         return mail_notification_handler
 
                                     # Register handler for mail sent TO the user's external email
                                     mailbox.register_notification_handler(
-                                        email_address, make_mail_notification_handler(email_address)
+                                        email_address,
+                                        make_mail_notification_handler(email_address),
                                     )
                                     logger.info(
                                         f"Registered mail notification handler for {email_address}"

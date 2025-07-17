@@ -60,8 +60,7 @@ class RuntimeWatcher(FileSystemEventHandler):
         # Component type directories to watch
         self.component_dirs = {
             "agent_types": self.runtime_path / "agent_types",
-            "tools": self.runtime_path / "tools",
-            "templates": self.runtime_path / "templates",
+            "mbrain_modules": self.runtime_path / "mbrain_modules",
             "knowledge": self.runtime_path / "knowledge",
         }
 
@@ -316,8 +315,7 @@ class ComponentReloadManager:
         self.reload_strategies = {
             "agent": self._reload_agent,
             "agent_type": self._reload_agent,  # Handle both singular and with _type
-            "tool": self._reload_tool,
-            "template": self._reload_template,
+            "mbrain_module": self._reload_mbrain_module,
             "knowledge": self._reload_knowledge_pack,  # Match directory name
             "knowledge_pack": self._reload_knowledge_pack,
         }
@@ -398,19 +396,16 @@ class ComponentReloadManager:
         self.runtime_loader.load_tools()
         logger.info(f"Tool {tool_id} reloaded")
 
-    def _reload_template(self, change: ComponentChange) -> None:
-        """Reload a specific template."""
-        template_id = change.component_id
-        logger.info(f"Reloading template: {template_id}")
+    def _reload_mbrain_module(self, change: ComponentChange) -> None:
+        """Reload a specific M-brain module."""
+        module_id = change.component_id
+        logger.info(f"Reloading M-brain module: {module_id}")
 
-        # Remove from loaded components
-        component_key = f"template:{template_id}"
-        if component_key in self.runtime_loader.loaded_components:
-            del self.runtime_loader.loaded_components[component_key]
-
-        # Reload templates
-        self.runtime_loader.load_templates()
-        logger.info(f"Template {template_id} reloaded")
+        # M-brain modules are loaded dynamically by the M-brain executor
+        # Just log the change for now
+        logger.info(
+            f"M-brain module {module_id} changed - will be reloaded on next use"
+        )
 
     def _reload_knowledge_pack(self, change: ComponentChange) -> None:
         """Reload a specific knowledge pack."""

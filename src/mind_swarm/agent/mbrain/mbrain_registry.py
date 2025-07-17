@@ -68,9 +68,9 @@ class MBrainRegistry:
             logger.warning("No runtime path set for M-Brain registry")
             return
 
-        mbrain_dir = self._runtime_path / "mbrain_agent_types"
+        mbrain_dir = self._runtime_path / "agent_types"
         if not mbrain_dir.exists():
-            logger.info(f"No mbrain_agent_types directory found at {mbrain_dir}")
+            logger.info(f"No agent_types directory found at {mbrain_dir}")
             return
 
         logger.info(f"Loading M-Brain configurations from {mbrain_dir}")

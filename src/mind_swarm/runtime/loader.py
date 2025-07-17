@@ -447,75 +447,6 @@ class RuntimeLoader:
 
         return loaded
 
-    def load_templates(self) -> dict[str, LoadedComponent]:
-        """Load templates from runtime repository."""
-        loaded = {}
-        discovered = self.discover_runtime_data()
-
-        for template_data in discovered["templates"]:
-            try:
-                template_id = template_data.get(
-                    "id", template_data.get("name", "unknown")
-                )
-
-                # Validate template
-                validation = self.validator.validate_component(
-                    template_data, "template"
-                )
-
-                if validation.valid:
-                    component = LoadedComponent(
-                        id=template_id,
-                        name=template_data.get("name", template_id),
-                        type="template",
-                        data=template_data,
-                        path=Path(template_data["_source_path"]),
-                        validation=validation,
-                    )
-
-                    loaded[template_id] = component
-                    self.loaded_components[f"template:{template_id}"] = component
-
-                    logger.debug(
-                        "Template loaded successfully",
-                        template_id=template_id,
-                        name=component.name,
-                    )
-                else:
-                    source_path = template_data.get("_source_path", "unknown")
-                    # Only log detailed errors if we have them
-                    if validation.errors:
-                        logger.warning(
-                            "Template validation failed",
-                            template_id=template_id,
-                            file=source_path,
-                            errors=validation.errors,
-                        )
-                    else:
-                        # For templates, validation might be overly strict
-                        # since they're just .j2 files. Log at debug level.
-                        logger.debug(
-                            "Template validation warnings",
-                            template_id=template_id,
-                            file=source_path,
-                            warnings=validation.warnings
-                            if hasattr(validation, "warnings")
-                            else [],
-                        )
-
-            except Exception as e:
-                logger.error(
-                    "Failed to load template", template_data=template_data, error=str(e)
-                )
-
-        logger.info(
-            "Template loading complete",
-            loaded=len(loaded),
-            total=len(discovered["templates"]),
-        )
-
-        return loaded
-
     def _load_python_module(self, module_path: Path) -> Any | None:
         """Dynamically load a Python module."""
         try:
@@ -591,16 +522,14 @@ class RuntimeLoader:
         agent_types = self.load_agent_types()
         tools = self.load_tools()  # Now returns dict[str, dict]
         knowledge = self.load_knowledge()
-        templates = self.load_templates()
 
         results = {
             "agent_types": agent_types,
             "tools": tools,
             "knowledge": knowledge,
-            "templates": templates,
         }
 
-        total = len(agent_types) + len(tools) + len(knowledge) + len(templates)
+        total = len(agent_types) + len(tools) + len(knowledge)
 
         logger.info(
             "All runtime components loaded",
@@ -608,7 +537,6 @@ class RuntimeLoader:
             agent_types=len(agent_types),
             tools=len(tools),
             knowledge=len(knowledge),
-            templates=len(templates),
         )
 
         return results

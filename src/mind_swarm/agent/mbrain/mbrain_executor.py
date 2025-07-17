@@ -261,9 +261,7 @@ class MBrainExecutor:
         if not self.state:
             raise RuntimeError("State not initialized")
 
-        from dspy_modules.mbrain_modules.working_memory_system import (
-            WorkingMemorySystem,
-        )
+        from mbrain_modules.working_memory_system import WorkingMemorySystem
 
         self.state.shared_working_memory = WorkingMemorySystem("shared", self.state)
 
@@ -369,9 +367,7 @@ class MBrainExecutor:
         if runtime_path_str not in sys.path:
             sys.path.insert(0, runtime_path_str)
 
-        from dspy_modules.mbrain_modules.base_brain_state_machine import (
-            MBrainStateMachine,
-        )
+        from mbrain_modules.base_brain_state_machine import MBrainStateMachine
 
         self.unified_state_machine = MBrainStateMachine(self.state)
 
@@ -486,8 +482,8 @@ class MBrainExecutor:
             if runtime_path_str not in sys.path:
                 sys.path.insert(0, runtime_path_str)
 
-            # Convert module path to include dspy_modules prefix
-            full_module_path = f"dspy_modules.{actual_module_path}"
+            # Use the module path directly now
+            full_module_path = actual_module_path
             module = importlib.import_module(full_module_path)
             brain_class = getattr(module, class_name)
         else:
@@ -498,9 +494,7 @@ class MBrainExecutor:
 
         # Set up working memory
         # WorkingMemorySystem is now in the runtime modules
-        from dspy_modules.mbrain_modules.working_memory_system import (
-            WorkingMemorySystem,
-        )
+        from mbrain_modules.working_memory_system import WorkingMemorySystem
 
         brain_function_table.working_memory = WorkingMemorySystem(
             brain_name, self.state
@@ -530,7 +524,7 @@ class MBrainExecutor:
                 if runtime_path_str not in sys.path:
                     sys.path.insert(0, runtime_path_str)
 
-                from dspy_modules.mbrain_modules.tools import get_tools_for_categories
+                from mbrain_modules.tools import get_tools_for_categories
 
                 shared_tools = get_tools_for_categories(brain_tool_categories)
 

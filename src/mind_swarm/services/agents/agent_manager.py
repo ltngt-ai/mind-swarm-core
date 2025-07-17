@@ -13,14 +13,12 @@ from typing import Any
 from mind_swarm.agent.session import AgentSession, AgentState
 
 # Legacy agent imports removed - using M-brain only architecture
-from mind_swarm.agent.tools_loader import load_runtime_tools
 from mind_swarm.communication.mailbox import (
     get_mailbox,
     make_email_address,
     parse_email_address,
 )
 from mind_swarm.core.logging import get_logger
-from mind_swarm.tools.tool_registry import get_tool_registry
 
 logger = get_logger(__name__)
 
@@ -79,31 +77,16 @@ class AgentManager:
 
             # No ID conflicts to check - M-brain only
 
-        self.tool_registry = get_tool_registry()
-
-        # Runtime loader for hot reload support
+        # M-brains use tools from mbrain_modules, not legacy tool system
         self.runtime_loader: Any | None = None
-
-        # Load tools from runtime system
-        self.runtime_loader = load_runtime_tools(self.config, self.tool_registry)
-
-        logger.info(
-            f"Tool registry initialized with {self.tool_registry.get_available_tool_count()} available tools"
-        )
 
         # AI Loop Manager removed - M-brain only architecture
 
         # Mailbox
         self.mailbox = get_mailbox()
 
-        # Enable hot reload for runtime components
-        if self.runtime_loader and runtime_paths:
-            # Create hot reloader for agents to register with
-            from mind_swarm.runtime.hot_reload import create_hot_reload_system
-
-            self.hot_reloader = create_hot_reload_system(self.runtime_loader)
-            self.hot_reloader.start_watching()
-            logger.info("Hot reload system initialized and watching for changes")
+        # Hot reload not used with simplified M-brain architecture
+        # M-brains load modules dynamically from mbrain_modules
 
         # AGENT PATTERN: Register ourselves as the wake handler
         # ONLY the mailbox can wake agents, and it calls us to do it
