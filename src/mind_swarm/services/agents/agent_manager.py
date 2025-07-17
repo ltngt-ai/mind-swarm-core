@@ -192,9 +192,16 @@ class AgentManager:
         from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
         from mind_swarm.communication.mailbox import make_email_address
 
+        # Get runtime paths from config
+        runtime_paths_config = self.config.get("runtime_paths", [])
+        runtime_path_objs = (
+            [Path(p) for p in runtime_paths_config] if runtime_paths_config else None
+        )
+
         executor = MBrainExecutor(
             mbrain_config=mbrain_config,
             hierarchical_memory=HierarchicalMemory(),
+            runtime_paths=runtime_path_objs,
         )
 
         # Setup the executor (initializes state, journal, channel, brains)

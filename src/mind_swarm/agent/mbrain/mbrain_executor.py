@@ -5,6 +5,7 @@ where brains are self-contained compute units that run until completion.
 """
 
 from enum import Enum
+from pathlib import Path
 from typing import Any, cast
 
 import dspy
@@ -116,15 +117,25 @@ class MBrainExecutor:
         self,
         mbrain_config: MBrainConfig,
         hierarchical_memory: HierarchicalMemory | None = None,
+        runtime_paths: list[Path] | None = None,
     ):
         """Initialize M-Brain executor.
 
         Args:
             mbrain_config: Configuration for the M-brain
             hierarchical_memory: Optional hierarchical memory instance
+            runtime_paths: List of runtime paths for loading modules
         """
         self.mbrain_config = mbrain_config
         self.hierarchical_memory = hierarchical_memory
+
+        # Use runtime paths from config source if not provided
+        if runtime_paths is None:
+            # Extract runtime path from where the config was loaded
+            config_runtime_path = self.mbrain_config.source_path.parent.parent
+            self.runtime_paths = [config_runtime_path]
+        else:
+            self.runtime_paths = runtime_paths
 
         # Core state
         self.state: MBrainState | None = None
@@ -363,9 +374,10 @@ class MBrainExecutor:
         # Import and create unified state machine
         import sys
 
-        runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-        if runtime_path_str not in sys.path:
-            sys.path.insert(0, runtime_path_str)
+        for runtime_path in self.runtime_paths:
+            runtime_path_str = str(runtime_path)
+            if runtime_path_str not in sys.path:
+                sys.path.insert(0, runtime_path_str)
 
         from mbrain_modules.base_brain_state_machine import MBrainStateMachine
 
@@ -476,11 +488,11 @@ class MBrainExecutor:
             import importlib
             import sys
 
-            # Add runtime path to sys.path if not already there
-            # Use the same path from the server setup: /home/deano/projects/mind-swarm-runtime
-            runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-            if runtime_path_str not in sys.path:
-                sys.path.insert(0, runtime_path_str)
+            # Add runtime paths to sys.path if not already there
+            for runtime_path in self.runtime_paths:
+                runtime_path_str = str(runtime_path)
+                if runtime_path_str not in sys.path:
+                    sys.path.insert(0, runtime_path_str)
 
             # Use the module path directly now
             full_module_path = actual_module_path
@@ -520,9 +532,10 @@ class MBrainExecutor:
                 # Import shared tools
                 import sys
 
-                runtime_path_str = "/home/deano/projects/mind-swarm-runtime"
-                if runtime_path_str not in sys.path:
-                    sys.path.insert(0, runtime_path_str)
+                for runtime_path in self.runtime_paths:
+                    runtime_path_str = str(runtime_path)
+                    if runtime_path_str not in sys.path:
+                        sys.path.insert(0, runtime_path_str)
 
                 from mbrain_modules.tools import get_tools_for_categories
 
