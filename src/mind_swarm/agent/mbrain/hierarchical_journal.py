@@ -5,6 +5,7 @@ progressively expanded to show more detail.
 """
 
 import json
+import time
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import IntEnum
@@ -296,6 +297,10 @@ class HierarchicalJournal:
         # Track current execution stack for nested modules
         self._execution_stack: list[ModuleExecution] = []
 
+        # Track last save time for periodic saves
+        self._last_save_time = time.time()
+        self._save_interval = 30.0  # Save every 30 seconds during active execution
+
         logger.info(f"Hierarchical journal initialized: {self.journal_file}")
 
     def set_configuration(
@@ -363,8 +368,8 @@ class HierarchicalJournal:
         self.session.total_llm_calls += len(execution.llm_calls)
         self.session.total_tool_calls += len(execution.tools_called)
 
-        # Write to file
-        self._save_current_state()
+        # Write to file - force save when module completes
+        self._save_current_state(force=True)
 
     def _find_execution_by_id(self, exec_id: str) -> ModuleExecution | None:
         """Find an execution by ID in all sessions (including nested ones)."""
@@ -432,8 +437,8 @@ class HierarchicalJournal:
             if tokens:
                 self.session.total_tokens += tokens.get("total", 0)
 
-            # Save state since LLM calls might be added after module execution ends
-            self._save_current_state()
+            # Don't save here - wait until module completes or a safe checkpoint
+            # self._save_current_state()
 
     def add_tool_execution(
         self,
@@ -456,6 +461,10 @@ class HierarchicalJournal:
             }
             execution.tools_called.append(tool_exec)
 
+            # Check if we need to do a periodic save after tool execution
+            # This is a safe checkpoint since the tool has completed
+            self._check_periodic_save()
+
     def add_brain_transition(
         self, from_brain: str, to_brain: str, reason: str = ""
     ) -> None:
@@ -464,16 +473,48 @@ class HierarchicalJournal:
             from_brain=from_brain, to_brain=to_brain, reason=reason
         )
         self.session.transitions.append(transition)
-        self._save_current_state()
+        # Force save on brain transitions - major state change
+        self._save_current_state(force=True)
 
-    def _save_current_state(self) -> None:
-        """Save current journal state to file."""
+    def _save_current_state(self, force: bool = False) -> None:
+        """Save current journal state to file.
+
+        Args:
+            force: If True, always save. Otherwise, only save at safe checkpoints.
+        """
+        # Only save at safe checkpoints unless forced:
+        # 1. When a module execution completes (pop_module)
+        # 2. When a brain transition occurs (major state change)
+        # 3. When the session ends (close)
+        # 4. When explicitly forced
+
+        # Don't save in the middle of active executions unless forced
+        if not force and self._execution_stack:
+            # We're in the middle of an execution - don't save yet
+            return
+
         try:
             # Write full journal with all details - let the viewer decide what to show
             with open(self.journal_file, "w") as f:
                 json.dump(self.session.to_dict(DetailLevel.RAW), f, indent=2)
         except Exception as e:
             logger.error(f"Failed to save journal: {e}")
+
+        # Update last save time
+        self._last_save_time = time.time()
+
+    def _check_periodic_save(self) -> None:
+        """Check if we should do a periodic save during long executions.
+
+        Only saves at safe checkpoints (after tool execution) to avoid
+        incomplete journal entries.
+        """
+        current_time = time.time()
+        if current_time - self._last_save_time > self._save_interval:
+            # We're at a safe checkpoint (just completed a tool execution)
+            # so we can save even though we're in the middle of executions
+            logger.info(f"Performing periodic save after {self._save_interval}s")
+            self._save_current_state(force=True)
 
     def state_changed(
         self,
@@ -493,7 +534,8 @@ class HierarchicalJournal:
             new_value=new_value,
         )
         self.session.state_changes.append(entry)
-        self._save_current_state()
+        # Don't save for minor state changes - wait for execution completion
+        # self._save_current_state()
 
         # Also add as tool execution if in module context
         if self._execution_stack:
@@ -527,7 +569,8 @@ class HierarchicalJournal:
             context=context or {},
         )
         self.session.brain_decisions.append(entry)
-        self._save_current_state()
+        # Don't save for decisions - wait for execution completion
+        # self._save_current_state()
 
         # Also add as tool execution if in module context
         if self._execution_stack:
@@ -555,5 +598,6 @@ class HierarchicalJournal:
     def close(self) -> None:
         """Close the journal and save final state."""
         self.session.end_time = datetime.now()
-        self._save_current_state()
+        # Force save when closing
+        self._save_current_state(force=True)
         self.save_summary()

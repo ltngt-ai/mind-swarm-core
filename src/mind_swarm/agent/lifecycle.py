@@ -28,6 +28,32 @@ logger = get_logger(__name__)
 MAX_WAKE_ITERATIONS = 100
 
 
+async def _save_mbrain_journal_if_present(session: AgentSession) -> None:
+    """Save MBrain journal if the agent has one.
+
+    This is called when an agent goes idle to ensure the journal is saved
+    at a safe checkpoint rather than mid-execution.
+    """
+    try:
+        # Check if agent has an MBrain enhancement with a journal
+        if (
+            session.enhancement
+            and hasattr(session.enhancement, "hierarchical_logger")
+            and session.enhancement.hierarchical_logger
+            and hasattr(session.enhancement.hierarchical_logger, "journal")
+        ):
+            journal = session.enhancement.hierarchical_logger.journal
+            if hasattr(journal, "_save_current_state"):
+                # Force save at this safe checkpoint
+                journal._save_current_state(force=True)
+                logger.info(
+                    f"Saved MBrain journal for agent {session.agent_id} when going idle"
+                )
+    except Exception as e:
+        # Don't fail agent operations if journal save fails
+        logger.warning(f"Failed to save MBrain journal for {session.agent_id}: {e}")
+
+
 async def agent_processor(session: AgentSession) -> None:
     """
     Background processor for an agent following agent-first principles.
@@ -66,6 +92,9 @@ async def agent_processor(session: AgentSession) -> None:
                 await sync_agent_state(session)
                 logger.info(f"Agent {session.agent_id} resumed to IDLE state")
 
+                # Save journal if we have an MBrain enhancement
+                await _save_mbrain_journal_if_present(session)
+
             # Small delay to prevent tight loops
             await asyncio.sleep(0.1)
 
@@ -79,6 +108,10 @@ async def agent_processor(session: AgentSession) -> None:
         session.error_count += 1
     finally:
         session.state = AgentState.STOPPED
+
+        # Save journal one last time before stopping
+        await _save_mbrain_journal_if_present(session)
+
         logger.debug(f"Processor stopped for agent {session.agent_id}")
 
 
@@ -478,6 +511,9 @@ async def process_wake_iteration(
                 # Check context policy when going idle
                 await check_context_policy(session)
 
+                # Save journal if we have an MBrain enhancement
+                await _save_mbrain_journal_if_present(session)
+
                 if (
                     hasattr(session.agent, "_narrative_logger")
                     and session.agent._narrative_logger
@@ -523,6 +559,9 @@ async def process_wake_iteration(
 
                 # Check context policy when going idle
                 await check_context_policy(session)
+
+                # Save journal if we have an MBrain enhancement
+                await _save_mbrain_journal_if_present(session)
 
                 if (
                     hasattr(session.agent, "_narrative_logger")
