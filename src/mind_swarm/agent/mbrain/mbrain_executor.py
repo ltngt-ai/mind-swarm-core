@@ -331,10 +331,22 @@ class MBrainExecutor:
 
         knowledge_service = get_knowledge_pack_service()
 
-        for pack_id in self.mbrain_config.shared_knowledge_packs:
+        for pack_config in self.mbrain_config.shared_knowledge_packs:
+            # Handle both old format (string) and new format (dict with id and priority)
+            if isinstance(pack_config, str):
+                # Old format: just the pack ID
+                pack_id = pack_config
+                priority = "medium"  # Default priority
+            else:
+                # New format: dict with id and priority
+                pack_id = pack_config.get("id")
+                priority = pack_config.get("priority", "medium")
+
             pack = knowledge_service.get_knowledge_pack(pack_id)
             if pack:
-                logger.debug(f"Found shared knowledge pack '{pack_id}'")
+                logger.debug(
+                    f"Found shared knowledge pack '{pack_id}' with priority '{priority}'"
+                )
                 # Append to shared_knowledge field
                 shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
             else:
@@ -462,12 +474,25 @@ class MBrainExecutor:
 
                 knowledge_service = get_knowledge_pack_service()
 
-                for pack_id in brain_knowledge_packs:
+                for pack_config in brain_knowledge_packs:
+                    # Handle both old format (string) and new format (dict with id and priority)
+                    if isinstance(pack_config, str):
+                        # Old format: just the pack ID
+                        pack_id = pack_config
+                        priority = "medium"  # Default priority
+                    else:
+                        # New format: dict with id and priority
+                        pack_id = pack_config.get("id")
+                        priority = pack_config.get("priority", "medium")
+
                     pack = knowledge_service.get_knowledge_pack(pack_id)
                     if pack:
                         # Store the expanded knowledge pack content with brain prefix
                         pack_key = f"{brain_name}_knowledge_pack_{pack_id}"
                         current_shared_rom[pack_key] = pack.to_prompt_content()  # type: ignore
+                        logger.debug(
+                            f"Brain '{brain_name}' knowledge pack '{pack_id}' loaded with priority '{priority}'"
+                        )
                     else:
                         logger.warning(
                             f"Brain '{brain_name}' knowledge pack '{pack_id}' not found"
