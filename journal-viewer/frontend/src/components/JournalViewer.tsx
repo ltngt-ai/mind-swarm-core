@@ -23,8 +23,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import FilterListIcon from '@mui/icons-material/FilterList';
 import { format } from 'date-fns';
-import JsonView from '@uiw/react-json-view';
-import { darkTheme } from '@uiw/react-json-view/dark';
 import axios from 'axios';
 import { JournalFile, JournalEntry } from '../App';
 import { HierarchicalTimeline } from './HierarchicalTimeline';
@@ -340,7 +338,21 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       case 'memory_snapshot':
         return <MemoryView data={entry.data} />;
       default:
-        return <JsonView value={cleanupJsonForDisplay(entry.data)} style={darkTheme} collapsed={1} />;
+        return (
+          <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 400, overflow: 'auto' }}>
+            <Typography
+              component="pre"
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.875rem',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {JSON.stringify(cleanupJsonForDisplay(entry.data), null, 2)}
+            </Typography>
+          </Paper>
+        );
     }
   };
 
@@ -549,7 +561,19 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         <TabPanel value={tabValue} index={2}>
           <Box p={2}>
             {summary ? (
-              <JsonView value={cleanupJsonForDisplay(summary)} style={darkTheme} collapsed={1} />
+              <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+                <Typography
+                  component="pre"
+                  sx={{
+                    fontFamily: 'monospace',
+                    fontSize: '0.875rem',
+                    whiteSpace: 'pre-wrap',
+                    wordBreak: 'break-word',
+                  }}
+                >
+                  {JSON.stringify(cleanupJsonForDisplay(summary), null, 2)}
+                </Typography>
+              </Paper>
             ) : (
               <Typography>No summary available</Typography>
             )}
@@ -558,7 +582,19 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
 
         <TabPanel value={tabValue} index={3}>
           <Box p={2}>
-            <JsonView value={cleanupJsonForDisplay(entries)} style={darkTheme} collapsed={2} />
+            <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+              <Typography
+                component="pre"
+                sx={{
+                  fontFamily: 'monospace',
+                  fontSize: '0.875rem',
+                  whiteSpace: 'pre-wrap',
+                  wordBreak: 'break-word',
+                }}
+              >
+                {JSON.stringify(cleanupJsonForDisplay(entries), null, 2)}
+              </Typography>
+            </Paper>
           </Box>
         </TabPanel>
       </Box>

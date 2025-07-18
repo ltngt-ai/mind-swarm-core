@@ -19,8 +19,6 @@ import {
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
 } from '@mui/icons-material';
-import JsonView from '@uiw/react-json-view';
-import { darkTheme } from '@uiw/react-json-view/dark';
 
 // Utility function to clean up escaped newlines in JSON for better human readability
 const cleanupJsonForDisplay = (obj: any): any => {
@@ -91,7 +89,49 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
               color: 'text.primary',
             }}
           >
-            {content}
+            {(() => {
+              // Handle escape sequences step by step
+              let cleaned = content
+                .replace(/\\\\n/g, '\n')  // Double escaped newlines
+                .replace(/\\n/g, '\n')    // Single escaped newlines
+                .replace(/\\\\"/g, '"')   // Double escaped quotes
+                .replace(/\\"/g, '"');    // Single escaped quotes
+
+              // If it looks like JSON, try to parse and format it
+              if (cleaned.trim().startsWith('[') || cleaned.trim().startsWith('{')) {
+                try {
+                  const parsed = JSON.parse(cleaned);
+
+                  // Special handling for tools array - clean up descriptions
+                  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].name) {
+                    const cleanedTools = parsed.map(tool => {
+                      if (tool.description && tool.parameters) {
+                        // Remove the Args/Returns section from description, keep just the main description
+                        const descLines = tool.description.split('\n');
+                        const mainDesc = descLines[0]; // First line is usually the main description
+
+                        return {
+                          ...tool,
+                          description: mainDesc,
+                          // Keep parameters as-is since they're structured
+                        };
+                      }
+                      return tool;
+                    });
+                    return JSON.stringify(cleanedTools, null, 2);
+                  }
+
+
+                  return JSON.stringify(parsed, null, 2);
+                } catch (e) {
+                  console.log('JSON parse failed:', e, 'Content:', cleaned.substring(0, 200));
+                  // If parsing fails, return the cleaned version
+                  return cleaned;
+                }
+              }
+
+              return cleaned;
+            })()}
           </Typography>
         </Paper>
       </AccordionDetails>
@@ -365,7 +405,19 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 
         {/* Raw data tab */}
         {tab === 2 && (
-          <JsonView value={cleanupJsonForDisplay(llmData)} style={darkTheme} collapsed={1} />
+          <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+            <Typography
+              component="pre"
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.875rem',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {JSON.stringify(cleanupJsonForDisplay(llmData), null, 2)}
+            </Typography>
+          </Paper>
         )}
       </Box>
     );
@@ -383,7 +435,19 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
           </Typography>
         )}
         <Divider sx={{ my: 2 }} />
-        <JsonView value={cleanupJsonForDisplay(entry.data || entry)} style={darkTheme} collapsed={1} />
+        <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+          <Typography
+            component="pre"
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: '0.875rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {JSON.stringify(cleanupJsonForDisplay(entry.data || entry), null, 2)}
+          </Typography>
+        </Paper>
       </Box>
     );
   };

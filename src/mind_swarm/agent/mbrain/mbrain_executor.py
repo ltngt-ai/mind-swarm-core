@@ -741,7 +741,6 @@ class MBrainExecutor:
             # Build the structured tool entry
             tool_entry = {
                 "name": display_name,
-                "original_name": tool_name,
                 "description": tool_def.get("description", "No description available"),
                 "parameters": parameters,
                 "available_in_brains": brain_list,
