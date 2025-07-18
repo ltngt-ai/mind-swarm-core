@@ -32,11 +32,12 @@ const cleanupJsonForDisplay = (obj: any): any => {
         return cleanupJsonForDisplay(parsed);
       } catch (e) {
         // If parsing fails, just clean up the string
-        return obj.replace(/\\n/g, '\n');
+        return obj.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
       }
     }
     // Convert escaped newlines to actual newlines for better readability
-    return obj.replace(/\\n/g, '\n');
+    // Handle both double-escaped (\\n) and single-escaped (\n) newlines
+    return obj.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
   } else if (Array.isArray(obj)) {
     return obj.map(cleanupJsonForDisplay);
   } else if (obj && typeof obj === 'object') {
