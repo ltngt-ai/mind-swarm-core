@@ -89,12 +89,21 @@ class Mind_SwarmServer:
         storage_backend = EnhancedJSONStorage(data_dir / "storage")
         self.storage_service = StorageService(storage_backend, enable_cache=True)
 
+        # Initialize SubspaceService early since it's needed for user agent creation
+        from mind_swarm.core.settings import get_settings
+        from mind_swarm.services.subspace_service import SubspaceService
+
+        settings = get_settings()
+        subspaces_path = Path(settings.subspaces_dir).expanduser()
+        self.subspace_service = SubspaceService(self.storage_service, subspaces_path)
+
         # Register services with ServiceRegistry
         from mind_swarm.services.service_registry import get_service_registry
 
         registry = get_service_registry()
         registry.register(AgentManager, self.agent_manager)
         registry.register(StorageService, self.storage_service)
+        registry.register(SubspaceService, self.subspace_service)
 
         # Initialize and register knowledge pack service
         from mind_swarm.services.knowledge_pack_service import KnowledgePackService
@@ -539,17 +548,7 @@ class Mind_SwarmServer:
 
             # Create system subspace if it doesn't exist
             try:
-                from pathlib import Path
-
-                from mind_swarm.core.settings import get_settings
                 from mind_swarm.schemas.subspace import SubspaceCreate
-                from mind_swarm.services.subspace_service import SubspaceService
-
-                settings = get_settings()
-                subspaces_path = Path(settings.subspaces_dir).expanduser()
-                self.subspace_service = SubspaceService(
-                    self.storage_service, subspaces_path
-                )
 
                 try:
                     # Check if system subspace exists
@@ -587,11 +586,11 @@ class Mind_SwarmServer:
                     if root_email not in all_agents:
                         logger.info("Creating system ROOT agent...")
                         # Use the new create_mbrain_in_subspace method for system agents
-                        # Use "resilient" type which is appropriate for system administration
+                        # Use "root" type which is appropriate for system administration
                         await agent_manager.create_mbrain_in_subspace(
                             subspace_name="system",
                             agent_id="root",
-                            mbrain_type="resilient",
+                            mbrain_type="root",
                             template_vars={
                                 "name": "System ROOT Agent",
                                 "subspace_name": "system",
