@@ -675,7 +675,7 @@ class MBrainExecutor:
             "brain_tools"
         ] = unified_tools  # Store as structured JSON list
 
-        # Generate available brains list with roles
+        # Generate available brains list with roles as structured JSON
         available_brains = self._generate_available_brains_list()
         current_shared_rom["available_brains"] = available_brains
 
@@ -755,9 +755,9 @@ class MBrainExecutor:
 
         return structured_tools
 
-    def _generate_available_brains_list(self) -> str:
-        """Generate list of available brains with their roles."""
-        lines = ["=== AVAILABLE BRAINS ==="]
+    def _generate_available_brains_list(self) -> list[dict[str, Any]]:
+        """Generate list of available brains with their roles as structured JSON."""
+        available_brains = []
 
         for brain_name, brain_context in sorted(self.brains.items()):
             # Get the brain-specific ROM to find the role
@@ -766,11 +766,17 @@ class MBrainExecutor:
 
             # Check if this is the starting brain
             is_starting = brain_name == self.mbrain_config.starting_brain
-            starting_marker = " (starting brain)" if is_starting else ""
 
-            lines.append(f"- {brain_name}{starting_marker}: {brain_role}")
+            brain_entry = {
+                "name": brain_name,
+                "role": brain_role,
+                "is_starting_brain": is_starting,
+                "description": brain_role,  # Keep description for backward compatibility
+            }
 
-        return "\n".join(lines)
+            available_brains.append(brain_entry)
+
+        return available_brains
 
     def _format_tool_for_synopsis(
         self, tool_name: str, tool_def: dict[str, Any]

@@ -143,7 +143,7 @@ class SharedStaticMemory(TypedDict, total=False):
 
     # Brain configuration
     starting_brain: str  # The brain to start in
-    available_brains: str  # List of available brains with roles
+    available_brains: list[dict[str, Any]]  # List of available brains with roles
 
     # Any other agent-level static data
     metadata: dict[str, Any]
