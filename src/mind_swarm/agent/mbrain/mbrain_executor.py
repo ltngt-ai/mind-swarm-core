@@ -300,6 +300,7 @@ class MBrainExecutor:
             "mbrain_type": self.mbrain_config.id,
             "role": agent_config.get("role", "AI Assistant"),
             "description": agent_config.get("description", "M-Brain AI Agent"),
+            "starting_brain": self.mbrain_config.starting_brain,
         }
 
         # Add shared knowledge packs
@@ -313,7 +314,12 @@ class MBrainExecutor:
     ) -> None:
         """Load and expand shared knowledge pack content."""
         if not hasattr(self.mbrain_config, "shared_knowledge_packs"):
+            logger.debug("No shared_knowledge_packs attribute on mbrain_config")
             return
+
+        logger.debug(
+            f"Loading shared knowledge packs: {self.mbrain_config.shared_knowledge_packs}"
+        )
 
         # Store the knowledge pack content in the shared_knowledge field
         shared_rom["shared_knowledge"] = ""
@@ -328,6 +334,7 @@ class MBrainExecutor:
         for pack_id in self.mbrain_config.shared_knowledge_packs:
             pack = knowledge_service.get_knowledge_pack(pack_id)
             if pack:
+                logger.debug(f"Found shared knowledge pack '{pack_id}'")
                 # Append to shared_knowledge field
                 shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
             else:
@@ -343,9 +350,9 @@ class MBrainExecutor:
         if provider == "openrouter":
             # Use OpenRouter provider
             lm = dspy.LM(
-                model=f"openrouter/{model_name}"
-                if model_name
-                else "openrouter/default",
+                model=(
+                    f"openrouter/{model_name}" if model_name else "openrouter/default"
+                ),
                 api_key=api_key,
                 api_base="https://openrouter.ai/api/v1",
                 cache=False,
@@ -623,6 +630,11 @@ class MBrainExecutor:
         current_shared_rom[
             "brain_tools"
         ] = unified_synopsis  # Store as string, not dict
+
+        # Generate available brains list with roles
+        available_brains = self._generate_available_brains_list()
+        current_shared_rom["available_brains"] = available_brains
+
         self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
 
     def _create_unified_tool_synopsis(
@@ -646,30 +658,32 @@ class MBrainExecutor:
                     tool_definitions[tool_name] = tool_def
                 tool_access_map[tool_name].add(brain_name)
 
-        # Categorize tools by access pattern
+        # Categorize tools
+        # A tool is "shared" if it's available to more than one brain
+        # A tool is "exclusive" if it's only available to one brain
         shared_tools: dict[str, dict[str, Any]] = {}
         brain_exclusive_tools: dict[str, list[tuple[str, dict[str, Any]]]] = {}
 
         for tool_name, brain_set in tool_access_map.items():
-            if len(brain_set) == len(all_brain_tools):
-                # Tool is available to all brains - it's shared
+            if len(brain_set) > 1:
+                # Tool is available to multiple brains - it's shared
                 shared_tools[tool_name] = tool_definitions[tool_name]
             else:
-                # Tool is exclusive to some brains
-                for brain_name in brain_set:
-                    if brain_name not in brain_exclusive_tools:
-                        brain_exclusive_tools[brain_name] = []
-                    brain_exclusive_tools[brain_name].append(
-                        (tool_name, tool_definitions[tool_name])
-                    )
+                # Tool is exclusive to one brain
+                brain_name = next(iter(brain_set))
+                if brain_name not in brain_exclusive_tools:
+                    brain_exclusive_tools[brain_name] = []
+                brain_exclusive_tools[brain_name].append(
+                    (tool_name, tool_definitions[tool_name])
+                )
 
-        # Format shared tools (no header)
+        # Format shared tools (no prefix)
         if shared_tools:
             lines.append("")
             for tool_name, tool_def in sorted(shared_tools.items()):
                 lines.append(self._format_tool_for_synopsis(tool_name, tool_def))
 
-        # Format brain-exclusive tools (no headers)
+        # Format brain-exclusive tools (with brain prefix)
         for brain_name, exclusive_tools in sorted(brain_exclusive_tools.items()):
             if exclusive_tools:
                 lines.append("")
@@ -681,6 +695,23 @@ class MBrainExecutor:
                         f"- {tool_name}(", f"- {brain_name.upper()}.{tool_name}("
                     )
                     lines.append(formatted)
+
+        return "\n".join(lines)
+
+    def _generate_available_brains_list(self) -> str:
+        """Generate list of available brains with their roles."""
+        lines = ["=== AVAILABLE BRAINS ==="]
+
+        for brain_name, brain_context in sorted(self.brains.items()):
+            # Get the brain-specific ROM to find the role
+            brain_rom = brain_context.brain_config.get("rom", {})
+            brain_role = brain_rom.get("brain_role", "No role specified")
+
+            # Check if this is the starting brain
+            is_starting = brain_name == self.mbrain_config.starting_brain
+            starting_marker = " (starting brain)" if is_starting else ""
+
+            lines.append(f"- {brain_name}{starting_marker}: {brain_role}")
 
         return "\n".join(lines)
 

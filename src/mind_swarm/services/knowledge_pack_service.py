@@ -125,6 +125,19 @@ class RuntimeKnowledgePack:
         self.search_terms = data.get("search_terms", [])  # Keywords for search
         self.related_packs = data.get("related_packs", [])  # Related pack IDs
 
+        # Validate default_sections references
+        if self.default_sections:
+            section_ids = {
+                section.get("id")
+                for section in self.sections
+                if isinstance(section, dict)
+            }
+            for section_id in self.default_sections:
+                if section_id not in section_ids:
+                    logger.warning(
+                        f"Knowledge pack '{self.id}' has invalid default_section reference: '{section_id}' not found in sections"
+                    )
+
     def to_prompt_content(self) -> str:
         """Convert the knowledge pack to prompt content."""
         content_parts = []
@@ -134,11 +147,28 @@ class RuntimeKnowledgePack:
 
         # If default sections are specified, only include those sections' content
         if self.default_sections:
+            found_sections = False
             for section_id in self.default_sections:
                 section = self._find_section_by_id(section_id)
                 if section:
                     # Add section content directly without extra headers
                     content_parts.append(section.get("content", "").strip())
+                    found_sections = True
+                else:
+                    # Warn about missing section
+                    logger.warning(
+                        f"Knowledge pack '{self.id}' references missing section '{section_id}' in default_sections"
+                    )
+
+            # If no sections were found, warn and show all sections as fallback
+            if not found_sections:
+                logger.warning(
+                    f"Knowledge pack '{self.id}' has default_sections but none were found. Showing all sections as fallback."
+                )
+                for section in self.sections:
+                    if isinstance(section, dict):
+                        section_content = section.get("content", "")
+                        content_parts.append(section_content.strip())
         else:
             # Show all sections without extra headers
             for section in self.sections:
