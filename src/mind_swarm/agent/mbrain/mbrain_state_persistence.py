@@ -399,9 +399,7 @@ class MBrainStatePersistence:
             if serialized.brain_memory:
                 mbrain_state.brain_memory = {}
                 for brain_name, memory_data in serialized.brain_memory.items():
-                    # Create new brain memory entry - will need to import the type
-                    from datetime import datetime
-
+                    # Create new brain memory entry
                     from mind_swarm.agent.mbrain.types import BrainMemoryEntry
 
                     entry = BrainMemoryEntry(
