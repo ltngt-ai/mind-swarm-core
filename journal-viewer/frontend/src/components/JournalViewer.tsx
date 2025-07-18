@@ -48,6 +48,23 @@ const debugError = (...args: any[]) => {
   }
 };
 
+// Utility function to clean up escaped newlines in JSON for better human readability
+const cleanupJsonForDisplay = (obj: any): any => {
+  if (typeof obj === 'string') {
+    // Convert escaped newlines to actual newlines for better readability
+    return obj.replace(/\\n/g, '\n');
+  } else if (Array.isArray(obj)) {
+    return obj.map(cleanupJsonForDisplay);
+  } else if (obj && typeof obj === 'object') {
+    const cleaned: any = {};
+    for (const [key, value] of Object.entries(obj)) {
+      cleaned[key] = cleanupJsonForDisplay(value);
+    }
+    return cleaned;
+  }
+  return obj;
+};
+
 interface TabPanelProps {
   children?: React.ReactNode;
   index: number;
@@ -312,7 +329,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
       case 'memory_snapshot':
         return <MemoryView data={entry.data} />;
       default:
-        return <JsonView value={entry.data} style={darkTheme} collapsed={1} />;
+        return <JsonView value={cleanupJsonForDisplay(entry.data)} style={darkTheme} collapsed={1} />;
     }
   };
 
@@ -521,7 +538,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
         <TabPanel value={tabValue} index={2}>
           <Box p={2}>
             {summary ? (
-              <JsonView value={summary} style={darkTheme} collapsed={1} />
+              <JsonView value={cleanupJsonForDisplay(summary)} style={darkTheme} collapsed={1} />
             ) : (
               <Typography>No summary available</Typography>
             )}
@@ -530,7 +547,7 @@ export const JournalViewer: React.FC<JournalViewerProps> = ({ journal }) => {
 
         <TabPanel value={tabValue} index={3}>
           <Box p={2}>
-            <JsonView value={entries} style={darkTheme} collapsed={2} />
+            <JsonView value={cleanupJsonForDisplay(entries)} style={darkTheme} collapsed={2} />
           </Box>
         </TabPanel>
       </Box>

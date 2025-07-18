@@ -22,6 +22,23 @@ import {
 import JsonView from '@uiw/react-json-view';
 import { darkTheme } from '@uiw/react-json-view/dark';
 
+// Utility function to clean up escaped newlines in JSON for better human readability
+const cleanupJsonForDisplay = (obj: any): any => {
+  if (typeof obj === 'string') {
+    // Convert escaped newlines to actual newlines for better readability
+    return obj.replace(/\\n/g, '\n');
+  } else if (Array.isArray(obj)) {
+    return obj.map(cleanupJsonForDisplay);
+  } else if (obj && typeof obj === 'object') {
+    const cleaned: any = {};
+    for (const [key, value] of Object.entries(obj)) {
+      cleaned[key] = cleanupJsonForDisplay(value);
+    }
+    return cleaned;
+  }
+  return obj;
+};
+
 interface DetailedEntryViewProps {
   entry: any;
   open: boolean;
@@ -337,7 +354,7 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 
         {/* Raw data tab */}
         {tab === 2 && (
-          <JsonView value={llmData} style={darkTheme} collapsed={1} />
+          <JsonView value={cleanupJsonForDisplay(llmData)} style={darkTheme} collapsed={1} />
         )}
       </Box>
     );
@@ -355,7 +372,7 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
           </Typography>
         )}
         <Divider sx={{ my: 2 }} />
-        <JsonView value={entry.data || entry} style={darkTheme} collapsed={1} />
+        <JsonView value={cleanupJsonForDisplay(entry.data || entry)} style={darkTheme} collapsed={1} />
       </Box>
     );
   };
