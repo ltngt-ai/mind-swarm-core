@@ -777,48 +777,6 @@ class MBrainExecutor:
 
         return available_brains
 
-    def _format_tool_for_synopsis(
-        self, tool_name: str, tool_def: dict[str, Any]
-    ) -> str:
-        """Format a single tool for the unified synopsis."""
-        # Get description and preserve formatting
-        description = tool_def.get("description", "No description available")
-
-        # Split into lines and clean them up, preserving structure
-        lines = description.split("\n")
-        formatted_lines = []
-        for line in lines:
-            stripped = line.strip()
-            if stripped:
-                formatted_lines.append(stripped)
-
-        # Join with newlines and proper indentation
-        if formatted_lines:
-            description = "\n    ".join(formatted_lines)
-        else:
-            description = "No description available"
-
-        # Extract parameters
-        params_schema = tool_def.get("parameters_schema", {})
-        param_parts = []
-
-        if params_schema and "properties" in params_schema:
-            required_params = params_schema.get("required", [])
-
-            for param_name, param_info in params_schema["properties"].items():
-                param_type = param_info.get("type", "any")
-                # Use ? suffix for optional parameters
-                if param_name in required_params:
-                    param_parts.append(f"{param_name}:{param_type}")
-                else:
-                    param_parts.append(f"{param_name}:{param_type}?")
-
-        # Build the parameter list
-        param_str = ", ".join(param_parts) if param_parts else ""
-
-        # Return with proper formatting and newlines
-        return f"- {tool_name}({param_str})\n    {description}"
-
     async def process_wake(self, agent_home_path: str | None = None) -> dict[str, Any]:
         """Process wake event using the new state machine architecture.
 

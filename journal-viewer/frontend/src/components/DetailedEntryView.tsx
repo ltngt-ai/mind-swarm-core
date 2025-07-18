@@ -19,34 +19,8 @@ import {
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
 } from '@mui/icons-material';
+import { cleanupJsonForDisplay } from '../utils/jsonUtils';
 
-// Utility function to clean up escaped newlines in JSON for better human readability
-const cleanupJsonForDisplay = (obj: any): any => {
-  if (typeof obj === 'string') {
-    // Check if the string looks like JSON and try to parse it
-    if (obj.trim().startsWith('{') || obj.trim().startsWith('[')) {
-      try {
-        const parsed = JSON.parse(obj);
-        return cleanupJsonForDisplay(parsed);
-      } catch (e) {
-        // If parsing fails, just clean up the string
-        return obj.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
-      }
-    }
-    // Convert escaped newlines to actual newlines for better readability
-    // Handle both double-escaped (\\n) and single-escaped (\n) newlines
-    return obj.replace(/\\\\n/g, '\n').replace(/\\n/g, '\n');
-  } else if (Array.isArray(obj)) {
-    return obj.map(cleanupJsonForDisplay);
-  } else if (obj && typeof obj === 'object') {
-    const cleaned: any = {};
-    for (const [key, value] of Object.entries(obj)) {
-      cleaned[key] = cleanupJsonForDisplay(value);
-    }
-    return cleaned;
-  }
-  return obj;
-};
 
 interface DetailedEntryViewProps {
   entry: any;
@@ -90,12 +64,11 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
             }}
           >
             {(() => {
-              // Handle escape sequences step by step
-              let cleaned = content
-                .replace(/\\\\n/g, '\n')  // Double escaped newlines
-                .replace(/\\n/g, '\n')    // Single escaped newlines
-                .replace(/\\\\"/g, '"')   // Double escaped quotes
-                .replace(/\\"/g, '"');    // Single escaped quotes
+              // First apply standard cleanup
+              const cleanedContent = cleanupJsonForDisplay(content);
+
+              // If it's already an object (from cleanupJsonForDisplay), convert back to string for consistency
+              const cleaned = typeof cleanedContent === 'string' ? cleanedContent : JSON.stringify(cleanedContent, null, 2);
 
               // If it looks like JSON, try to parse and format it
               if (cleaned.trim().startsWith('[') || cleaned.trim().startsWith('{')) {
@@ -120,7 +93,6 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
                     });
                     return JSON.stringify(cleanedTools, null, 2);
                   }
-
 
                   return JSON.stringify(parsed, null, 2);
                 } catch (e) {
