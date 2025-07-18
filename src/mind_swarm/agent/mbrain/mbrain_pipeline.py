@@ -97,25 +97,9 @@ class MBrainPipeline:
                 # This ensures brains see both their specific knowledge and shared knowledge
                 merged_static_memory: dict[str, Any] = dict(original_shared_memory)
 
-                # Add brain-specific static memory (including expanded knowledge packs)
+                # Add brain-specific static memory (but skip expanded_knowledge as it's handled by structured knowledge packs)
                 if self.static_memory:
-                    # Brain-specific knowledge should be added to shared_knowledge
-                    if "expanded_knowledge" in self.static_memory:
-                        current_shared_knowledge = merged_static_memory.get(
-                            "shared_knowledge", ""
-                        )
-                        if current_shared_knowledge:
-                            merged_static_memory["shared_knowledge"] = (
-                                current_shared_knowledge
-                                + "\n\n"
-                                + self.static_memory["expanded_knowledge"]
-                            )
-                        else:
-                            merged_static_memory[
-                                "shared_knowledge"
-                            ] = self.static_memory["expanded_knowledge"]
-
-                    # Add other brain-specific static memory items
+                    # Add other brain-specific static memory items (skip expanded_knowledge)
                     for key, value in self.static_memory.items():
                         if (
                             key != "expanded_knowledge"

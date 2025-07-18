@@ -391,17 +391,16 @@ class MBrainStatePersistence:
             if serialized.notepad_data:
                 self._restore_object_dict(mbrain_state.notepad, serialized.notepad_data)
 
-            # Restore shared ROM
-            if serialized.shared_rom:
-                mbrain_state.shared_rom = serialized.shared_rom.copy()
+            # Skip restoring shared ROM - it will be rebuilt by the executor
+            # The ROM contains runtime data and should be regenerated on restore
+            # to ensure it has the latest knowledge packs, tools, and configuration
+            pass
 
             # Restore brain memory (this is more complex due to dataclass structure)
             if serialized.brain_memory:
                 mbrain_state.brain_memory = {}
                 for brain_name, memory_data in serialized.brain_memory.items():
-                    # Create new brain memory entry - will need to import the type
-                    from datetime import datetime
-
+                    # Create new brain memory entry
                     from mind_swarm.agent.mbrain.types import BrainMemoryEntry
 
                     entry = BrainMemoryEntry(

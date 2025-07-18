@@ -314,15 +314,15 @@ class MBrainExecutor:
     ) -> None:
         """Load and expand shared knowledge pack content."""
         if not hasattr(self.mbrain_config, "shared_knowledge_packs"):
-            logger.debug("No shared_knowledge_packs attribute on mbrain_config")
+            logger.warning("No shared_knowledge_packs attribute on mbrain_config")
             return
 
-        logger.debug(
+        logger.info(
             f"Loading shared knowledge packs: {self.mbrain_config.shared_knowledge_packs}"
         )
 
-        # Store the knowledge pack content in the shared_knowledge field
-        shared_rom["shared_knowledge"] = ""
+        # Store the knowledge pack content in the new structured format
+        shared_rom["shared_knowledge_packs"] = []
 
         # Load and expand shared knowledge pack content
         from mind_swarm.services.knowledge_pack_service import (
@@ -331,12 +331,31 @@ class MBrainExecutor:
 
         knowledge_service = get_knowledge_pack_service()
 
-        for pack_id in self.mbrain_config.shared_knowledge_packs:
+        for pack_config in self.mbrain_config.shared_knowledge_packs:
+            # Handle both old format (string) and new format (dict with id and priority)
+            if isinstance(pack_config, str):
+                # Old format: just the pack ID
+                pack_id = pack_config
+                priority = "medium"  # Default priority
+            else:
+                # New format: dict with id and priority
+                pack_id = pack_config.get("id")
+                priority = pack_config.get("priority", "medium")
+
             pack = knowledge_service.get_knowledge_pack(pack_id)
             if pack:
-                logger.debug(f"Found shared knowledge pack '{pack_id}'")
-                # Append to shared_knowledge field
-                shared_rom["shared_knowledge"] += f"\n{pack.to_prompt_content()}"
+                logger.info(
+                    f"Found shared knowledge pack '{pack_id}' with priority '{priority}'"
+                )
+                # Add to structured knowledge packs list
+                shared_rom["shared_knowledge_packs"].append(
+                    {
+                        "id": pack_id,
+                        "priority": priority,
+                        "content": pack.to_prompt_content(),
+                    }
+                )
+                logger.info(f"Added shared knowledge pack '{pack_id}' to ROM")
             else:
                 logger.warning(f"Shared knowledge pack '{pack_id}' not found")
 
@@ -462,16 +481,41 @@ class MBrainExecutor:
 
                 knowledge_service = get_knowledge_pack_service()
 
-                for pack_id in brain_knowledge_packs:
+                # Initialize brain-specific knowledge packs structure
+                brain_knowledge_packs_key = f"{brain_name}_knowledge_packs"
+                brain_knowledge_packs_list = []
+
+                for pack_config in brain_knowledge_packs:
+                    # Handle both old format (string) and new format (dict with id and priority)
+                    if isinstance(pack_config, str):
+                        # Old format: just the pack ID
+                        pack_id = pack_config
+                        priority = "medium"  # Default priority
+                    else:
+                        # New format: dict with id and priority
+                        pack_id = pack_config.get("id")
+                        priority = pack_config.get("priority", "medium")
+
                     pack = knowledge_service.get_knowledge_pack(pack_id)
                     if pack:
-                        # Store the expanded knowledge pack content with brain prefix
-                        pack_key = f"{brain_name}_knowledge_pack_{pack_id}"
-                        current_shared_rom[pack_key] = pack.to_prompt_content()  # type: ignore
+                        # Add to structured brain knowledge packs list
+                        brain_knowledge_packs_list.append(
+                            {
+                                "id": pack_id,
+                                "priority": priority,
+                                "content": pack.to_prompt_content(),
+                            }
+                        )
+                        logger.debug(
+                            f"Brain '{brain_name}' knowledge pack '{pack_id}' loaded with priority '{priority}'"
+                        )
                     else:
                         logger.warning(
                             f"Brain '{brain_name}' knowledge pack '{pack_id}' not found"
                         )
+
+                # Store the brain knowledge packs list (cast to Any to handle dynamic keys)
+                current_shared_rom[brain_knowledge_packs_key] = brain_knowledge_packs_list  # type: ignore
 
             self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
 
@@ -622,16 +666,16 @@ class MBrainExecutor:
         for brain_name, brain_context in self.brains.items():
             all_brain_tools[brain_name] = brain_context.tools
 
-        # Generate synopsis
-        unified_synopsis = self._create_unified_tool_synopsis(all_brain_tools)
+        # Generate structured tools synopsis
+        unified_tools = self._create_unified_tool_synopsis(all_brain_tools)
 
-        # Update shared ROM with the unified synopsis as a string
+        # Update shared ROM with the structured tools
         current_shared_rom = self.state.get_shared_rom()
         current_shared_rom[
             "brain_tools"
-        ] = unified_synopsis  # Store as string, not dict
+        ] = unified_tools  # Store as structured JSON list
 
-        # Generate available brains list with roles
+        # Generate available brains list with roles as structured JSON
         available_brains = self._generate_available_brains_list()
         current_shared_rom["available_brains"] = available_brains
 
@@ -639,10 +683,8 @@ class MBrainExecutor:
 
     def _create_unified_tool_synopsis(
         self, all_brain_tools: dict[str, dict[str, Any]]
-    ) -> str:
-        """Create unified tool synopsis showing all tools across all brains."""
-        lines = ["=== M-BRAIN TOOL REFERENCE ==="]
-
+    ) -> list[dict[str, Any]]:
+        """Create unified tool synopsis as structured JSON showing all tools across all brains."""
         # Analyze tool access patterns
         tool_access_map: dict[
             str, set[str]
@@ -658,49 +700,63 @@ class MBrainExecutor:
                     tool_definitions[tool_name] = tool_def
                 tool_access_map[tool_name].add(brain_name)
 
-        # Categorize tools
-        # A tool is "shared" if it's available to more than one brain
-        # A tool is "exclusive" if it's only available to one brain
-        shared_tools: dict[str, dict[str, Any]] = {}
-        brain_exclusive_tools: dict[str, list[tuple[str, dict[str, Any]]]] = {}
+        # Build structured tool list
+        structured_tools = []
 
         for tool_name, brain_set in tool_access_map.items():
-            if len(brain_set) > 1:
-                # Tool is available to multiple brains - it's shared
-                shared_tools[tool_name] = tool_definitions[tool_name]
-            else:
-                # Tool is exclusive to one brain
-                brain_name = next(iter(brain_set))
-                if brain_name not in brain_exclusive_tools:
-                    brain_exclusive_tools[brain_name] = []
-                brain_exclusive_tools[brain_name].append(
-                    (tool_name, tool_definitions[tool_name])
-                )
+            tool_def = tool_definitions[tool_name]
 
-        # Format shared tools (no prefix)
-        if shared_tools:
-            lines.append("")
-            for tool_name, tool_def in sorted(shared_tools.items()):
-                lines.append(self._format_tool_for_synopsis(tool_name, tool_def))
+            # Determine if tool is shared or exclusive
+            is_shared = len(brain_set) > 1
+            brain_list = sorted(brain_set)
 
-        # Format brain-exclusive tools (with brain prefix)
-        for brain_name, exclusive_tools in sorted(brain_exclusive_tools.items()):
-            if exclusive_tools:
-                lines.append("")
-                for tool_name, tool_def in sorted(exclusive_tools):
-                    # Use brain prefix for exclusive tools
-                    formatted = self._format_tool_for_synopsis(tool_name, tool_def)
-                    # Replace the tool name with prefixed version
-                    formatted = formatted.replace(
-                        f"- {tool_name}(", f"- {brain_name.upper()}.{tool_name}("
+            # Clean up the tool name for display
+            display_name = tool_name
+            if not is_shared:
+                # For exclusive tools, prefix with brain name
+                brain_name = brain_list[0]
+                display_name = f"{brain_name.upper()}.{tool_name}"
+
+            # Extract parameters with clean structure
+            params_schema = tool_def.get("parameters_schema", {})
+            parameters = []
+
+            if params_schema and "properties" in params_schema:
+                required_params = params_schema.get("required", [])
+
+                for param_name, param_info in params_schema["properties"].items():
+                    param_type = param_info.get("type", "any")
+                    is_required = param_name in required_params
+                    param_desc = param_info.get("description", "No description")
+
+                    parameters.append(
+                        {
+                            "name": param_name,
+                            "type": param_type,
+                            "required": is_required,
+                            "description": param_desc,
+                        }
                     )
-                    lines.append(formatted)
 
-        return "\n".join(lines)
+            # Build the structured tool entry
+            tool_entry = {
+                "name": display_name,
+                "description": tool_def.get("description", "No description available"),
+                "parameters": parameters,
+                "available_in_brains": brain_list,
+                "is_shared": is_shared,
+            }
 
-    def _generate_available_brains_list(self) -> str:
-        """Generate list of available brains with their roles."""
-        lines = ["=== AVAILABLE BRAINS ==="]
+            structured_tools.append(tool_entry)
+
+        # Sort tools by name for consistent ordering
+        structured_tools.sort(key=lambda x: x["name"])
+
+        return structured_tools
+
+    def _generate_available_brains_list(self) -> list[dict[str, Any]]:
+        """Generate list of available brains with their roles as structured JSON."""
+        available_brains = []
 
         for brain_name, brain_context in sorted(self.brains.items()):
             # Get the brain-specific ROM to find the role
@@ -709,53 +765,17 @@ class MBrainExecutor:
 
             # Check if this is the starting brain
             is_starting = brain_name == self.mbrain_config.starting_brain
-            starting_marker = " (starting brain)" if is_starting else ""
 
-            lines.append(f"- {brain_name}{starting_marker}: {brain_role}")
+            brain_entry = {
+                "name": brain_name,
+                "role": brain_role,
+                "is_starting_brain": is_starting,
+                "description": brain_role,  # Keep description for backward compatibility
+            }
 
-        return "\n".join(lines)
+            available_brains.append(brain_entry)
 
-    def _format_tool_for_synopsis(
-        self, tool_name: str, tool_def: dict[str, Any]
-    ) -> str:
-        """Format a single tool for the unified synopsis."""
-        # Get description and preserve formatting
-        description = tool_def.get("description", "No description available")
-
-        # Split into lines and clean them up, preserving structure
-        lines = description.split("\n")
-        formatted_lines = []
-        for line in lines:
-            stripped = line.strip()
-            if stripped:
-                formatted_lines.append(stripped)
-
-        # Join with newlines and proper indentation
-        if formatted_lines:
-            description = "\n    ".join(formatted_lines)
-        else:
-            description = "No description available"
-
-        # Extract parameters
-        params_schema = tool_def.get("parameters_schema", {})
-        param_parts = []
-
-        if params_schema and "properties" in params_schema:
-            required_params = params_schema.get("required", [])
-
-            for param_name, param_info in params_schema["properties"].items():
-                param_type = param_info.get("type", "any")
-                # Use ? suffix for optional parameters
-                if param_name in required_params:
-                    param_parts.append(f"{param_name}:{param_type}")
-                else:
-                    param_parts.append(f"{param_name}:{param_type}?")
-
-        # Build the parameter list
-        param_str = ", ".join(param_parts) if param_parts else ""
-
-        # Return with proper formatting and newlines
-        return f"- {tool_name}({param_str})\n    {description}"
+        return available_brains
 
     async def process_wake(self, agent_home_path: str | None = None) -> dict[str, Any]:
         """Process wake event using the new state machine architecture.
@@ -1065,10 +1085,74 @@ class MBrainExecutor:
                 if self.journal:
                     self.unified_state_machine.journal = self.journal
 
+            # Rebuild ROM with current knowledge packs and tools
+            await self._rebuild_shared_rom()
+
             logger.debug("Restored M-Brain state dependencies")
 
         except Exception as e:
             logger.warning(f"Failed to restore some state dependencies: {e}")
+
+    async def _rebuild_shared_rom(self) -> None:
+        """Rebuild shared ROM with current knowledge packs and tools after state restoration."""
+        if not self.state:
+            return
+
+        try:
+            logger.debug("Rebuilding shared ROM with current knowledge packs and tools")
+
+            # Get current ROM to preserve any restored state
+            current_rom = self.state.get_shared_rom()
+
+            # Rebuild shared knowledge packs with current state
+            await self._load_shared_knowledge_packs(current_rom)
+
+            # Rebuild brain-specific knowledge packs and ROM data
+            for brain_name, brain_context in self.brains.items():
+                brain_config = brain_context.brain_config
+                brain_rom = brain_config.get("rom", {})
+                if brain_rom:
+                    # Set brain-specific ROM data - use type ignore for dynamic keys
+                    current_rom[f"{brain_name}_rom"] = brain_rom  # type: ignore
+
+                    # Rebuild brain-specific knowledge packs
+                    brain_knowledge_packs = brain_config.get("knowledge_packs", [])
+                    if brain_knowledge_packs:
+                        brain_knowledge_packs_list = []
+                        for pack in brain_knowledge_packs:
+                            if isinstance(pack, dict) and "id" in pack:
+                                pack_id = pack["id"]
+                                priority = pack.get("priority", "medium")
+
+                                # Load knowledge pack content
+                                from mind_swarm.services.knowledge_pack_service import (
+                                    get_knowledge_pack_service,
+                                )
+
+                                knowledge_pack_service = get_knowledge_pack_service()
+                                knowledge_pack = (
+                                    knowledge_pack_service.get_knowledge_pack(pack_id)
+                                )
+                                if knowledge_pack:
+                                    brain_knowledge_packs_list.append(
+                                        {
+                                            "id": pack_id,
+                                            "priority": priority,
+                                            "content": knowledge_pack.to_prompt_content(),
+                                        }
+                                    )
+
+                        # Store in ROM - use type ignore for dynamic keys
+                        brain_knowledge_packs_key = f"{brain_name}_knowledge_packs"
+                        current_rom[brain_knowledge_packs_key] = brain_knowledge_packs_list  # type: ignore
+
+            # Rebuild tool synopsis and available brains
+            self._generate_unified_tool_synopsis()
+
+            logger.debug("Successfully rebuilt shared ROM")
+
+        except Exception as e:
+            logger.warning(f"Failed to rebuild shared ROM: {e}")
 
     async def shutdown(
         self, agent_home_path: str | None = None, save_state: bool = True

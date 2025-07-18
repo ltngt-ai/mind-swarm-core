@@ -19,8 +19,8 @@ import {
   Close as CloseIcon,
   ExpandMore as ExpandMoreIcon,
 } from '@mui/icons-material';
-import JsonView from '@uiw/react-json-view';
-import { darkTheme } from '@uiw/react-json-view/dark';
+import { cleanupJsonForDisplay } from '../utils/jsonUtils';
+
 
 interface DetailedEntryViewProps {
   entry: any;
@@ -63,7 +63,47 @@ const CollapsibleSection: React.FC<CollapsibleSectionProps> = ({
               color: 'text.primary',
             }}
           >
-            {content}
+            {(() => {
+              // First apply standard cleanup
+              const cleanedContent = cleanupJsonForDisplay(content);
+
+              // If it's already an object (from cleanupJsonForDisplay), convert back to string for consistency
+              const cleaned = typeof cleanedContent === 'string' ? cleanedContent : JSON.stringify(cleanedContent, null, 2);
+
+              // If it looks like JSON, try to parse and format it
+              if (cleaned.trim().startsWith('[') || cleaned.trim().startsWith('{')) {
+                try {
+                  const parsed = JSON.parse(cleaned);
+
+                  // Special handling for tools array - clean up descriptions
+                  if (Array.isArray(parsed) && parsed.length > 0 && parsed[0].name) {
+                    const cleanedTools = parsed.map(tool => {
+                      if (tool.description && tool.parameters) {
+                        // Remove the Args/Returns section from description, keep just the main description
+                        const descLines = tool.description.split('\n');
+                        const mainDesc = descLines[0]; // First line is usually the main description
+
+                        return {
+                          ...tool,
+                          description: mainDesc,
+                          // Keep parameters as-is since they're structured
+                        };
+                      }
+                      return tool;
+                    });
+                    return JSON.stringify(cleanedTools, null, 2);
+                  }
+
+                  return JSON.stringify(parsed, null, 2);
+                } catch (e) {
+                  console.log('JSON parse failed:', e, 'Content:', cleaned.substring(0, 200));
+                  // If parsing fails, return the cleaned version
+                  return cleaned;
+                }
+              }
+
+              return cleaned;
+            })()}
           </Typography>
         </Paper>
       </AccordionDetails>
@@ -337,7 +377,19 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
 
         {/* Raw data tab */}
         {tab === 2 && (
-          <JsonView value={llmData} style={darkTheme} collapsed={1} />
+          <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+            <Typography
+              component="pre"
+              sx={{
+                fontFamily: 'monospace',
+                fontSize: '0.875rem',
+                whiteSpace: 'pre-wrap',
+                wordBreak: 'break-word',
+              }}
+            >
+              {JSON.stringify(cleanupJsonForDisplay(llmData), null, 2)}
+            </Typography>
+          </Paper>
         )}
       </Box>
     );
@@ -355,7 +407,19 @@ export const DetailedEntryView: React.FC<DetailedEntryViewProps> = ({
           </Typography>
         )}
         <Divider sx={{ my: 2 }} />
-        <JsonView value={entry.data || entry} style={darkTheme} collapsed={1} />
+        <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+          <Typography
+            component="pre"
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: '0.875rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {JSON.stringify(cleanupJsonForDisplay(entry.data || entry), null, 2)}
+          </Typography>
+        </Paper>
       </Box>
     );
   };

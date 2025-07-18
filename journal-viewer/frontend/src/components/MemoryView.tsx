@@ -16,8 +16,7 @@ import {
 } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import JsonView from '@uiw/react-json-view';
-import { darkTheme } from '@uiw/react-json-view/dark';
+import { cleanupJsonForDisplay } from '../utils/jsonUtils';
 
 interface MemoryViewProps {
   data: any;
@@ -130,11 +129,19 @@ export const MemoryView: React.FC<MemoryViewProps> = ({ data }) => {
                     <TableCell colSpan={5} sx={{ py: 0 }}>
                       <Collapse in={expandedRows.has(index)}>
                         <Box sx={{ p: 2 }}>
-                          <JsonView
-                            value={entry}
-                            style={darkTheme}
-                            collapsed={1}
-                          />
+                          <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 400, overflow: 'auto' }}>
+                            <Typography
+                              component="pre"
+                              sx={{
+                                fontFamily: 'monospace',
+                                fontSize: '0.875rem',
+                                whiteSpace: 'pre-wrap',
+                                wordBreak: 'break-word',
+                              }}
+                            >
+                              {JSON.stringify(cleanupJsonForDisplay(entry), null, 2)}
+                            </Typography>
+                          </Paper>
                         </Box>
                       </Collapse>
                     </TableCell>

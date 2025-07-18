@@ -142,9 +142,6 @@ class RuntimeKnowledgePack:
         """Convert the knowledge pack to prompt content."""
         content_parts = []
 
-        # Add minimal header marker for tracking
-        content_parts.append(f"-=-=-= Knowledge Pack: {self.id} -=-=-=")
-
         # If default sections are specified, only include those sections' content
         if self.default_sections:
             found_sections = False
@@ -175,9 +172,6 @@ class RuntimeKnowledgePack:
                 if isinstance(section, dict):
                     section_content = section.get("content", "")
                     content_parts.append(section_content.strip())
-
-        # Add end marker
-        content_parts.append(f"-=-=-= End Knowledge Pack: {self.id} -=-=-=")
 
         return "\n\n".join(content_parts)
 

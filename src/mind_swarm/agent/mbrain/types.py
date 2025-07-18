@@ -135,17 +135,21 @@ class SharedStaticMemory(TypedDict, total=False):
     description: str
 
     # Shared knowledge
-    shared_knowledge: str  # Expanded shared knowledge packs
+    shared_knowledge: str  # Expanded shared knowledge packs (legacy)
+    shared_knowledge_packs: list[dict[str, str]]  # New structured format
 
     # Tool capabilities across all brains
-    brain_tools: str  # Unified tool synopsis for all brains
+    brain_tools: list[dict[str, Any]]  # Structured tools list for all brains
 
     # Brain configuration
     starting_brain: str  # The brain to start in
-    available_brains: str  # List of available brains with roles
+    available_brains: list[dict[str, Any]]  # List of available brains with roles
 
     # Any other agent-level static data
     metadata: dict[str, Any]
+
+    # Dynamic brain-specific entries (brain_name_rom, brain_name_knowledge_packs, etc.)
+    # These are added dynamically during runtime so we need Any to handle them
 
 
 class BrainStaticMemory(TypedDict, total=False):

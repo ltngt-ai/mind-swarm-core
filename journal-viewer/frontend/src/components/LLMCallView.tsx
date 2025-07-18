@@ -7,10 +7,8 @@ import {
   Tab,
   Chip,
   Grid,
-  Divider,
 } from '@mui/material';
-import JsonView from '@uiw/react-json-view';
-import { darkTheme } from '@uiw/react-json-view/dark';
+import { cleanupJsonForDisplay } from '../utils/jsonUtils';
 
 interface LLMCallViewProps {
   data: any;
@@ -104,7 +102,19 @@ export const LLMCallView: React.FC<LLMCallViewProps> = ({ data }) => {
       )}
 
       {tab === 2 && (
-        <JsonView value={data} style={darkTheme} collapsed={1} />
+        <Paper sx={{ p: 2, bgcolor: 'background.default', maxHeight: 600, overflow: 'auto' }}>
+          <Typography
+            component="pre"
+            sx={{
+              fontFamily: 'monospace',
+              fontSize: '0.875rem',
+              whiteSpace: 'pre-wrap',
+              wordBreak: 'break-word',
+            }}
+          >
+            {JSON.stringify(cleanupJsonForDisplay(data), null, 2)}
+          </Typography>
+        </Paper>
       )}
     </Box>
   );
