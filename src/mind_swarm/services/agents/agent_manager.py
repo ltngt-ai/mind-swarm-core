@@ -370,6 +370,102 @@ class AgentManager:
                 }
         return result
 
+    async def get_agent_config_by_email(
+        self, agent_email: str
+    ) -> dict[str, Any] | None:
+        """Get agent configuration by email address.
+
+        Args:
+            agent_email: Agent email address (e.g., 'user-ea7c88b1@system.server.mind-swarm.ai')
+
+        Returns:
+            Dictionary with agent configuration including:
+            - agent_type: The agent type ID (from shared_rom.mbrain_type)
+            - ai_config: The AI configuration (model from state.json, plus defaults)
+            - agent_id: The agent ID
+            - subspace_name: The subspace name
+
+        Returns None if agent not found.
+        """
+        try:
+            # Parse email to get agent_id and subspace
+            from mind_swarm.communication import parse_email_address
+
+            agent_id, subspace_name = parse_email_address(agent_email)
+
+            # Get the agent state from subspace storage
+            from mind_swarm.services.service_registry import get_service_registry
+            from mind_swarm.services.subspace_service import SubspaceService
+
+            registry = get_service_registry()
+            subspace_service = registry.get(SubspaceService)
+
+            if not subspace_service:
+                logger.error("SubspaceService not available")
+                return None
+
+            # Get agent state file from subspace
+            agent_home = await subspace_service.get_agent_home_path(
+                subspace_name, agent_id
+            )
+            state_file = Path(agent_home) / "state.json"
+
+            if state_file.exists():
+                import json
+
+                with open(state_file) as f:
+                    state = json.load(f)
+
+                # Get agent type from shared_rom.mbrain_type
+                agent_type = None
+                if "shared_rom" in state and isinstance(state["shared_rom"], dict):
+                    agent_type = state["shared_rom"].get("mbrain_type")
+
+                if not agent_type:
+                    logger.warning(f"No mbrain_type in shared_rom for {agent_email}")
+                    return None
+
+                # Get model name directly from state
+                model_name = state.get("model_name")
+
+                # Build AI config from state data
+                # TODO: Currently hardcoding provider to openrouter, should be stored in state
+                ai_config = {
+                    "model": model_name,
+                    "provider": "openrouter",  # Hardcoded for now - should be in state
+                    "temperature": 0.1,  # Default temperature
+                    "max_tokens": 4096,  # Default max tokens
+                }
+
+                # Try to get default config from agent type registry for other settings
+                from mind_swarm.agent.mbrain import get_mbrain_registry
+
+                mbrain_registry = get_mbrain_registry()
+                mbrain_config = mbrain_registry.get_config(agent_type)
+
+                if mbrain_config and mbrain_config.default_ai_config:
+                    # Override with any settings from the agent type config
+                    ai_config.update(mbrain_config.default_ai_config)
+                    # But keep the model from state as it's the actual one being used
+                    ai_config["model"] = model_name
+
+                return {
+                    "agent_id": agent_id,
+                    "subspace_name": subspace_name,
+                    "agent_type": agent_type,
+                    "ai_config": ai_config,
+                    "model_name": model_name,
+                }
+            else:
+                logger.info(
+                    f"No state file found for agent {agent_email} at {state_file}"
+                )
+                return None
+
+        except Exception as e:
+            logger.error(f"Failed to get agent config for {agent_email}: {e}")
+            return None
+
     # _update_project_agent_registry method removed - project registry eliminated
 
     async def _log_model_configuration(
