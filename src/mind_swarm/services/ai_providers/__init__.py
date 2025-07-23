@@ -1,6 +1,8 @@
 """AI Providers module initialization"""
 
 from .base import AIService, AIStreamChunk
+from .dspy_lm_base import MindSwarmDSPyLM
+from .dspy_openrouter import OpenRouterDSPyLM
 from .factory import AIProviderFactory
 
 # Import providers to register them
@@ -8,6 +10,9 @@ from .openrouter import OpenRouterAIService
 
 # Register default providers
 AIProviderFactory.register_provider("openrouter", OpenRouterAIService)
+
+# Register DSPy LM providers
+AIProviderFactory.register_dspy_provider("openrouter", OpenRouterDSPyLM)
 
 
 # Register with model registry when available
@@ -31,4 +36,6 @@ __all__ = [
     "AIStreamChunk",
     "AIProviderFactory",
     "OpenRouterAIService",
+    "MindSwarmDSPyLM",
+    "OpenRouterDSPyLM",
 ]
