@@ -198,7 +198,7 @@ class MBrainExecutor:
         subspace_name: str,
     ) -> None:
         """Initialize the MBrain state."""
-        model_name = agent_config.get("model_name")
+        model_name = agent_config.get("model_name") or agent_config.get("model")
         context_length = agent_config.get("context_length")
 
         self.state = MBrainState(
@@ -367,30 +367,23 @@ class MBrainExecutor:
 
     async def _configure_ai_provider(self, agent_config: dict[str, Any]) -> None:
         """Configure the AI provider (DSPy)."""
+        from mind_swarm.agent.ai_execution.dspy_lm_factory import DSPyLMFactory
+
         api_key = load_api_key()
         provider = agent_config.get("provider", "openrouter")
-        model_name = agent_config.get("model_name")
+        model_name = agent_config.get("model_name") or agent_config.get("model")
 
-        # Configure DSPy based on provider
-        if provider == "openrouter":
-            # Use OpenRouter provider
-            lm = dspy.LM(
-                model=(
-                    f"openrouter/{model_name}" if model_name else "openrouter/default"
-                ),
-                api_key=api_key,
-                api_base="https://openrouter.ai/api/v1",
-                cache=False,
-            )
-            dspy.configure(lm=lm)
-        else:
-            # Fallback to default provider
-            lm = dspy.LM(
-                model=model_name or "gpt-3.5-turbo",
-                api_key=api_key,
-                cache=False,
-            )
-            dspy.configure(lm=lm)
+        # Use factory to create LM (it handles lite-lm/ prefix internally)
+        lm = DSPyLMFactory.create_lm(
+            provider=provider,
+            model_name=model_name,
+            api_key=api_key,
+            temperature=agent_config.get("temperature", 0.0),
+            max_tokens=agent_config.get("max_tokens", 1000),
+            cache=False,
+        )
+
+        dspy.configure(lm=lm)
 
     def _integrate_state_machine(self) -> None:
         """Integrate working memory and journal with state machine."""

@@ -50,6 +50,9 @@ class SerializedMBrainState(BaseModel):
     version: str = "1.0"
     starting_brain: str | None = None
 
+    # Behavioral test context (if agent is under test)
+    behavioral_test_context: dict[str, Any] | None = None
+
     class Config:
         """Pydantic configuration."""
 
@@ -301,6 +304,9 @@ class MBrainStatePersistence:
                 memory_budget=memory_budget,
                 hierarchical_memory_data=hierarchical_memory_data,
                 starting_brain=getattr(mbrain_state, "starting_brain", None),
+                behavioral_test_context=self._serialize_object(
+                    getattr(mbrain_state, "behavioral_test_context", None)
+                ),
             )
 
         except Exception as e:
@@ -441,6 +447,15 @@ class MBrainStatePersistence:
             if serialized.memory_budget:
                 self._restore_object_dict(
                     mbrain_state.memory_budget, serialized.memory_budget
+                )
+
+            # Restore behavioral test context
+            if serialized.behavioral_test_context is not None:
+                mbrain_state.behavioral_test_context = (
+                    serialized.behavioral_test_context
+                )
+                logger.info(
+                    f"Restored behavioral test context: {serialized.behavioral_test_context['test_id']}"
                 )
 
             logger.info(
