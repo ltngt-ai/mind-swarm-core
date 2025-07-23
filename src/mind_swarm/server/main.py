@@ -601,6 +601,24 @@ class Mind_SwarmServer:
                     else:
                         logger.info("System ROOT agent already exists")
 
+                    # Create OPTIMIZER agent
+                    optimizer_email = "optimizer@system.local.mind-swarm.ai"
+                    if optimizer_email not in all_agents:
+                        logger.info("Creating system OPTIMIZER agent...")
+                        await agent_manager.create_mbrain_in_subspace(
+                            subspace_name="system",
+                            agent_id="optimizer",
+                            mbrain_type="optimizer",
+                            template_vars={
+                                "name": "System Optimizer Agent",
+                                "subspace_name": "system",
+                                "role": "DSPy optimization and behavioral testing agent",
+                            },
+                        )
+                        logger.info("System OPTIMIZER agent created successfully")
+                    else:
+                        logger.info("System OPTIMIZER agent already exists")
+
                 except Exception:
                     logger.exception("Failed to create system agents")
                     # Don't fail startup if system agents can't be created
