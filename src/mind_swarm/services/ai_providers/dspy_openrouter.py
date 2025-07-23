@@ -3,8 +3,6 @@
 import time
 from typing import Any
 
-import backoff
-
 from mind_swarm.agent.ai_execution.ai_config import AIExecutionConfig
 from mind_swarm.core.logging import get_logger
 
@@ -100,10 +98,9 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
             prompt = str(messages)
         return str(self.basic_request(prompt, **kwargs))
 
-    @backoff.on_exception(backoff.expo, Exception, max_tries=3)
     def basic_request(self, prompt: str, **kwargs: Any) -> str:
         """
-        Make a basic completion request to OpenRouter.
+        Make a basic completion request to OpenRouter with exponential backoff retry.
 
         Args:
             prompt: The prompt to send to the model
@@ -112,6 +109,29 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
         Returns:
             The model's response as a string
         """
+        # Manual implementation of exponential backoff to satisfy mypy
+        max_tries = 3
+        base_delay = 1.0
+
+        for attempt in range(max_tries):
+            try:
+                return self._basic_request_impl(prompt, **kwargs)
+            except Exception as e:
+                if attempt == max_tries - 1:
+                    # Last attempt failed, re-raise
+                    raise
+                # Exponential backoff with jitter
+                delay = base_delay * (2**attempt) + (time.time() % 1)
+                logger.warning(
+                    f"Request failed (attempt {attempt + 1}/{max_tries}), retrying in {delay:.2f}s: {e}"
+                )
+                time.sleep(delay)
+
+        # This should never be reached due to the raise above
+        raise RuntimeError("Unexpected retry logic error")
+
+    def _basic_request_impl(self, prompt: str, **kwargs: Any) -> str:
+        """Internal implementation of basic_request without retry logic."""
         logger.info(
             f"OpenRouterDSPyLM.basic_request called with prompt: {prompt[:50]}..."
         )
