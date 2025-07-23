@@ -7,7 +7,10 @@ memory curation, and intelligent context management.
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum, auto
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    import dspy
 
 from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
 from mind_swarm.agent.mbrain.mbrain_memory import (
@@ -128,6 +131,8 @@ class MBrainState:
         model_name: str | None = None,
         context_length: int | None = None,
         agent_email: str | None = None,
+        agent_id: str | None = None,
+        subspace_name: str | None = None,
     ) -> None:
         """Initialize M-Brain state with optional memory systems.
 
@@ -137,6 +142,8 @@ class MBrainState:
             model_name: The AI model being used (for context size lookup)
             context_length: Override context length if known
             agent_email: The agent's email address for accessing mailbox
+            agent_id: The agent's ID within the subspace
+            subspace_name: The name of the subspace the agent belongs to
         """
         self.task_list = TaskList()
         self.knowledge = KnowledgeState()
@@ -151,13 +158,18 @@ class MBrainState:
         # Per-brain working memory
         self.brain_memory: dict[str, BrainMemoryEntry] = {}
 
+        # Per-brain DSPy language models
+        self.brain_lm: dict[str, dspy.LM] = {}
+
         # Transition history
         self.transitions: list[BrainTransition] = []
 
         self.current_state: MBrainCurrentState = MBrainCurrentState()
 
-        # Agent email for accessing mailbox singleton
+        # Agent identification
         self.agent_email = agent_email
+        self.agent_id = agent_id
+        self.subspace_name = subspace_name
         self._conversation_history_cache: tuple[
             str, int
         ] | None = None  # (cached_history, message_count)
