@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any
 if TYPE_CHECKING:
     import dspy
 
+
 from mind_swarm.agent.mbrain.constants import DEFAULT_CONTEXT_LENGTH
 from mind_swarm.agent.mbrain.mbrain_memory import (
     CuratedMemory,
@@ -179,6 +180,11 @@ class MBrainState:
 
         # Shared working memory system for all brains
         self.shared_working_memory = None
+
+        # Behavioral test context (if this agent is under test)
+        from mind_swarm.agent.mbrain.types import BehavioralTestContext
+
+        self.behavioral_test_context: BehavioralTestContext | None = None
 
         # Determine context size from model or use override
         if context_length:

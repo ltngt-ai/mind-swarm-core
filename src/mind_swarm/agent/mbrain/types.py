@@ -432,3 +432,17 @@ class DSPyModuleResult(TypedDict):
     reasoning: str | None
     confidence: float | None
     metadata: dict[str, object]
+
+
+# =============================================================================
+# Behavioral Test Types
+# =============================================================================
+
+
+class BehavioralTestContext(TypedDict):
+    """Context for behavioral test execution."""
+
+    test_id: str
+    test_name: str
+    started_at: str  # ISO format datetime
+    execution_trace: list[str]
