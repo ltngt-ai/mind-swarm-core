@@ -198,7 +198,7 @@ class MBrainExecutor:
         subspace_name: str,
     ) -> None:
         """Initialize the MBrain state."""
-        model_name = agent_config.get("model_name")
+        model_name = agent_config.get("model_name") or agent_config.get("model")
         context_length = agent_config.get("context_length")
 
         self.state = MBrainState(
@@ -371,7 +371,7 @@ class MBrainExecutor:
 
         api_key = load_api_key()
         provider = agent_config.get("provider", "openrouter")
-        model_name = agent_config.get("model_name")
+        model_name = agent_config.get("model_name") or agent_config.get("model")
 
         # Use factory to create LM (it handles lite-lm/ prefix internally)
         lm = DSPyLMFactory.create_lm(
