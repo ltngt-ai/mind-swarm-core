@@ -169,7 +169,7 @@ class MBrainExecutor:
             mail_content: Optional mail content for context
         """
         # Initialize core components
-        await self._initialize_state(agent_config, agent_email)
+        await self._initialize_state(agent_config, agent_email, agent_id, subspace_name)
         await self._initialize_logging(subspace_name, agent_id, agent_email)
         self._initialize_communication_channel()
 
@@ -191,7 +191,11 @@ class MBrainExecutor:
         logger.info(f"M-brain executor setup complete for {agent_id}")
 
     async def _initialize_state(
-        self, agent_config: dict[str, Any], agent_email: str
+        self,
+        agent_config: dict[str, Any],
+        agent_email: str,
+        agent_id: str,
+        subspace_name: str,
     ) -> None:
         """Initialize the MBrain state."""
         model_name = agent_config.get("model_name")
@@ -203,6 +207,8 @@ class MBrainExecutor:
             model_name=model_name,
             context_length=context_length,
             agent_email=agent_email,
+            agent_id=agent_id,
+            subspace_name=subspace_name,
         )
 
     async def _initialize_logging(
