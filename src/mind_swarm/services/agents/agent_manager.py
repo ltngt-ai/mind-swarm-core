@@ -222,6 +222,23 @@ class AgentManager:
             },
         )
 
+        # Store template_vars in agent_context for tool access
+        if template_vars and executor.state:
+            logger.info(
+                f"BEFORE setting agent_context for {agent_id}: {executor.state.agent_context}"
+            )
+            executor.state.agent_context["template_vars"] = template_vars
+            logger.info(
+                f"AFTER setting agent_context for {agent_id}: {executor.state.agent_context}"
+            )
+            logger.info(
+                f"Stored template_vars in agent_context for {agent_id}: {list(template_vars.keys())}"
+            )
+        else:
+            logger.warning(
+                f"Could not store template_vars: template_vars={bool(template_vars)}, has_state={executor.state is not None}"
+            )
+
         # Create a minimal session for registry tracking
         # M-brain agents don't use traditional Agent class
         metadata = {

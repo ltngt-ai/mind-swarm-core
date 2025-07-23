@@ -127,6 +127,14 @@ async def get_or_create_user_agent(
         # Create new M-Brain user agent in system subspace
         logger.info(f"Creating new M-Brain user agent: {agent_email_address}")
 
+        # Get the user's base directory if user object is provided
+        base_path = None
+        if user:
+            from mind_swarm.utils.user_directories import get_user_base_directory
+
+            base_path = str(get_user_base_directory(user))
+            logger.info(f"User base directory: {base_path}")
+
         template_vars = {
             "name": f"User Agent for {user_login}",
             "user_id": user_id,
@@ -136,14 +144,25 @@ async def get_or_create_user_agent(
             "personality": "Helpful, professional, and efficient assistant",
         }
 
+        if base_path:
+            template_vars["base_path"] = base_path
+
+        logger.info(
+            f"Creating user assistant {agent_id} with template_vars: {template_vars}"
+        )
+
         try:
             # User agents always live in the server's system subspace
             # Use the global agent manager and subspace service for this
-            await agent_manager.create_mbrain_in_subspace(
+            session = await agent_manager.create_mbrain_in_subspace(
                 subspace_name=subspace_name,
                 agent_id=agent_id,
                 mbrain_type="user_assistant",  # This agent type should exist in runtime
                 template_vars=template_vars,
+            )
+
+            logger.info(
+                f"Created user assistant session, checking agent_context: {session.agent.state.agent_context}"
             )
 
             # Add agent to system subspace (gets its own home directory)

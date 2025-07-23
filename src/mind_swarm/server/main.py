@@ -95,7 +95,9 @@ class Mind_SwarmServer:
 
         settings = get_settings()
         subspaces_path = Path(settings.subspaces_dir).expanduser()
-        self.subspace_service = SubspaceService(self.storage_service, subspaces_path)
+        self.subspace_service = SubspaceService(
+            self.storage_service, subspaces_path, self.agent_manager
+        )
 
         # Register services with ServiceRegistry
         from mind_swarm.services.service_registry import get_service_registry

@@ -109,13 +109,27 @@ def create_user_subspace_service(user: User) -> Any:
     # Get user's subspaces directory
     user_subspaces_dir = get_user_subspaces_directory(user)
 
-    # Get storage service from registry
-    storage_service = get_service_registry().get(StorageService)
+    # Get services from registry
+    registry = get_service_registry()
+    storage_service = registry.get(StorageService)
     if not storage_service:
         raise RuntimeError("StorageService not available in registry")
 
-    # Create user-specific subspace service
-    return SubspaceService(storage_service, user_subspaces_dir)
+    # Get agent manager if available (needed for mayor creation)
+    from mind_swarm.services.agents.agent_manager import AgentManager
+
+    agent_manager = registry.get(AgentManager)
+
+    # Create user-specific subspace service with user_id for proper storage isolation
+    # Use the system_email as requester if available (this is the agent's email)
+    requester = getattr(user, "system_email", None) or user.user_id
+    return SubspaceService(
+        storage_service,
+        user_subspaces_dir,
+        agent_manager=agent_manager,
+        user_id=user.user_id,
+        requester=requester,
+    )
 
 
 def ensure_user_workspace(user: User) -> None:
