@@ -14,6 +14,10 @@ from mind_swarm.services.ai_providers import AIProviderFactory
 
 logger = get_logger(__name__)
 
+# Constants
+DEFAULT_MODEL_NAME = "meta-llama/llama-3.1-8b-instruct"
+LITE_LM_PREFIX = "lite-lm/"
+
 
 class DSPyLMFactory:
     """Factory for creating and configuring DSPy Language Models."""
@@ -63,9 +67,9 @@ class DSPyLMFactory:
             api_key = load_api_key()
 
         # Check if we should use LiteLLM (DSPy default)
-        if provider.startswith("lite-lm/"):
+        if provider.startswith(LITE_LM_PREFIX):
             # Strip the lite-lm/ prefix and use DSPy's default LM
-            lite_lm_model = provider[8:]  # Remove "lite-lm/" prefix
+            lite_lm_model = provider[len(LITE_LM_PREFIX) :]  # Remove "lite-lm/" prefix
             if model_name:
                 # If model_name is also provided, append it
                 lite_lm_model = f"{lite_lm_model}/{model_name}"
@@ -97,7 +101,7 @@ class DSPyLMFactory:
             else:
                 # Simple provider name (e.g., "openrouter")
                 provider_name = provider
-                full_model = model_name or "meta-llama/llama-3.1-8b-instruct"
+                full_model = model_name or DEFAULT_MODEL_NAME
 
             # Check if Mind-Swarm provider is available
             if AIProviderFactory.is_dspy_provider_available(provider_name):

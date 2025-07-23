@@ -13,6 +13,9 @@ from .openrouter import OpenRouterAIService
 
 logger = get_logger(__name__)
 
+# Constants
+CHARS_PER_TOKEN = 4  # Simple estimation: ~4 characters per token
+
 
 class OpenRouterDSPyLM(MindSwarmDSPyLM):
     """
@@ -296,8 +299,8 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
     def _estimate_tokens(self, text: str) -> int:
         """Estimate token count for text."""
-        # Simple estimation: ~4 characters per token
-        return len(text) // 4
+        # Simple estimation using CHARS_PER_TOKEN constant
+        return len(text) // CHARS_PER_TOKEN
 
     def get_provider_info(self) -> dict[str, Any]:
         """
@@ -367,13 +370,21 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
         logger.debug(f"OpenRouterDSPyLM.forward called with prompt: {prompt[:50]}...")
 
-        # DSPy expects the response text directly from forward
+        # DSPy expects the response text directly from forward.
+        # Validate the response to ensure it contains the expected structure.
         completions = self.__call__(prompt, **kwargs)
 
-        # Return just the text from the first completion
-        if completions and "text" in completions[0]:
+        # Check if completions is a non-empty list and contains the "text" key
+        if (
+            isinstance(completions, list)
+            and completions
+            and isinstance(completions[0], dict)
+            and "text" in completions[0]
+        ):
             return completions[0]["text"]
 
+        # Fallback to returning an empty string if conditions are not met
+        logger.warning("Invalid or empty completions received; returning empty string.")
         return ""
 
     async def aforward(self, **kwargs: Any) -> Any:
