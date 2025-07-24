@@ -130,9 +130,10 @@ async def get_or_create_user_agent(
         # Get the user's base directory if user object is provided
         base_path = None
         if user:
-            from mind_swarm.utils.user_directories import get_user_base_directory
+            from mind_swarm.services.path_manager import get_path_manager
 
-            base_path = str(get_user_base_directory(user))
+            path_manager = get_path_manager()
+            base_path = str(path_manager.get_user_base_directory(user))
             logger.info(f"User base directory: {base_path}")
 
         template_vars = {

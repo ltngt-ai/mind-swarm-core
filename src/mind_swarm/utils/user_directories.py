@@ -21,36 +21,18 @@ logger = get_logger(__name__)
 def get_user_base_directory(user: User) -> Path:
     """Get the base directory for a user's subspaces.
 
-    This checks the user's settings for a custom base directory,
-    falling back to a default pattern if none is configured.
-
+    This function now delegates to PathManager for consistency.
+    
     Args:
         user: User object with settings
 
     Returns:
         Path to the user's base directory for subspaces
     """
-    # Check if user has a custom base directory configured
-    custom_base = user.settings.get("base_directory")
-    if custom_base:
-        logger.info(
-            f"Using custom base directory for user {user.username}: {custom_base}"
-        )
-        return Path(custom_base).expanduser().resolve()
-
-    # Fall back to default pattern: ~/mind-swarm-{username}
-    # Use the first part of username before @ if it looks like an email
-    username_part = (
-        user.username.split("@")[0] if "@" in user.username else user.username
-    )
-    # Sanitize username for filesystem safety
-    safe_username = username_part.replace(".", "-").replace(" ", "-").lower()
-
-    default_base = Path(f"~/mind-swarm-{safe_username}").expanduser().resolve()
-    logger.info(
-        f"Using default base directory for user {user.username}: {default_base}"
-    )
-    return default_base
+    from mind_swarm.services.path_manager import get_path_manager
+    
+    path_manager = get_path_manager()
+    return path_manager.get_user_base_directory(user)
 
 
 def set_user_base_directory(user: User, base_directory: str) -> None:

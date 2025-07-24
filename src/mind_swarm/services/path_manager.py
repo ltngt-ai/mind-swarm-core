@@ -118,6 +118,40 @@ class PathManager:
         # Use consistent naming pattern
         return Path.home() / f"mind-swarm-{clean_username}"
 
+    def get_user_base_directory(self, user: Any) -> Path:
+        """Get the base directory for a user's subspaces.
+
+        This checks the user's settings for a custom base directory,
+        falling back to a default pattern if none is configured.
+
+        Args:
+            user: User object with settings
+
+        Returns:
+            Path to the user's base directory for subspaces
+        """
+        # Check if user has a custom base directory configured
+        custom_base = user.settings.get("base_directory")
+        if custom_base:
+            logger.info(
+                f"Using custom base directory for user {user.username}: {custom_base}"
+            )
+            return Path(custom_base).expanduser().resolve()
+
+        # Fall back to default pattern: ~/mind-swarm-{username}
+        # Use the first part of username before @ if it looks like an email
+        username_part = (
+            user.username.split("@")[0] if "@" in user.username else user.username
+        )
+        # Sanitize username for filesystem safety
+        safe_username = username_part.replace(".", "-").replace(" ", "-").lower()
+
+        default_base = Path(f"~/mind-swarm-{safe_username}").expanduser().resolve()
+        logger.info(
+            f"Using default base directory for user {user.username}: {default_base}"
+        )
+        return default_base
+
     def discover_user_workspaces(self) -> list[UserWorkspace]:
         """Discover existing user workspaces by scanning the filesystem.
 
@@ -170,9 +204,6 @@ class PathManager:
             return []
 
         try:
-            # Import here to avoid circular imports
-            from mind_swarm.utils.user_directories import get_user_base_directory
-
             registered = []
 
             # Get all users from storage
@@ -184,7 +215,7 @@ class PathManager:
             for user in users:
                 try:
                     # Get the user's configured base directory (respects custom settings)
-                    base_dir = get_user_base_directory(user)
+                    base_dir = self.get_user_base_directory(user)
 
                     # Check if the user has a subspaces directory (indicates active workspace)
                     subspaces_dir = base_dir / "subspaces"

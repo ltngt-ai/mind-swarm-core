@@ -27,7 +27,11 @@ class UserStorage:
                 path_manager = get_path_manager()
                 data_dir = path_manager.get_storage_path()
                 self.db_path = data_dir / "users.db"
-            except Exception:
+            except (ImportError, AttributeError, RuntimeError) as e:
+                logger.warning(
+                    f"Failed to initialize PathManager for user storage: {e}",
+                    exc_info=True,
+                )
                 # Fallback if PathManager not available
                 self.db_path = Path("data/users.db")
         else:
