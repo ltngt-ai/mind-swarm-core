@@ -171,6 +171,10 @@ class MBrainState:
         self.agent_email = agent_email
         self.agent_id = agent_id
         self.subspace_name = subspace_name
+
+        # Generic context dictionary for agent-specific data (user info, config, etc.)
+        self.agent_context: dict[str, Any] = {}
+
         self._conversation_history_cache: tuple[
             str, int
         ] | None = None  # (cached_history, message_count)

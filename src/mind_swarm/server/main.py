@@ -65,7 +65,48 @@ class Mind_SwarmServer:
         self.websocket_connections: dict[str, WebSocket] = {}
         self.email_to_connection: dict[str, str] = {}  # email -> connection_id mapping
 
-        # Initialize Agent Manager
+        # Initialize core services in proper order
+        from mind_swarm.utils.constants import DEFAULT_DATA_PATH
+
+        data_dir = self.config.get("data_dir", DEFAULT_DATA_PATH)
+        # Expand tilde to home directory
+        data_dir = Path(data_dir).expanduser()
+
+        # Initialize StorageService FIRST (needed for persistent mailbox)
+        from mind_swarm.storage import EnhancedJSONStorage, StorageService
+
+        storage_backend = EnhancedJSONStorage(data_dir / "storage")
+        self.storage_service = StorageService(storage_backend, enable_cache=True)
+
+        # Initialize persistent mailbox BEFORE any service that uses mailbox
+        from mind_swarm.communication.mailbox import MailboxSystem, set_mailbox
+        from mind_swarm.communication.persistent_mailbox_registry import (
+            PersistentMailboxRegistry,
+        )
+
+        # Create persistent registry
+        persistent_registry = PersistentMailboxRegistry(self.storage_service)
+
+        # Create mailbox system with persistent registry
+        persistent_mailbox = MailboxSystem(registry=persistent_registry)
+
+        # Set as global mailbox BEFORE any service initialization
+        set_mailbox(persistent_mailbox)
+
+        logger.info("Initialized persistent mailbox registry")
+
+        # Store reference for loading during startup
+        self.persistent_registry = persistent_registry
+
+        # Initialize PathManager service with user storage access FIRST
+        from mind_swarm.services.path_manager import initialize_path_manager
+        from mind_swarm.storage.user_storage import UserStorage
+
+        # Create user storage instance for PathManager
+        user_storage = UserStorage()
+        self.path_manager = initialize_path_manager(user_storage)
+
+        # NOW initialize Agent Manager (will use persistent mailbox)
         self.agent_manager = AgentManager(config=self.config)
 
         # Set the global agent manager instance for backward compatibility
@@ -74,28 +115,19 @@ class Mind_SwarmServer:
 
         set_agent_manager(self.agent_manager)
 
-        # Initialize core services like in LEGACY
-        from mind_swarm.utils.constants import DEFAULT_DATA_PATH
-
-        data_dir = self.config.get("data_dir", DEFAULT_DATA_PATH)
-        # Expand tilde to home directory
-        data_dir = Path(data_dir).expanduser()
-
-        # Project service removed - using subspace-only architecture
-
-        # Initialize StorageService
-        from mind_swarm.storage import EnhancedJSONStorage, StorageService
-
-        storage_backend = EnhancedJSONStorage(data_dir / "storage")
-        self.storage_service = StorageService(storage_backend, enable_cache=True)
-
         # Initialize SubspaceService early since it's needed for user agent creation
-        from mind_swarm.core.settings import get_settings
         from mind_swarm.services.subspace_service import SubspaceService
 
-        settings = get_settings()
-        subspaces_path = Path(settings.subspaces_dir).expanduser()
-        self.subspace_service = SubspaceService(self.storage_service, subspaces_path)
+        # Use PathManager for consistent system subspaces path
+        subspaces_path = self.path_manager.system_subspaces_dir
+        self.subspace_service = SubspaceService(
+            self.storage_service, subspaces_path, self.agent_manager
+        )
+
+        # Initialize MailingListService
+        from mind_swarm.services.mailing_list_service import MailingListService
+
+        self.mailing_list_service = MailingListService()
 
         # Register services with ServiceRegistry
         from mind_swarm.services.service_registry import get_service_registry
@@ -104,6 +136,12 @@ class Mind_SwarmServer:
         registry.register(AgentManager, self.agent_manager)
         registry.register(StorageService, self.storage_service)
         registry.register(SubspaceService, self.subspace_service)
+        registry.register(MailingListService, self.mailing_list_service)
+
+        # Register PathManager service
+        from mind_swarm.services.path_manager import PathManager
+
+        registry.register(PathManager, self.path_manager)
 
         # Initialize and register knowledge pack service
         from mind_swarm.services.knowledge_pack_service import KnowledgePackService
@@ -543,6 +581,11 @@ class Mind_SwarmServer:
         async def startup_event() -> None:
             """Handle server startup."""
             logger.info("Starting Mind-Swarm Core server...")
+
+            # Load existing mailbox registrations from storage
+            # The persistent mailbox was already initialized in __init__
+            await self.persistent_registry.load_from_storage()
+            logger.info("Loaded existing mailbox registrations")
 
             # Create the ROOT agent if it doesn't exist
 

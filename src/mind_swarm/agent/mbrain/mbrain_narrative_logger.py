@@ -45,15 +45,30 @@ class MBrainNarrativeLogger:
             # Use agent home directory for persistent storage
             self.log_dir = Path(agent_home_path) / "logs"
         else:
-            # Fallback to global logs directory
-            server_port = os.environ.get("MIND_SWARM_PORT", "8000")
-            if server_port != "8000":
-                base_log_dir = Path(os.getcwd()) / "logs" / f"agents_port{server_port}"
-            else:
-                base_log_dir = Path(os.getcwd()) / "logs" / "agents"
+            # Fallback to system logs directory via PathManager
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
 
-            # Create subdirectory for this agent type
-            self.log_dir = base_log_dir / logs_to
+                path_manager = get_path_manager()
+
+                server_port = int(os.environ.get("MIND_SWARM_PORT", "8000"))
+                if server_port != 8000:
+                    base_log_dir = path_manager.get_agent_logs_by_port_path(server_port)
+                else:
+                    base_log_dir = path_manager.get_system_logs_path() / "agents"
+
+                # Create subdirectory for this agent type
+                self.log_dir = base_log_dir / logs_to
+            except Exception:
+                # Ultimate fallback if PathManager not available
+                server_port_str = os.environ.get("MIND_SWARM_PORT", "8000")
+                if server_port_str != "8000":
+                    base_log_dir = (
+                        Path(os.getcwd()) / "logs" / f"agents_port{server_port_str}"
+                    )
+                else:
+                    base_log_dir = Path(os.getcwd()) / "logs" / "agents"
+                self.log_dir = base_log_dir / logs_to
 
         self.log_dir.mkdir(parents=True, exist_ok=True)
 

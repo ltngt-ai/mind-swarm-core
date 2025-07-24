@@ -20,14 +20,28 @@ def get_schema_path(schema_name: str) -> Path:
     Raises:
         FileNotFoundError: If schema file not found
     """
-    # Look for schemas in standard locations
-    possible_paths = [
-        Path("config/schemas") / f"{schema_name}.json",
-        Path(__file__).parent.parent.parent
-        / "config"
-        / "schemas"
-        / f"{schema_name}.json",
-    ]
+    # Look for schemas using PathManager first, then fallback locations
+    possible_paths = []
+
+    # Use PathManager for consistent schema path resolution
+    try:
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+        possible_paths.append(path_manager.get_schema_file(schema_name))
+    except Exception:
+        pass
+
+    # Fallback locations if PathManager not available
+    possible_paths.extend(
+        [
+            Path("config/schemas") / f"{schema_name}.json",
+            Path(__file__).parent.parent.parent
+            / "config"
+            / "schemas"
+            / f"{schema_name}.json",
+        ]
+    )
 
     for path in possible_paths:
         if path.exists():

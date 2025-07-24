@@ -72,7 +72,29 @@ def _is_admin_agent(agent_id: str) -> bool:
 
 def _extract_user_id_from_namespace(namespace: str) -> str:
     """Extract user ID from user namespace."""
-    # User namespaces are like "user-123/settings"
+    # User namespaces are sanitized, so "users/user-id/settings" becomes "users_user-id_settings"
+    # We need to extract the user ID from this format
+
+    # Handle both formats for compatibility
+    if "/" in namespace:
+        # Original format: "users/user-id/settings"
+        parts = namespace.split("/")
+        if len(parts) >= 2 and parts[0] == "users":
+            return parts[1]
+    else:
+        # Sanitized format: "users_user-id_settings"
+        if namespace.startswith("users_"):
+            # Remove "users_" prefix
+            remaining = namespace[6:]
+            # Find the next underscore which separates user_id from the rest
+            # But user_id itself might contain hyphens, so we look for _subspaces or similar
+            for suffix in ["_subspaces", "_settings", "_"]:
+                if suffix in remaining:
+                    return remaining.split(suffix)[0]
+            # If no known suffix, return everything after users_
+            return remaining
+
+    # Fallback to original logic
     parts = namespace.split("/", 1)
     return parts[0] if parts else namespace
 
@@ -96,6 +118,15 @@ def _agent_belongs_to_user(agent_id: str, user_id: str) -> bool:
     # Allow UI agents to access user storage (they act on behalf of users)
     if agent_id.startswith("ui_"):
         return True
+
+    # Allow user assistant agents - they have format "user-{user_id_short}-{sanitized_login}"
+    if agent_id.startswith("user-"):
+        # Extract the user_id portion from the agent_id
+        parts = agent_id.split("-")
+        if len(parts) >= 2:
+            agent_user_id_short = parts[1]
+            # Check if the agent's user_id_short matches the beginning of the full user_id
+            return user_id.startswith(agent_user_id_short)
 
     # Original logic for other agent types
     return user_id in agent_id

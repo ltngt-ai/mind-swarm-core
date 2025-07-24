@@ -20,7 +20,20 @@ class UserStorage:
             db_path: Path to SQLite database. If not provided, uses default.
         """
         if db_path is None:
-            self.db_path = Path("data/users.db")
+            # Use PathManager for consistent data directory path
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+                data_dir = path_manager.get_storage_path()
+                self.db_path = data_dir / "users.db"
+            except (ImportError, AttributeError, RuntimeError) as e:
+                logger.warning(
+                    f"Failed to initialize PathManager for user storage: {e}",
+                    exc_info=True,
+                )
+                # Fallback if PathManager not available
+                self.db_path = Path("data/users.db")
         else:
             self.db_path = Path(db_path)
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
@@ -303,6 +316,46 @@ class UserStorage:
                 return users
         except Exception as e:
             logger.error(f"Failed to list users: {e}", exc_info=True)
+            return []
+
+    def list_all_users(self) -> list[User]:
+        """List all users in the database.
+
+        Returns:
+            List of all User objects
+        """
+        try:
+            with sqlite3.connect(self.db_path) as conn:
+                conn.row_factory = sqlite3.Row
+                cursor = conn.execute(
+                    """
+                    SELECT * FROM users WHERE is_active = 1 ORDER BY created_at DESC
+                    """
+                )
+
+                users = []
+                for row in cursor:
+                    users.append(
+                        User(
+                            user_id=row["user_id"],
+                            username=row["username"],
+                            password_hash=row["password_hash"],
+                            system_email=(
+                                row["system_email"]
+                                if "system_email" in row.keys()
+                                else ""
+                            ),
+                            security_level=SecurityLevel(row["security_level"]),
+                            created_at=row["created_at"],
+                            updated_at=row["updated_at"],
+                            is_active=bool(row["is_active"]),
+                            settings=json.loads(row["settings"]),
+                        )
+                    )
+
+                return users
+        except Exception as e:
+            logger.error(f"Failed to list all users: {e}", exc_info=True)
             return []
 
     def update_user_settings(self, user_id: str, settings: dict) -> bool:

@@ -277,8 +277,13 @@ class MailboxSystem:
     NO OTHER system should change agent states or pump agents.
     """
 
-    def __init__(self) -> None:
-        """Initialize the mailbox system."""
+    def __init__(self, registry: MailboxRegistry | None = None) -> None:
+        """Initialize the mailbox system.
+
+        Args:
+            registry: Optional custom mailbox registry (e.g., PersistentMailboxRegistry).
+                     If not provided, uses basic in-memory MailboxRegistry.
+        """
         # Thread lock for atomic operations
         self._lock = threading.RLock()  # RLock allows re-entry by same thread
 
@@ -292,8 +297,8 @@ class MailboxSystem:
         # Agent wake handler - set by agent manager
         self._agent_wake_handler: Callable[[str], Awaitable[None]] | None = None
 
-        # Mailbox registry for validation
-        self._registry = MailboxRegistry()
+        # Mailbox registry for validation - use provided or create default
+        self._registry = registry or MailboxRegistry()
 
         # Consuming handler registry for fast-path operations
         self._consuming_handlers = ConsumingHandlerRegistry()
@@ -397,6 +402,58 @@ class MailboxSystem:
 
         # AGENT PATTERN: Wake IDLE agents when mail arrives
         # This is the ONLY place agents are woken up
+        # Handle CC recipients
+        if mail.cc:
+            logger.debug(f"[MAILBOX] Processing {len(mail.cc)} CC recipients")
+            for cc_recipient in mail.cc:
+                if validate_email_address(cc_recipient):
+                    # Create a copy for CC recipient (they can see other recipients)
+                    cc_mail = Mail(
+                        from_address=mail.from_address,
+                        to_address=cc_recipient,
+                        subject=mail.subject,
+                        body=mail.body,
+                        reply_to=mail.reply_to,
+                        cc=mail.cc,  # CC recipients see the CC list
+                        # BCC is NOT included in copies
+                        in_reply_to=mail.in_reply_to,
+                        references=mail.references,
+                        priority=mail.priority,
+                        metadata={**mail.metadata, "original_to": mail.to_address}
+                        if mail.metadata
+                        else {"original_to": mail.to_address},
+                    )
+                    # Recursively send (will handle wake, notifications, etc)
+                    self.send_mail(cc_mail)
+                else:
+                    logger.warning(f"[MAILBOX] Invalid CC address: {cc_recipient}")
+
+        # Handle BCC recipients
+        if mail.bcc:
+            logger.debug(f"[MAILBOX] Processing {len(mail.bcc)} BCC recipients")
+            for bcc_recipient in mail.bcc:
+                if validate_email_address(bcc_recipient):
+                    # Create a copy for BCC recipient (they don't see other BCC recipients)
+                    bcc_mail = Mail(
+                        from_address=mail.from_address,
+                        to_address=bcc_recipient,
+                        subject=mail.subject,
+                        body=mail.body,
+                        reply_to=mail.reply_to,
+                        cc=mail.cc,  # BCC recipients see the CC list
+                        # BCC list is NOT included
+                        in_reply_to=mail.in_reply_to,
+                        references=mail.references,
+                        priority=mail.priority,
+                        metadata={**mail.metadata, "original_to": mail.to_address}
+                        if mail.metadata
+                        else {"original_to": mail.to_address},
+                    )
+                    # Recursively send (will handle wake, notifications, etc)
+                    self.send_mail(bcc_mail)
+                else:
+                    logger.warning(f"[MAILBOX] Invalid BCC address: {bcc_recipient}")
+
         # IMPORTANT: Wake handler is called AFTER mail is safely in inbox to avoid race conditions
         if self._agent_wake_handler is not None and not is_external_address(recipient):
             logger.info(
@@ -959,6 +1016,19 @@ def get_mailbox() -> MailboxSystem:
     if _mailbox_system is None:
         _mailbox_system = MailboxSystem()
     return _mailbox_system
+
+
+def set_mailbox(mailbox: MailboxSystem) -> None:
+    """Set the global mailbox system instance.
+
+    This is used during server initialization to inject a mailbox
+    with a persistent registry.
+
+    Args:
+        mailbox: The mailbox system to use globally
+    """
+    global _mailbox_system
+    _mailbox_system = mailbox
 
 
 def reset_mailbox() -> None:

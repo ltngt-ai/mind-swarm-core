@@ -8,7 +8,10 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from mind_swarm.services.subspace_service import SubspaceService
 
 from mind_swarm.agent.session import AgentSession, AgentState
 
@@ -97,6 +100,8 @@ class AgentManager:
 
         # MLflow will be initialized separately for M-Brain agents
 
+        logger.info("Agent manager initialized with agent-first architecture")
+
     def _initialize_mbrain_sleep_wake_system(self) -> None:
         """Initialize the M-Brain sleep/wake management system."""
         from mind_swarm.agent.mbrain.mbrain_sleep_wake_manager import (
@@ -112,6 +117,45 @@ class AgentManager:
         self._mbrain_sleep_wake_manager = get_sleep_wake_manager()
 
         # M-brain agents use their own wake handling - no legacy wake handler needed
+
+    async def load_existing_agents(self) -> None:
+        """Load and register mailboxes for existing agents after server restart.
+
+        This scans for agent state files and re-registers their mailboxes
+        so they can receive mail after a server restart.
+        """
+        logger.info("Loading existing agents and registering mailboxes...")
+
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+        loaded_count = 0
+
+        # Discover all agents using the centralized path manager
+        agents = path_manager.discover_all_agents()
+
+        for subspace_name, agent_id, user_id, state_file in agents:
+            try:
+                # Register the mailbox
+                email = make_email_address(agent_id, subspace_name)
+                self.mailbox.register_mailbox(
+                    email_address=email,
+                    agent_id=agent_id,
+                    project_id=subspace_name,
+                    metadata={
+                        "loaded_on_startup": True,
+                        "state_file": str(state_file),
+                        "user_id": user_id,
+                        "is_user_agent": user_id is not None,
+                    },
+                )
+                loaded_count += 1
+                logger.info(f"Registered mailbox for existing agent: {email}")
+
+            except Exception as e:
+                logger.error(f"Failed to load agent from {state_file}: {e}")
+
+        logger.info(f"Loaded and registered {loaded_count} existing agent mailboxes")
         # The M-brain sleep/wake manager handles mail-based wake events directly
 
         logger.info("M-Brain sleep/wake system initialized")
@@ -137,8 +181,15 @@ class AgentManager:
         return None
 
     async def start(self) -> None:
-        """Start the agent manager."""
+        """Start the agent manager and load existing agents."""
+        if self._running:
+            logger.warning("Agent manager already running")
+            return
+
         self._running = True
+
+        # Load existing agents and register their mailboxes
+        await self.load_existing_agents()
 
         # Start the M-Brain sleep/wake system
         if self._mbrain_sleep_wake_manager:
@@ -184,6 +235,7 @@ class AgentManager:
         mbrain_config: Any,  # MBrainConfig
         template_vars: dict[str, Any] | None = None,
         instance_id: str | None = None,
+        subspace_service: "SubspaceService | None" = None,
     ) -> AgentSession:
         """Create a new M-brain agent."""
         from mind_swarm.agent.mbrain import MBrainExecutor
@@ -221,6 +273,23 @@ class AgentManager:
                 "max_tokens": mbrain_config.default_ai_config.get("max_tokens", 4096),
             },
         )
+
+        # Store template_vars in agent_context for tool access
+        if template_vars and executor.state:
+            logger.info(
+                f"BEFORE setting agent_context for {agent_id}: {executor.state.agent_context}"
+            )
+            executor.state.agent_context["template_vars"] = template_vars
+            logger.info(
+                f"AFTER setting agent_context for {agent_id}: {executor.state.agent_context}"
+            )
+            logger.info(
+                f"Stored template_vars in agent_context for {agent_id}: {list(template_vars.keys())}"
+            )
+        else:
+            logger.warning(
+                f"Could not store template_vars: template_vars={bool(template_vars)}, has_state={executor.state is not None}"
+            )
 
         # Create a minimal session for registry tracking
         # M-brain agents don't use traditional Agent class
@@ -262,12 +331,32 @@ class AgentManager:
         # Register with M-Brain lifecycle system
         try:
             from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
-            from mind_swarm.core.settings import get_settings
+            from mind_swarm.services.service_registry import get_service_registry
+            from mind_swarm.services.subspace_service import SubspaceService
 
-            # Get agent home directory
-            settings = get_settings()
-            subspaces_dir = Path(settings.subspaces_dir).expanduser()
-            agent_home_path = str(subspaces_dir / subspace_name / "home" / agent_id)
+            # Use provided subspace_service or get from registry
+            if not subspace_service:
+                registry = get_service_registry()
+                subspace_service = registry.get(SubspaceService)
+
+            if subspace_service:
+                agent_home_path = str(
+                    await subspace_service.get_agent_home_path(subspace_name, agent_id)
+                )
+            else:
+                # Fallback to system settings if service not available
+                # Use PathManager for consistent agent home path resolution
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+                # For system agents, user_id is None
+                # Try to extract user_id from template_vars if available
+                user_id = None
+                if subspace_name != "system" and template_vars:
+                    user_id = template_vars.get("user_id")
+                agent_home_path = str(
+                    path_manager.get_agent_home_path(subspace_name, agent_id, user_id)
+                )
 
             # Create lifecycle context
             lifecycle_manager = get_lifecycle_manager()
@@ -294,6 +383,44 @@ class AgentManager:
                 f"Failed to register M-brain agent {agent_id} with lifecycle system: {e}"
             )
 
+        # Save initial state immediately for persistence
+        try:
+            if executor.state:
+                from mind_swarm.agent.mbrain.mbrain_state_persistence import (
+                    MBrainStatePersistence,
+                )
+
+                # Use the same subspace_service (provided or from registry)
+                if subspace_service:
+                    agent_home_path = str(
+                        await subspace_service.get_agent_home_path(
+                            subspace_name, agent_id
+                        )
+                    )
+                else:
+                    # Fallback: Use PathManager for consistent agent home path resolution
+                    from mind_swarm.services.path_manager import get_path_manager
+
+                    path_manager = get_path_manager()
+                    # For system agents, user_id is None
+                    # Try to extract user_id from template_vars if available
+                    user_id = None
+                    if subspace_name != "system" and template_vars:
+                        user_id = template_vars.get("user_id")
+                    agent_home_path = str(
+                        path_manager.get_agent_home_path(
+                            subspace_name, agent_id, user_id
+                        )
+                    )
+
+                # Save state
+                persistence = MBrainStatePersistence(agent_home_path)
+                await persistence.save_state(executor.state)
+                logger.info(f"Saved initial state for M-brain agent {agent_id}")
+        except Exception as e:
+            logger.error(f"Failed to save initial state for agent {agent_id}: {e}")
+            # Don't fail agent creation if state save fails
+
         logger.info(
             f"Created M-brain agent {agent_id} of type {mbrain_config.id} in subspace {subspace_name}"
         )
@@ -307,6 +434,7 @@ class AgentManager:
         mbrain_type: str,
         template_vars: dict[str, Any] | None = None,
         instance_id: str | None = None,
+        subspace_service: "SubspaceService | None" = None,
     ) -> AgentSession:
         """Create a new M-brain agent in a subspace.
 
@@ -318,6 +446,7 @@ class AgentManager:
             mbrain_type: Type of M-brain agent to create
             template_vars: Optional template variables
             instance_id: Optional instance identifier
+            subspace_service: Optional SubspaceService instance to use for subspace operations
 
         Returns:
             AgentSession for the created agent
@@ -341,6 +470,7 @@ class AgentManager:
             mbrain_config=mbrain_config,
             template_vars=template_vars,
             instance_id=instance_id,
+            subspace_service=subspace_service,
         )
 
     # Legacy agent lifecycle methods removed - M-brain agents use different management
@@ -405,10 +535,28 @@ class AgentManager:
                 return None
 
             # Get agent state file from subspace
-            agent_home = await subspace_service.get_agent_home_path(
-                subspace_name, agent_id
+            # Use PathManager for consistent state file path resolution
+            from mind_swarm.services.path_manager import get_path_manager
+
+            path_manager = get_path_manager()
+
+            # Determine user_id for proper path resolution
+            # For system agents, user_id will be None
+            user_id = None
+            if subspace_name != "system":
+                # This might be a user agent - try to determine user_id
+                # TODO: Pass user_id context through the call chain for better resolution
+                for workspace in path_manager.get_all_user_workspaces():
+                    potential_state_file = path_manager.get_agent_state_file(
+                        subspace_name, agent_id, workspace.user_id
+                    )
+                    if potential_state_file.exists():
+                        user_id = workspace.user_id
+                        break
+
+            state_file = path_manager.get_agent_state_file(
+                subspace_name, agent_id, user_id
             )
-            state_file = Path(agent_home) / "state.json"
 
             if state_file.exists():
                 import json

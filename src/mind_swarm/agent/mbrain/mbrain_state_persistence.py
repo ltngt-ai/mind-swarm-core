@@ -53,6 +53,9 @@ class SerializedMBrainState(BaseModel):
     # Behavioral test context (if agent is under test)
     behavioral_test_context: dict[str, Any] | None = None
 
+    # Agent context for tool access (template_vars, user info, etc.)
+    agent_context: dict[str, Any] = Field(default_factory=dict)
+
     class Config:
         """Pydantic configuration."""
 
@@ -273,6 +276,9 @@ class MBrainStatePersistence:
                     mbrain_state.memory_budget.__dict__
                 )
 
+            # Agent context serialization
+            logger.info(f"Serializing agent_context: {mbrain_state.agent_context}")
+
             # Hierarchical memory serialization
             hierarchical_memory_data = {}
             if (
@@ -307,6 +313,7 @@ class MBrainStatePersistence:
                 behavioral_test_context=self._serialize_object(
                     getattr(mbrain_state, "behavioral_test_context", None)
                 ),
+                agent_context=self._serialize_object(mbrain_state.agent_context),
             )
 
         except Exception as e:
@@ -457,6 +464,16 @@ class MBrainStatePersistence:
                 logger.info(
                     f"Restored behavioral test context: {serialized.behavioral_test_context['test_id']}"
                 )
+
+            # Restore agent context
+            if serialized.agent_context:
+                logger.info(f"Restoring agent_context: {serialized.agent_context}")
+                mbrain_state.agent_context = serialized.agent_context
+                logger.info(
+                    f"Restored agent context with keys: {list(serialized.agent_context.keys())}"
+                )
+            else:
+                logger.info("No agent_context found in serialized data")
 
             logger.info(
                 f"Successfully restored M-Brain state from {serialized.saved_at}"

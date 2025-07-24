@@ -52,16 +52,29 @@ def validate_identifier(name: str) -> bool:
 class SubspaceService:
     """Service for managing Mind-Swarm subspaces."""
 
-    def __init__(self, storage: Any, base_path: Path):
+    def __init__(
+        self,
+        storage: Any,
+        base_path: Path,
+        agent_manager: Any | None = None,
+        user_id: str | None = None,
+        requester: str | None = None,
+    ):
         """
         Initialize the subspace service.
 
         Args:
             storage: Storage backend for subspace metadata
             base_path: Base directory where all subspaces will be created
+            agent_manager: Optional agent manager for creating mayor agents
+            user_id: Optional user ID for user-specific subspace management
+            requester: Optional requester identity for storage permissions (defaults to user_id)
         """
         self.storage = storage
         self.base_path = Path(base_path).resolve()
+        self.agent_manager = agent_manager
+        self.user_id = user_id  # Store user_id for user-specific operations
+        self.requester = requester or user_id  # Who's making the storage requests
         self._ensure_base_directory()
 
     def _ensure_base_directory(self) -> None:
@@ -181,8 +194,19 @@ The agent manages its own persistent state.
         # Check if subspace already exists
         from mind_swarm.storage.core import StorageKey, StorageScope
 
-        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", create_model.name)
-        existing = await self.storage.get(storage_key, dict, "system")
+        # Use user-specific storage key if user_id is provided
+        if self.user_id:
+            storage_key = StorageKey(
+                StorageScope.USER, f"users/{self.user_id}/subspaces", create_model.name
+            )
+            requester = self.requester
+        else:
+            storage_key = StorageKey(
+                StorageScope.SYSTEM, "subspaces", create_model.name
+            )
+            requester = self.requester or "system"
+
+        existing = await self.storage.get(storage_key, dict, requester)
         if existing:
             raise ValidationError(f"Subspace '{create_model.name}' already exists")
 
@@ -212,11 +236,99 @@ The agent manages its own persistent state.
                 is_sandboxed=False,  # TODO: Implement sandboxing
             )
 
-            # Save subspace metadata to storage
+            # Save subspace metadata to storage first
             from mind_swarm.storage.core import StorageKey, StorageScope
 
-            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace.name)
-            await self.storage.put(storage_key, subspace, "system")
+            # Use user-specific storage key if user_id is provided
+            if self.user_id:
+                storage_key = StorageKey(
+                    StorageScope.USER, f"users/{self.user_id}/subspaces", subspace.name
+                )
+                requester = self.requester
+            else:
+                storage_key = StorageKey(
+                    StorageScope.SYSTEM, "subspaces", subspace.name
+                )
+                requester = self.requester or "system"
+
+            await self.storage.put(storage_key, subspace, requester)
+
+            # Create mayor agent if agent_manager is available
+            if self.agent_manager:
+                try:
+                    # Generate mayor agent ID (just "mayor" - subspace is the domain)
+                    mayor_id = "mayor"
+
+                    # Template variables for the mayor
+                    template_vars = {
+                        "display_name": f"Mayor of {create_model.display_name or create_model.name}",
+                        "subspace_name": create_model.name,
+                        "role": "subspace_mayor",
+                        "description": f"I am the mayor of {create_model.name} subspace, responsible for welcoming agents and managing the community.",
+                    }
+
+                    # Create the mayor agent using the agent manager
+                    # Pass self so the mayor is created with the correct user context
+                    await self.agent_manager.create_mbrain_in_subspace(
+                        subspace_name=create_model.name,
+                        agent_id=mayor_id,
+                        mbrain_type="mayor",
+                        template_vars=template_vars,
+                        subspace_service=self,
+                    )
+
+                    # Add mayor to subspace using the proper method
+                    # This will handle setting mayor_agent_id, adding to agent_ids,
+                    # creating home directory, and updating storage
+                    await self.add_agent_to_subspace(
+                        subspace_name=subspace.name,
+                        agent_id=mayor_id,  # Just "mayor", not FQN
+                        is_mayor=True,
+                    )
+
+                    # Create residents mailing list for the subspace
+                    try:
+                        from mind_swarm.services.mailing_list_service import (
+                            MailingListService,
+                        )
+                        from mind_swarm.services.service_registry import (
+                            get_service_registry,
+                        )
+
+                        mailing_list_service = get_service_registry().get(
+                            MailingListService
+                        )
+                        if mailing_list_service:
+                            list_address = (
+                                await mailing_list_service.create_residents_list(
+                                    subspace_name=subspace.name,
+                                    initial_members=[
+                                        mayor_id
+                                    ],  # Start with just the mayor
+                                )
+                            )
+                            logger.info(
+                                f"Created residents mailing list: {list_address}"
+                            )
+                    except Exception as e:
+                        logger.warning(
+                            f"Could not create mailing list for subspace: {e}"
+                        )
+
+                    logger.info(
+                        f"Created mayor agent '{mayor_id}' for subspace '{subspace.name}'",
+                        extra={
+                            "subspace_name": subspace.name,
+                            "mayor_agent_id": mayor_id,
+                        },
+                    )
+
+                except Exception as e:
+                    logger.error(
+                        f"Failed to create mayor for subspace '{subspace.name}': {e}",
+                        extra={"subspace_name": subspace.name, "error": str(e)},
+                    )
+                    # Continue without mayor - subspace is still created
 
             # Also save metadata to filesystem for reference
             metadata_path = subspace_path / "subspace.json"
@@ -228,6 +340,7 @@ The agent manages its own persistent state.
                     "subspace_name": subspace.name,
                     "owner_id": subspace.owner_id,
                     "creator_agent_id": creator_agent_id,
+                    "mayor_agent_id": subspace.mayor_agent_id,
                 },
             )
 
@@ -254,8 +367,17 @@ The agent manages its own persistent state.
         """
         from mind_swarm.storage.core import StorageKey, StorageScope
 
-        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
-        subspace = await self.storage.get(storage_key, Subspace, "system")
+        # Use user-specific storage key if user_id is provided
+        if self.user_id:
+            storage_key = StorageKey(
+                StorageScope.USER, f"users/{self.user_id}/subspaces", subspace_name
+            )
+            requester = self.requester
+        else:
+            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+            requester = self.requester or "system"
+
+        subspace = await self.storage.get(storage_key, Subspace, requester)
         if not subspace:
             raise NotFoundError(f"Subspace '{subspace_name}' not found")
 
@@ -349,11 +471,19 @@ The agent manages its own persistent state.
         # Get all subspace keys
         from mind_swarm.storage.core import StorageScope
 
-        keys = await self.storage.list(StorageScope.SYSTEM, "subspaces", "system")
+        # Use user-specific storage if user_id is provided
+        if self.user_id:
+            keys = await self.storage.list(
+                StorageScope.USER, f"users/{self.user_id}/subspaces", self.user_id
+            )
+            requester = self.user_id
+        else:
+            keys = await self.storage.list(StorageScope.SYSTEM, "subspaces", "system")
+            requester = "system"
 
         subspaces = []
         for key in keys:
-            subspace = await self.storage.get(key, Subspace, "system")
+            subspace = await self.storage.get(key, Subspace, requester)
             if subspace:
                 # Filter by owner if specified
                 if owner_id and subspace.owner_id != owner_id:
@@ -403,12 +533,34 @@ The agent manages its own persistent state.
         agent_home = subspace.home_path / agent_id
         self._create_agent_home_structure(agent_home)
 
+        # Add to residents mailing list
+        try:
+            from mind_swarm.services.mailing_list_service import MailingListService
+            from mind_swarm.services.service_registry import get_service_registry
+
+            mailing_list_service = get_service_registry().get(MailingListService)
+            if mailing_list_service:
+                list_address = f"residents@{subspace_name}.local.mind-swarm.ai"
+                mailing_list_service.add_member(list_address, agent_id, subspace_name)
+                logger.info(f"Added {agent_id} to residents mailing list")
+        except Exception as e:
+            logger.warning(f"Could not add agent to mailing list: {e}")
+
         # Update subspace
         subspace.updated_at = datetime.utcnow()
         from mind_swarm.storage.core import StorageKey, StorageScope
 
-        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
-        await self.storage.put(storage_key, subspace, "system")
+        # Use user-specific storage key if user_id is provided
+        if self.user_id:
+            storage_key = StorageKey(
+                StorageScope.USER, f"users/{self.user_id}/subspaces", subspace_name
+            )
+            requester = self.requester
+        else:
+            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+            requester = self.requester or "system"
+
+        await self.storage.put(storage_key, subspace, requester)
 
         logger.info(
             f"Added agent '{agent_id}' to subspace '{subspace_name}'",
@@ -439,12 +591,36 @@ The agent manages its own persistent state.
         if agent_id in subspace.agent_ids:
             subspace.agent_ids.remove(agent_id)
 
+        # Remove from residents mailing list
+        try:
+            from mind_swarm.services.mailing_list_service import MailingListService
+            from mind_swarm.services.service_registry import get_service_registry
+
+            mailing_list_service = get_service_registry().get(MailingListService)
+            if mailing_list_service:
+                list_address = f"residents@{subspace_name}.local.mind-swarm.ai"
+                mailing_list_service.remove_member(
+                    list_address, agent_id, subspace_name
+                )
+                logger.info(f"Removed {agent_id} from residents mailing list")
+        except Exception as e:
+            logger.warning(f"Could not remove agent from mailing list: {e}")
+
         # Update subspace
         subspace.updated_at = datetime.utcnow()
         from mind_swarm.storage.core import StorageKey, StorageScope
 
-        storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
-        await self.storage.put(storage_key, subspace, "system")
+        # Use user-specific storage key if user_id is provided
+        if self.user_id:
+            storage_key = StorageKey(
+                StorageScope.USER, f"users/{self.user_id}/subspaces", subspace_name
+            )
+            requester = self.requester
+        else:
+            storage_key = StorageKey(StorageScope.SYSTEM, "subspaces", subspace_name)
+            requester = self.requester or "system"
+
+        await self.storage.put(storage_key, subspace, requester)
 
         # Note: We don't delete the agent's home directory to preserve data
 

@@ -280,15 +280,22 @@ class HierarchicalJournal:
             agent_type=agent_type,
         )
 
-        # Set journal directory
+        # Set journal directory using PathManager for consistent path resolution
         if journal_dir:
             self.journal_dir = journal_dir
         elif agent_home_path:
             # Use agent home directory for persistent storage
             self.journal_dir = Path(agent_home_path) / "journals"
         else:
-            # Fallback to global journals directory
-            self.journal_dir = Path.home() / ".mind-swarm" / "journals"
+            # Fallback to system journals directory via PathManager
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+                self.journal_dir = path_manager.get_system_fallback_journals_path()
+            except Exception:
+                # Ultimate fallback if PathManager not available
+                self.journal_dir = Path.home() / ".mind-swarm" / "journals"
         self.journal_dir.mkdir(parents=True, exist_ok=True)
 
         # Create journal file

@@ -33,19 +33,28 @@ def _load_schema_file(
     if not runtime_paths:
         runtime_paths = []
 
-        # Try to get runtime paths from environment or default location
-        if "MIND_SWARM_RUNTIME_PATH" in os.environ:
-            runtime_paths = [Path(os.environ["MIND_SWARM_RUNTIME_PATH"])]
-        else:
-            # Default runtime path relative to this file
-            default_runtime = (
-                Path(__file__).parent.parent.parent.parent.parent / "mind-swarm-runtime"
-            )
-            if default_runtime.exists():
-                runtime_paths = [default_runtime]
+        # Use PathManager to get runtime paths
+        try:
+            from mind_swarm.services.path_manager import get_path_manager
+
+            path_manager = get_path_manager()
+            runtime_paths = path_manager.get_runtime_paths()
+        except Exception:
+            # Fallback: Try to get runtime paths from environment or default location
+            if "MIND_SWARM_RUNTIME_PATH" in os.environ:
+                runtime_paths = [Path(os.environ["MIND_SWARM_RUNTIME_PATH"])]
+            else:
+                # Default runtime path relative to this file
+                default_runtime = (
+                    Path(__file__).parent.parent.parent.parent.parent
+                    / "mind-swarm-runtime"
+                )
+                if default_runtime.exists():
+                    runtime_paths = [default_runtime]
 
     for runtime_path in runtime_paths:
-        schema_file = runtime_path / "tools" / "schema.yaml"
+        # Use correct tools path structure (mbrain_modules/tools, not just tools)
+        schema_file = runtime_path / "mbrain_modules" / "tools" / "schema.yaml"
         if schema_file.exists():
             try:
                 with open(schema_file) as f:
