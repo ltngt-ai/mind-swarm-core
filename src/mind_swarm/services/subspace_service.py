@@ -268,11 +268,13 @@ The agent manages its own persistent state.
                     }
 
                     # Create the mayor agent using the agent manager
+                    # Pass self so the mayor is created with the correct user context
                     await self.agent_manager.create_mbrain_in_subspace(
                         subspace_name=create_model.name,
                         agent_id=mayor_id,
                         mbrain_type="mayor",
                         template_vars=template_vars,
+                        subspace_service=self,
                     )
 
                     # Add mayor to subspace using the proper method

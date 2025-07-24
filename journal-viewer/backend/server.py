@@ -93,36 +93,58 @@ class JournalService:
         """Scan agent home directories for all journal files."""
         journals: list[JournalFile] = []
 
-        # Search in agent home directories: ~/.mind-swarm/subspaces/*/home/*/journals/
         home_dir = Path.home()
-        subspaces_dir = home_dir / ".mind-swarm" / "subspaces"
 
-        if not subspaces_dir.exists():
-            return journals
+        # List of possible subspace locations to scan
+        subspace_locations = [
+            # System subspaces
+            home_dir / ".mind-swarm" / "subspaces",
+            # User subspaces in various possible locations
+            home_dir / "mind-swarm-test" / "subspaces",
+            home_dir / "mind-swarm-demo" / "subspaces",
+        ]
 
-        for subspace_dir in subspaces_dir.iterdir():
-            if not subspace_dir.is_dir():
+        # Also check for mind-swarm-* directories dynamically
+        for path in home_dir.iterdir():
+            if (
+                path.is_dir()
+                and path.name.startswith("mind-swarm-")
+                and path.name != "mind-swarm-core"
+            ):
+                subspace_path = path / "subspaces"
+                if subspace_path.exists() and subspace_path not in subspace_locations:
+                    subspace_locations.append(subspace_path)
+
+        # Scan all locations
+        for subspaces_dir in subspace_locations:
+            if not subspaces_dir.exists():
                 continue
 
-            homes_dir = subspace_dir / "home"
-            if not homes_dir.exists():
-                continue
+            logger.info(f"Scanning for journals in: {subspaces_dir}")
 
-            for agent_home in homes_dir.iterdir():
-                if not agent_home.is_dir():
+            for subspace_dir in subspaces_dir.iterdir():
+                if not subspace_dir.is_dir():
                     continue
 
-                agent_journals_dir = agent_home / "journals"
-                if not agent_journals_dir.exists():
+                homes_dir = subspace_dir / "home"
+                if not homes_dir.exists():
                     continue
 
-                for journal_path in agent_journals_dir.glob("*.journal"):
-                    # Parse filename: project_id_agent_id_session_id.journal
-                    parts = journal_path.stem.split("_")
-                    if len(parts) >= 3:
-                        project_id = parts[0]
-                        agent_id = parts[1]
-                        session_id = "_".join(parts[2:])
+                for agent_home in homes_dir.iterdir():
+                    if not agent_home.is_dir():
+                        continue
+
+                    agent_journals_dir = agent_home / "journals"
+                    if not agent_journals_dir.exists():
+                        continue
+
+                    for journal_path in agent_journals_dir.glob("*.journal"):
+                        # Parse filename: project_id_agent_id_session_id.journal
+                        parts = journal_path.stem.split("_")
+                        if len(parts) >= 3:
+                            project_id = parts[0]
+                            agent_id = parts[1]
+                            session_id = "_".join(parts[2:])
 
                         # Read entries to get metadata and count
                         entries = self._read_journal_file(journal_path)
@@ -526,12 +548,31 @@ class JournalService:
 
     def _start_file_watcher(self) -> None:
         """Start watching agent home directories for new journal files."""
-        # Watch the subspaces directory for new journals
         home_dir = Path.home()
-        subspaces_dir = home_dir / ".mind-swarm" / "subspaces"
 
-        if not subspaces_dir.exists():
-            subspaces_dir.mkdir(parents=True, exist_ok=True)
+        # List of all subspace locations to watch
+        watch_locations = [
+            # System subspaces
+            home_dir
+            / ".mind-swarm"
+            / "subspaces",
+        ]
+
+        # Add user subspace directories dynamically
+        for path in home_dir.iterdir():
+            if (
+                path.is_dir()
+                and path.name.startswith("mind-swarm-")
+                and path.name != "mind-swarm-core"
+            ):
+                subspace_path = path / "subspaces"
+                if subspace_path.exists():
+                    watch_locations.append(subspace_path)
+
+        # Ensure at least the system directory exists
+        system_subspaces = watch_locations[0]
+        if not system_subspaces.exists():
+            system_subspaces.mkdir(parents=True, exist_ok=True)
 
         class JournalFileHandler(FileSystemEventHandler):
             def __init__(self, service: "JournalService"):
@@ -589,10 +630,19 @@ class JournalService:
                         pass  # No event loop running
 
         self.observer = Observer()
-        self.observer.schedule(
-            JournalFileHandler(self), str(subspaces_dir), recursive=True
-        )
+
+        # Schedule watchers for all locations
+        for watch_dir in watch_locations:
+            if watch_dir.exists():
+                logger.info(f"Watching for journal changes in: {watch_dir}")
+                self.observer.schedule(
+                    JournalFileHandler(self), str(watch_dir), recursive=True
+                )
+            else:
+                logger.warning(f"Skipping non-existent directory: {watch_dir}")
+
         self.observer.start()
+        logger.info(f"Started file watcher for {len(watch_locations)} locations")
 
     async def _notify_clients_of_change(self) -> None:
         """Notify all connected clients of changes to journal files."""

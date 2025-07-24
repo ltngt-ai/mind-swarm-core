@@ -8,7 +8,10 @@ Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
 import asyncio
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from mind_swarm.services.subspace_service import SubspaceService
 
 from mind_swarm.agent.session import AgentSession, AgentState
 
@@ -97,6 +100,8 @@ class AgentManager:
 
         # MLflow will be initialized separately for M-Brain agents
 
+        logger.info("Agent manager initialized with agent-first architecture")
+
     def _initialize_mbrain_sleep_wake_system(self) -> None:
         """Initialize the M-Brain sleep/wake management system."""
         from mind_swarm.agent.mbrain.mbrain_sleep_wake_manager import (
@@ -112,6 +117,82 @@ class AgentManager:
         self._mbrain_sleep_wake_manager = get_sleep_wake_manager()
 
         # M-brain agents use their own wake handling - no legacy wake handler needed
+
+    async def load_existing_agents(self) -> None:
+        """Load and register mailboxes for existing agents after server restart.
+
+        This scans for agent state files and re-registers their mailboxes
+        so they can receive mail after a server restart.
+        """
+        logger.info("Loading existing agents and registering mailboxes...")
+
+        from pathlib import Path
+
+        from mind_swarm.core.settings import get_settings
+
+        settings = get_settings()
+        loaded_count = 0
+
+        # Scan both system and user directories
+        home_dir = Path.home()
+        search_paths = [
+            # System subspaces
+            Path(settings.subspaces_dir).expanduser(),
+            # User directories
+            home_dir / "mind-swarm-test" / "subspaces",
+            home_dir / "mind-swarm-demo" / "subspaces",
+        ]
+
+        # Also check for dynamic user directories
+        for path in home_dir.iterdir():
+            if (
+                path.is_dir()
+                and path.name.startswith("mind-swarm-")
+                and path.name != "mind-swarm-core"
+            ):
+                user_subspaces = path / "subspaces"
+                if user_subspaces.exists() and user_subspaces not in search_paths:
+                    search_paths.append(user_subspaces)
+
+        for subspaces_dir in search_paths:
+            if not subspaces_dir.exists():
+                continue
+
+            logger.debug(f"Scanning for agents in: {subspaces_dir}")
+
+            # Look for agent state files (M-brain uses state.json)
+            for state_file in subspaces_dir.rglob("state.json"):
+                try:
+                    # Extract subspace and agent ID from path
+                    # Path format: .../subspaces/{subspace_name}/home/{agent_id}/state.json
+                    parts = state_file.parts
+                    if "subspaces" in parts and "home" in parts:
+                        subspace_idx = parts.index("subspaces")
+                        home_idx = parts.index("home")
+                        if home_idx == subspace_idx + 2:  # Correct structure
+                            subspace_name = parts[subspace_idx + 1]
+                            agent_id = parts[home_idx + 1]
+
+                            # Register the mailbox
+                            email = make_email_address(agent_id, subspace_name)
+                            self.mailbox.register_mailbox(
+                                email_address=email,
+                                agent_id=agent_id,
+                                project_id=subspace_name,
+                                metadata={
+                                    "loaded_on_startup": True,
+                                    "state_file": str(state_file),
+                                },
+                            )
+                            loaded_count += 1
+                            logger.info(
+                                f"Registered mailbox for existing agent: {email}"
+                            )
+
+                except Exception as e:
+                    logger.error(f"Failed to load agent from {state_file}: {e}")
+
+        logger.info(f"Loaded and registered {loaded_count} existing agent mailboxes")
         # The M-brain sleep/wake manager handles mail-based wake events directly
 
         logger.info("M-Brain sleep/wake system initialized")
@@ -137,8 +218,15 @@ class AgentManager:
         return None
 
     async def start(self) -> None:
-        """Start the agent manager."""
+        """Start the agent manager and load existing agents."""
+        if self._running:
+            logger.warning("Agent manager already running")
+            return
+
         self._running = True
+
+        # Load existing agents and register their mailboxes
+        await self.load_existing_agents()
 
         # Start the M-Brain sleep/wake system
         if self._mbrain_sleep_wake_manager:
@@ -184,6 +272,7 @@ class AgentManager:
         mbrain_config: Any,  # MBrainConfig
         template_vars: dict[str, Any] | None = None,
         instance_id: str | None = None,
+        subspace_service: "SubspaceService | None" = None,
     ) -> AgentSession:
         """Create a new M-brain agent."""
         from mind_swarm.agent.mbrain import MBrainExecutor
@@ -279,12 +368,25 @@ class AgentManager:
         # Register with M-Brain lifecycle system
         try:
             from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
-            from mind_swarm.core.settings import get_settings
+            from mind_swarm.services.service_registry import get_service_registry
+            from mind_swarm.services.subspace_service import SubspaceService
 
-            # Get agent home directory
-            settings = get_settings()
-            subspaces_dir = Path(settings.subspaces_dir).expanduser()
-            agent_home_path = str(subspaces_dir / subspace_name / "home" / agent_id)
+            # Use provided subspace_service or get from registry
+            if not subspace_service:
+                registry = get_service_registry()
+                subspace_service = registry.get(SubspaceService)
+
+            if subspace_service:
+                agent_home_path = str(
+                    await subspace_service.get_agent_home_path(subspace_name, agent_id)
+                )
+            else:
+                # Fallback to system settings if service not available
+                from mind_swarm.core.settings import get_settings
+
+                settings = get_settings()
+                subspaces_dir = Path(settings.subspaces_dir).expanduser()
+                agent_home_path = str(subspaces_dir / subspace_name / "home" / agent_id)
 
             # Create lifecycle context
             lifecycle_manager = get_lifecycle_manager()
@@ -311,6 +413,38 @@ class AgentManager:
                 f"Failed to register M-brain agent {agent_id} with lifecycle system: {e}"
             )
 
+        # Save initial state immediately for persistence
+        try:
+            if executor.state:
+                from mind_swarm.agent.mbrain.mbrain_state_persistence import (
+                    MBrainStatePersistence,
+                )
+
+                # Use the same subspace_service (provided or from registry)
+                if subspace_service:
+                    agent_home_path = str(
+                        await subspace_service.get_agent_home_path(
+                            subspace_name, agent_id
+                        )
+                    )
+                else:
+                    # Fallback to system settings if service not available
+                    from mind_swarm.core.settings import get_settings
+
+                    settings = get_settings()
+                    subspaces_dir = Path(settings.subspaces_dir).expanduser()
+                    agent_home_path = str(
+                        subspaces_dir / subspace_name / "home" / agent_id
+                    )
+
+                # Save state
+                persistence = MBrainStatePersistence(agent_home_path)
+                await persistence.save_state(executor.state)
+                logger.info(f"Saved initial state for M-brain agent {agent_id}")
+        except Exception as e:
+            logger.error(f"Failed to save initial state for agent {agent_id}: {e}")
+            # Don't fail agent creation if state save fails
+
         logger.info(
             f"Created M-brain agent {agent_id} of type {mbrain_config.id} in subspace {subspace_name}"
         )
@@ -324,6 +458,7 @@ class AgentManager:
         mbrain_type: str,
         template_vars: dict[str, Any] | None = None,
         instance_id: str | None = None,
+        subspace_service: "SubspaceService | None" = None,
     ) -> AgentSession:
         """Create a new M-brain agent in a subspace.
 
@@ -335,6 +470,7 @@ class AgentManager:
             mbrain_type: Type of M-brain agent to create
             template_vars: Optional template variables
             instance_id: Optional instance identifier
+            subspace_service: Optional SubspaceService instance to use for subspace operations
 
         Returns:
             AgentSession for the created agent
@@ -358,6 +494,7 @@ class AgentManager:
             mbrain_config=mbrain_config,
             template_vars=template_vars,
             instance_id=instance_id,
+            subspace_service=subspace_service,
         )
 
     # Legacy agent lifecycle methods removed - M-brain agents use different management

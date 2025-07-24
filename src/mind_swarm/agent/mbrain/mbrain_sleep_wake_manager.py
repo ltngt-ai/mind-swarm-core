@@ -136,7 +136,7 @@ class MBrainSleepWakeManager:
         reason: str,
         timeout_seconds: float | None = 300.0,
     ) -> bool:
-        """Wake an M-Brain agent and execute it.
+        """Wake an M-Brain agent and execute it with mail context.
 
         Args:
             context: M-Brain lifecycle context
@@ -177,7 +177,29 @@ class MBrainSleepWakeManager:
         # Start wake process
         self._active_wakes.add(agent_id)
         try:
-            logger.info(f"Waking M-Brain agent {agent_id}: {reason}")
+            # Check mail status and add to context
+            from mind_swarm.communication.mailbox import get_mailbox
+
+            mailbox = get_mailbox()
+            unread_count = mailbox.get_unread_count(context.agent_email)
+
+            # Add mail context to executor if available
+            if (
+                context.executor_instance
+                and hasattr(context.executor_instance, "state")
+                and context.executor_instance.state
+            ):
+                context.executor_instance.state.agent_context["mail_notification"] = {
+                    "has_mail": unread_count > 0,
+                    "unread_count": unread_count,
+                    "wake_reason": reason,
+                    "wake_message": "You have mail" if unread_count > 0 else None,
+                }
+
+            logger.info(
+                f"Waking M-Brain agent {agent_id}: {reason} "
+                f"(unread mail: {unread_count})"
+            )
 
             # Wake and execute the agent
             result = await wake_and_execute_mbrain(
@@ -205,7 +227,7 @@ class MBrainSleepWakeManager:
     async def _auto_sleep_agent(
         self, context: MBrainLifecycleContext, reason: str
     ) -> bool:
-        """Automatically put an agent to sleep.
+        """Automatically put an agent to sleep ONLY if no unread mail.
 
         Args:
             context: M-Brain lifecycle context
@@ -215,9 +237,39 @@ class MBrainSleepWakeManager:
             True if sleep was successful, False otherwise
         """
         agent_id = context.agent_id
+        agent_email = context.agent_email
 
         try:
-            logger.info(f"Auto-sleeping M-Brain agent {agent_id}: {reason}")
+            # Check for unread mail before sleeping
+            from mind_swarm.communication.mailbox import get_mailbox
+
+            mailbox = get_mailbox()
+
+            # Check if agent has unread mail
+            if mailbox.has_unread_mail(agent_email):
+                unread_count = mailbox.get_unread_count(agent_email)
+                logger.info(
+                    f"M-Brain agent {agent_id} has {unread_count} unread messages, "
+                    f"continuing execution instead of sleeping"
+                )
+
+                # Update activity time to prevent idle timeout
+                self._update_activity_time(agent_id)
+
+                # Schedule another wake cycle immediately
+                asyncio.create_task(
+                    self._wake_mbrain_agent(
+                        context,
+                        reason=f"unread_mail_after_{reason}",
+                        timeout_seconds=300.0,
+                    )
+                )
+                return False
+
+            # No unread mail, proceed with sleep
+            logger.info(
+                f"Auto-sleeping M-Brain agent {agent_id}: {reason} (no unread mail)"
+            )
 
             success = await sleep_mbrain_gracefully(
                 agent_id=agent_id, save_state=True, shutdown_timeout=30.0
