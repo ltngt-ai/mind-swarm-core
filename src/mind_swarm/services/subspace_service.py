@@ -284,6 +284,35 @@ The agent manages its own persistent state.
                         is_mayor=True,
                     )
 
+                    # Create residents mailing list for the subspace
+                    try:
+                        from mind_swarm.services.mailing_list_service import (
+                            MailingListService,
+                        )
+                        from mind_swarm.services.service_registry import (
+                            get_service_registry,
+                        )
+
+                        mailing_list_service = get_service_registry().get(
+                            MailingListService
+                        )
+                        if mailing_list_service:
+                            list_address = (
+                                await mailing_list_service.create_residents_list(
+                                    subspace_name=subspace.name,
+                                    initial_members=[
+                                        mayor_id
+                                    ],  # Start with just the mayor
+                                )
+                            )
+                            logger.info(
+                                f"Created residents mailing list: {list_address}"
+                            )
+                    except Exception as e:
+                        logger.warning(
+                            f"Could not create mailing list for subspace: {e}"
+                        )
+
                     logger.info(
                         f"Created mayor agent '{mayor_id}' for subspace '{subspace.name}'",
                         extra={
@@ -502,6 +531,19 @@ The agent manages its own persistent state.
         agent_home = subspace.home_path / agent_id
         self._create_agent_home_structure(agent_home)
 
+        # Add to residents mailing list
+        try:
+            from mind_swarm.services.mailing_list_service import MailingListService
+            from mind_swarm.services.service_registry import get_service_registry
+
+            mailing_list_service = get_service_registry().get(MailingListService)
+            if mailing_list_service:
+                list_address = f"residents@{subspace_name}.local.mind-swarm.ai"
+                mailing_list_service.add_member(list_address, agent_id, subspace_name)
+                logger.info(f"Added {agent_id} to residents mailing list")
+        except Exception as e:
+            logger.warning(f"Could not add agent to mailing list: {e}")
+
         # Update subspace
         subspace.updated_at = datetime.utcnow()
         from mind_swarm.storage.core import StorageKey, StorageScope
@@ -546,6 +588,21 @@ The agent manages its own persistent state.
         # Remove agent
         if agent_id in subspace.agent_ids:
             subspace.agent_ids.remove(agent_id)
+
+        # Remove from residents mailing list
+        try:
+            from mind_swarm.services.mailing_list_service import MailingListService
+            from mind_swarm.services.service_registry import get_service_registry
+
+            mailing_list_service = get_service_registry().get(MailingListService)
+            if mailing_list_service:
+                list_address = f"residents@{subspace_name}.local.mind-swarm.ai"
+                mailing_list_service.remove_member(
+                    list_address, agent_id, subspace_name
+                )
+                logger.info(f"Removed {agent_id} from residents mailing list")
+        except Exception as e:
+            logger.warning(f"Could not remove agent from mailing list: {e}")
 
         # Update subspace
         subspace.updated_at = datetime.utcnow()

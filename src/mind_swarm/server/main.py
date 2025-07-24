@@ -99,6 +99,11 @@ class Mind_SwarmServer:
             self.storage_service, subspaces_path, self.agent_manager
         )
 
+        # Initialize MailingListService
+        from mind_swarm.services.mailing_list_service import MailingListService
+
+        self.mailing_list_service = MailingListService()
+
         # Register services with ServiceRegistry
         from mind_swarm.services.service_registry import get_service_registry
 
@@ -106,6 +111,7 @@ class Mind_SwarmServer:
         registry.register(AgentManager, self.agent_manager)
         registry.register(StorageService, self.storage_service)
         registry.register(SubspaceService, self.subspace_service)
+        registry.register(MailingListService, self.mailing_list_service)
 
         # Initialize and register knowledge pack service
         from mind_swarm.services.knowledge_pack_service import KnowledgePackService
