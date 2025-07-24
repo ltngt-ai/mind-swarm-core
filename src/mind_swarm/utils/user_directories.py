@@ -22,7 +22,7 @@ def get_user_base_directory(user: User) -> Path:
     """Get the base directory for a user's subspaces.
 
     This function now delegates to PathManager for consistency.
-    
+
     Args:
         user: User object with settings
 
@@ -30,7 +30,7 @@ def get_user_base_directory(user: User) -> Path:
         Path to the user's base directory for subspaces
     """
     from mind_swarm.services.path_manager import get_path_manager
-    
+
     path_manager = get_path_manager()
     return path_manager.get_user_base_directory(user)
 
