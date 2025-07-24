@@ -248,10 +248,14 @@ class MBrainExecutor:
             # For system agents, user_id will be None
             # For user agents, we need to extract it from subspace/agent context
             user_id = None
-            if hasattr(self, "state") and hasattr(self.state, "agent_email"):
+            if (
+                hasattr(self, "state")
+                and self.state is not None
+                and hasattr(self.state, "agent_email")
+            ):
                 # Try to determine if this is a user agent by checking the email domain
                 agent_email = self.state.agent_email
-                if "@" in agent_email:
+                if isinstance(agent_email, str) and "@" in agent_email:
                     domain = agent_email.split("@")[1]
                     # User agents typically have domains like "users.local.mind-swarm.ai"
                     # or specific user subspace domains

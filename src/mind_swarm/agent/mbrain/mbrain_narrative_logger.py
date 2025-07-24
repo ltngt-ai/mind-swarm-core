@@ -61,10 +61,10 @@ class MBrainNarrativeLogger:
                 self.log_dir = base_log_dir / logs_to
             except Exception:
                 # Ultimate fallback if PathManager not available
-                server_port = os.environ.get("MIND_SWARM_PORT", "8000")
-                if server_port != "8000":
+                server_port_str = os.environ.get("MIND_SWARM_PORT", "8000")
+                if server_port_str != "8000":
                     base_log_dir = (
-                        Path(os.getcwd()) / "logs" / f"agents_port{server_port}"
+                        Path(os.getcwd()) / "logs" / f"agents_port{server_port_str}"
                     )
                 else:
                     base_log_dir = Path(os.getcwd()) / "logs" / "agents"
