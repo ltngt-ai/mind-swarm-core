@@ -13,7 +13,7 @@ This eliminates scattered path logic and hardcoded directory assumptions.
 
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from mind_swarm.core.logging import get_logger
 from mind_swarm.core.settings import get_settings
@@ -46,7 +46,7 @@ class PathManager:
     - Journal and log locations
     """
 
-    def __init__(self, user_storage: Optional[Any] = None) -> None:
+    def __init__(self, user_storage: Any | None = None) -> None:
         """Initialize the path manager.
 
         Args:
@@ -71,7 +71,7 @@ class PathManager:
     # === User Workspace Management ===
 
     def register_user_workspace(
-        self, user_id: str, username: str, base_path: Optional[Path] = None
+        self, user_id: str, username: str, base_path: Path | None = None
     ) -> UserWorkspace:
         """Register a user workspace and return its configuration.
 
@@ -102,7 +102,7 @@ class PathManager:
         logger.info(f"Registered user workspace: {username} -> {workspace.base_path}")
         return workspace
 
-    def get_user_workspace(self, user_id: str) -> Optional[UserWorkspace]:
+    def get_user_workspace(self, user_id: str) -> UserWorkspace | None:
         """Get user workspace by ID."""
         return self._user_workspaces.get(user_id)
 
@@ -254,9 +254,7 @@ class PathManager:
 
     # === Subspace Path Resolution ===
 
-    def get_subspace_path(
-        self, subspace_name: str, user_id: Optional[str] = None
-    ) -> Path:
+    def get_subspace_path(self, subspace_name: str, user_id: str | None = None) -> Path:
         """Get the path to a specific subspace.
 
         Args:
@@ -278,7 +276,7 @@ class PathManager:
         return workspace.subspaces_path / subspace_name
 
     def get_agent_home_path(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the home directory path for an agent.
 
@@ -294,7 +292,7 @@ class PathManager:
         return subspace_path / "home" / agent_id
 
     def get_agent_journal_path(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the journal directory path for an agent.
 
@@ -310,7 +308,7 @@ class PathManager:
         return agent_home / "journals"
 
     def get_agent_logs_path(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the logs directory path for an agent.
 
@@ -326,7 +324,7 @@ class PathManager:
         return agent_home / "logs"
 
     def get_agent_memory_path(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the memory directory path for an agent.
 
@@ -342,7 +340,7 @@ class PathManager:
         return agent_home / "memory"
 
     def get_agent_config_file(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the config file path for an agent.
 
@@ -358,7 +356,7 @@ class PathManager:
         return agent_home / "config.json"
 
     def get_agent_state_file(
-        self, subspace_name: str, agent_id: str, user_id: Optional[str] = None
+        self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
         """Get the state file path for an agent.
 
@@ -375,7 +373,7 @@ class PathManager:
 
     # === Agent Discovery ===
 
-    def discover_all_agents(self) -> list[tuple[str, str, Optional[str], Path]]:
+    def discover_all_agents(self) -> list[tuple[str, str, str | None, Path]]:
         """Discover all agents across system and user subspaces.
 
         Returns:
@@ -406,8 +404,8 @@ class PathManager:
         return agents
 
     def _discover_agents_in_directory(
-        self, subspaces_dir: Path, user_id: Optional[str]
-    ) -> list[tuple[str, str, Optional[str], Path]]:
+        self, subspaces_dir: Path, user_id: str | None
+    ) -> list[tuple[str, str, str | None, Path]]:
         """Discover agents in a specific subspaces directory.
 
         Args:
@@ -472,7 +470,7 @@ class PathManager:
         Returns:
             List of journal file paths
         """
-        journals = []
+        journals: list[Path] = []
 
         # System journals
         if self.system_subspaces_dir.exists():
@@ -581,7 +579,7 @@ class PathManager:
     # === Future Overlay System Support ===
 
     def resolve_with_overlays(
-        self, relative_path: str, context: Optional[dict[str, Any]] = None
+        self, relative_path: str, context: dict[str, Any] | None = None
     ) -> list[Path]:
         """Resolve a path with overlay priority for future overlay system.
 
@@ -634,8 +632,8 @@ class PathManager:
         return paths
 
     def find_first_existing_overlay(
-        self, relative_path: str, context: Optional[dict[str, Any]] = None
-    ) -> Optional[Path]:
+        self, relative_path: str, context: dict[str, Any] | None = None
+    ) -> Path | None:
         """Find the first existing file in the overlay hierarchy.
 
         Args:
@@ -690,7 +688,7 @@ class PathManager:
 
 
 # Global path manager instance
-_path_manager: Optional[PathManager] = None
+_path_manager: PathManager | None = None
 
 
 def get_path_manager() -> PathManager:

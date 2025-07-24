@@ -80,11 +80,6 @@ class ComponentDiscovery:
         """Discover agent type definitions."""
         agent_types = []
 
-        # Use PathManager for consistent path resolution
-        from mind_swarm.services.path_manager import get_path_manager
-
-        path_manager = get_path_manager()
-
         for runtime_path in self.runtime_paths:
             # Use PathManager to get agent types directory for this runtime path
             # For now, we'll construct it directly but in the future we should

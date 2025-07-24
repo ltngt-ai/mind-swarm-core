@@ -491,10 +491,10 @@ class AgentNarrativeLogger:
                     log_dir = str(path_manager.get_system_logs_path() / "agents")
             except Exception:
                 # Fallback if PathManager not available
-                server_port = os.environ.get("MIND_SWARM_PORT", "8000")
-                if server_port != "8000":
+                server_port_str = os.environ.get("MIND_SWARM_PORT", "8000")
+                if server_port_str != "8000":
                     log_dir = os.path.join(
-                        os.getcwd(), "logs", f"agents_port{server_port}"
+                        os.getcwd(), "logs", f"agents_port{server_port_str}"
                     )
                 else:
                     log_dir = os.path.join(os.getcwd(), "logs", "agents")
