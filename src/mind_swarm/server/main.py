@@ -552,6 +552,26 @@ class Mind_SwarmServer:
             """Handle server startup."""
             logger.info("Starting Mind-Swarm Core server...")
 
+            # Initialize persistent mailbox registry
+            from mind_swarm.communication.mailbox import MailboxSystem, set_mailbox
+            from mind_swarm.communication.persistent_mailbox_registry import (
+                PersistentMailboxRegistry,
+            )
+
+            # Create persistent registry
+            persistent_registry = PersistentMailboxRegistry(self.storage_service)
+
+            # Load existing mailbox registrations from storage
+            await persistent_registry.load_from_storage()
+
+            # Create mailbox system with persistent registry
+            persistent_mailbox = MailboxSystem(registry=persistent_registry)
+
+            # Set as global mailbox
+            set_mailbox(persistent_mailbox)
+
+            logger.info("Initialized persistent mailbox registry")
+
             # Create the ROOT agent if it doesn't exist
 
             # Create system subspace if it doesn't exist

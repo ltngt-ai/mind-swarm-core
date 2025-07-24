@@ -277,8 +277,13 @@ class MailboxSystem:
     NO OTHER system should change agent states or pump agents.
     """
 
-    def __init__(self) -> None:
-        """Initialize the mailbox system."""
+    def __init__(self, registry: MailboxRegistry | None = None) -> None:
+        """Initialize the mailbox system.
+
+        Args:
+            registry: Optional custom mailbox registry (e.g., PersistentMailboxRegistry).
+                     If not provided, uses basic in-memory MailboxRegistry.
+        """
         # Thread lock for atomic operations
         self._lock = threading.RLock()  # RLock allows re-entry by same thread
 
@@ -292,8 +297,8 @@ class MailboxSystem:
         # Agent wake handler - set by agent manager
         self._agent_wake_handler: Callable[[str], Awaitable[None]] | None = None
 
-        # Mailbox registry for validation
-        self._registry = MailboxRegistry()
+        # Mailbox registry for validation - use provided or create default
+        self._registry = registry or MailboxRegistry()
 
         # Consuming handler registry for fast-path operations
         self._consuming_handlers = ConsumingHandlerRegistry()
@@ -1011,6 +1016,19 @@ def get_mailbox() -> MailboxSystem:
     if _mailbox_system is None:
         _mailbox_system = MailboxSystem()
     return _mailbox_system
+
+
+def set_mailbox(mailbox: MailboxSystem) -> None:
+    """Set the global mailbox system instance.
+
+    This is used during server initialization to inject a mailbox
+    with a persistent registry.
+
+    Args:
+        mailbox: The mailbox system to use globally
+    """
+    global _mailbox_system
+    _mailbox_system = mailbox
 
 
 def reset_mailbox() -> None:
