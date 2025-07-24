@@ -324,9 +324,16 @@ def get_runtime_watcher(runtime_paths: list[Path] | None = None) -> RuntimeWatch
     global _runtime_watcher
     if _runtime_watcher is None:
         if runtime_paths is None:
-            # Default to mind-swarm-runtime sibling to mind-swarm-core
-            default_runtime = MIND_SWARM_ROOT.parent / "mind-swarm-runtime"
-            runtime_paths = [default_runtime] if default_runtime.exists() else []
+            # Use PathManager to get runtime paths
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+                runtime_paths = path_manager.get_runtime_paths()
+            except Exception:
+                # Fallback to sibling directory if PathManager not available
+                default_runtime = MIND_SWARM_ROOT.parent / "mind-swarm-runtime"
+                runtime_paths = [default_runtime] if default_runtime.exists() else []
 
         _runtime_watcher = RuntimeWatcher(runtime_paths)
         _runtime_watcher.start()

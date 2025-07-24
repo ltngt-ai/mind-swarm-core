@@ -5,7 +5,6 @@ Loads and manages structured knowledge content from YAML files using the runtime
 Supports both system knowledge (mind-swarm-runtime) and per-project knowledge.
 """
 
-import os
 from pathlib import Path
 from typing import Any
 
@@ -202,22 +201,26 @@ class KnowledgePackService:
         self._load_runtime_packs()
 
     def _find_runtime_directory(self) -> Path | None:
-        """Find the mind-swarm-runtime directory."""
-        # Start from current directory and work up
-        current = Path.cwd()
-        for parent in [current] + list(current.parents):
-            runtime_dir = parent / "mind-swarm-runtime"
-            if runtime_dir.exists() and (runtime_dir / "knowledge").exists():
-                return runtime_dir / "knowledge"
+        """Find the runtime knowledge directory using PathManager."""
+        try:
+            from mind_swarm.services.path_manager import get_path_manager
 
-        # Try environment variable
-        runtime_env = os.environ.get("MINDSWARM_RUNTIME_PATH")
-        if runtime_env:
-            runtime_path = Path(runtime_env) / "knowledge"
-            if runtime_path.exists():
-                return runtime_path
+            path_manager = get_path_manager()
 
-        return None
+            knowledge_path = path_manager.get_knowledge_packs_path()
+            if knowledge_path.exists():
+                return knowledge_path
+            else:
+                logger.warning(
+                    f"Runtime knowledge directory not found at {knowledge_path}"
+                )
+                return None
+
+        except Exception as e:
+            logger.error(
+                f"Failed to get runtime knowledge directory from PathManager: {e}"
+            )
+            return None
 
     def _discover_knowledge_subdirectories(
         self, knowledge_base_path: Path

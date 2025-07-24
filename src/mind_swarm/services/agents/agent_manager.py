@@ -126,71 +126,34 @@ class AgentManager:
         """
         logger.info("Loading existing agents and registering mailboxes...")
 
-        from pathlib import Path
+        from mind_swarm.services.path_manager import get_path_manager
 
-        from mind_swarm.core.settings import get_settings
-
-        settings = get_settings()
+        path_manager = get_path_manager()
         loaded_count = 0
 
-        # Scan both system and user directories
-        home_dir = Path.home()
-        search_paths = [
-            # System subspaces
-            Path(settings.subspaces_dir).expanduser(),
-            # User directories
-            home_dir / "mind-swarm-test" / "subspaces",
-            home_dir / "mind-swarm-demo" / "subspaces",
-        ]
+        # Discover all agents using the centralized path manager
+        agents = path_manager.discover_all_agents()
 
-        # Also check for dynamic user directories
-        for path in home_dir.iterdir():
-            if (
-                path.is_dir()
-                and path.name.startswith("mind-swarm-")
-                and path.name != "mind-swarm-core"
-            ):
-                user_subspaces = path / "subspaces"
-                if user_subspaces.exists() and user_subspaces not in search_paths:
-                    search_paths.append(user_subspaces)
+        for subspace_name, agent_id, user_id, state_file in agents:
+            try:
+                # Register the mailbox
+                email = make_email_address(agent_id, subspace_name)
+                self.mailbox.register_mailbox(
+                    email_address=email,
+                    agent_id=agent_id,
+                    project_id=subspace_name,
+                    metadata={
+                        "loaded_on_startup": True,
+                        "state_file": str(state_file),
+                        "user_id": user_id,
+                        "is_user_agent": user_id is not None,
+                    },
+                )
+                loaded_count += 1
+                logger.info(f"Registered mailbox for existing agent: {email}")
 
-        for subspaces_dir in search_paths:
-            if not subspaces_dir.exists():
-                continue
-
-            logger.debug(f"Scanning for agents in: {subspaces_dir}")
-
-            # Look for agent state files (M-brain uses state.json)
-            for state_file in subspaces_dir.rglob("state.json"):
-                try:
-                    # Extract subspace and agent ID from path
-                    # Path format: .../subspaces/{subspace_name}/home/{agent_id}/state.json
-                    parts = state_file.parts
-                    if "subspaces" in parts and "home" in parts:
-                        subspace_idx = parts.index("subspaces")
-                        home_idx = parts.index("home")
-                        if home_idx == subspace_idx + 2:  # Correct structure
-                            subspace_name = parts[subspace_idx + 1]
-                            agent_id = parts[home_idx + 1]
-
-                            # Register the mailbox
-                            email = make_email_address(agent_id, subspace_name)
-                            self.mailbox.register_mailbox(
-                                email_address=email,
-                                agent_id=agent_id,
-                                project_id=subspace_name,
-                                metadata={
-                                    "loaded_on_startup": True,
-                                    "state_file": str(state_file),
-                                },
-                            )
-                            loaded_count += 1
-                            logger.info(
-                                f"Registered mailbox for existing agent: {email}"
-                            )
-
-                except Exception as e:
-                    logger.error(f"Failed to load agent from {state_file}: {e}")
+            except Exception as e:
+                logger.error(f"Failed to load agent from {state_file}: {e}")
 
         logger.info(f"Loaded and registered {loaded_count} existing agent mailboxes")
         # The M-brain sleep/wake manager handles mail-based wake events directly
@@ -382,11 +345,17 @@ class AgentManager:
                 )
             else:
                 # Fallback to system settings if service not available
-                from mind_swarm.core.settings import get_settings
+                # Use PathManager for consistent agent home path resolution
+                from mind_swarm.services.path_manager import get_path_manager
 
-                settings = get_settings()
-                subspaces_dir = Path(settings.subspaces_dir).expanduser()
-                agent_home_path = str(subspaces_dir / subspace_name / "home" / agent_id)
+                path_manager = get_path_manager()
+                # For system agents, user_id is None
+                user_id = (
+                    None if subspace_name == "system" else None
+                )  # TODO: Pass proper user_id context
+                agent_home_path = str(
+                    path_manager.get_agent_home_path(subspace_name, agent_id, user_id)
+                )
 
             # Create lifecycle context
             lifecycle_manager = get_lifecycle_manager()
@@ -428,13 +397,18 @@ class AgentManager:
                         )
                     )
                 else:
-                    # Fallback to system settings if service not available
-                    from mind_swarm.core.settings import get_settings
+                    # Fallback: Use PathManager for consistent agent home path resolution
+                    from mind_swarm.services.path_manager import get_path_manager
 
-                    settings = get_settings()
-                    subspaces_dir = Path(settings.subspaces_dir).expanduser()
+                    path_manager = get_path_manager()
+                    # For system agents, user_id is None
+                    user_id = (
+                        None if subspace_name == "system" else None
+                    )  # TODO: Pass proper user_id context
                     agent_home_path = str(
-                        subspaces_dir / subspace_name / "home" / agent_id
+                        path_manager.get_agent_home_path(
+                            subspace_name, agent_id, user_id
+                        )
                     )
 
                 # Save state
@@ -559,10 +533,28 @@ class AgentManager:
                 return None
 
             # Get agent state file from subspace
-            agent_home = await subspace_service.get_agent_home_path(
-                subspace_name, agent_id
+            # Use PathManager for consistent state file path resolution
+            from mind_swarm.services.path_manager import get_path_manager
+
+            path_manager = get_path_manager()
+
+            # Determine user_id for proper path resolution
+            # For system agents, user_id will be None
+            user_id = None
+            if subspace_name != "system":
+                # This might be a user agent - try to determine user_id
+                # TODO: Pass user_id context through the call chain for better resolution
+                for workspace in path_manager.get_all_user_workspaces():
+                    potential_state_file = path_manager.get_agent_state_file(
+                        subspace_name, agent_id, workspace.user_id
+                    )
+                    if potential_state_file.exists():
+                        user_id = workspace.user_id
+                        break
+
+            state_file = path_manager.get_agent_state_file(
+                subspace_name, agent_id, user_id
             )
-            state_file = Path(agent_home) / "state.json"
 
             if state_file.exists():
                 import json

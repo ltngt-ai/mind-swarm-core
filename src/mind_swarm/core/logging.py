@@ -478,12 +478,26 @@ class AgentNarrativeLogger:
         """
         self.agent = agent
         if log_dir is None:
-            # Check if we have a specific port
-            server_port = os.environ.get("MIND_SWARM_PORT", "8000")
-            if server_port != "8000":
-                log_dir = os.path.join(os.getcwd(), "logs", f"agents_port{server_port}")
-            else:
-                log_dir = os.path.join(os.getcwd(), "logs", "agents")
+            # Use PathManager for consistent log directory resolution
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+
+                server_port = int(os.environ.get("MIND_SWARM_PORT", "8000"))
+                if server_port != 8000:
+                    log_dir = str(path_manager.get_agent_logs_by_port_path(server_port))
+                else:
+                    log_dir = str(path_manager.get_system_logs_path() / "agents")
+            except Exception:
+                # Fallback if PathManager not available
+                server_port = os.environ.get("MIND_SWARM_PORT", "8000")
+                if server_port != "8000":
+                    log_dir = os.path.join(
+                        os.getcwd(), "logs", f"agents_port{server_port}"
+                    )
+                else:
+                    log_dir = os.path.join(os.getcwd(), "logs", "agents")
 
         self.log_dir = Path(log_dir)
         self.log_dir.mkdir(parents=True, exist_ok=True)

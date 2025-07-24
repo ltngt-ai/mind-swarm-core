@@ -57,11 +57,15 @@ class RuntimeWatcher(FileSystemEventHandler):
         self.pending_changes: dict[str, ComponentChange] = {}
         self.debounce_timer: threading.Timer | None = None
 
-        # Component type directories to watch
+        # Component type directories to watch - use PathManager for consistent paths
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+
         self.component_dirs = {
-            "agent_types": self.runtime_path / "agent_types",
-            "mbrain_modules": self.runtime_path / "mbrain_modules",
-            "knowledge": self.runtime_path / "knowledge",
+            "agent_types": path_manager.get_agent_types_path(),
+            "mbrain_modules": path_manager.get_mbrain_modules_path(),
+            "knowledge": path_manager.get_knowledge_packs_path(),
         }
 
         logger.info(f"Runtime watcher initialized for {runtime_path}")

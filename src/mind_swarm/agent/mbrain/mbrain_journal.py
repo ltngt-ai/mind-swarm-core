@@ -110,7 +110,15 @@ class MBrainJournal:
         if journal_dir:
             self.journal_dir = journal_dir
         else:
-            self.journal_dir = Path.home() / ".mind-swarm" / "journals"
+            # Use PathManager for system fallback journals directory
+            try:
+                from mind_swarm.services.path_manager import get_path_manager
+
+                path_manager = get_path_manager()
+                self.journal_dir = path_manager.get_system_fallback_journals_path()
+            except Exception:
+                # Ultimate fallback if PathManager not available
+                self.journal_dir = Path.home() / ".mind-swarm" / "journals"
 
         self.journal_dir.mkdir(parents=True, exist_ok=True)
 

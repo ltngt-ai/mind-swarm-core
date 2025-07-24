@@ -3,6 +3,9 @@ Utilities for managing user-specific directory structures.
 
 This module provides functions to get and configure user-specific base directories
 for subspaces, allowing each user to have their own isolated workspace.
+
+NOTE: This module is being migrated to use the centralized PathManager service.
+New code should use PathManager directly instead of these utility functions.
 """
 
 from pathlib import Path
@@ -136,12 +139,21 @@ def ensure_user_workspace(user: User) -> None:
     """Ensure a user's workspace structure exists.
 
     Creates the base directory and subspaces directory if they don't exist.
+    Also registers the workspace with the PathManager.
 
     Args:
         user: User object
     """
+    from mind_swarm.services.path_manager import get_path_manager
+
     base_dir = get_user_base_directory(user)
     subspaces_dir = get_user_subspaces_directory(user)
+
+    # Register with PathManager for centralized management
+    path_manager = get_path_manager()
+    path_manager.register_user_workspace(
+        user_id=user.user_id, username=user.username, base_path=base_dir
+    )
 
     logger.info(f"Ensured workspace for user {user.username} at {base_dir}")
     logger.debug(f"User subspaces directory: {subspaces_dir}")

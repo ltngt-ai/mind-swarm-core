@@ -68,7 +68,11 @@ class MBrainRegistry:
             logger.warning("No runtime path set for M-Brain registry")
             return
 
-        mbrain_dir = self._runtime_path / "agent_types"
+        # Use PathManager for consistent agent types path resolution
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+        mbrain_dir = path_manager.get_agent_types_path()
         if not mbrain_dir.exists():
             logger.info(f"No agent_types directory found at {mbrain_dir}")
             return

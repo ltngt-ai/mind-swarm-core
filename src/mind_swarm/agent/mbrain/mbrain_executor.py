@@ -240,27 +240,38 @@ class MBrainExecutor:
     ) -> str | None:
         """Get the agent's home directory path for persistent storage."""
         try:
-            from pathlib import Path
+            from mind_swarm.services.path_manager import get_path_manager
 
-            from mind_swarm.core.settings import get_settings
-            from mind_swarm.services.service_registry import get_service_registry
-            from mind_swarm.services.subspace_service import SubspaceService
-            from mind_swarm.storage.service import StorageService
+            path_manager = get_path_manager()
 
-            # Get storage service and create subspace service
-            registry = get_service_registry()
-            storage_service = registry.get(StorageService)
-            if not storage_service:
-                logger.warning("No storage service available for agent home path")
-                return None
+            # Determine user_id from the agent's context
+            # For system agents, user_id will be None
+            # For user agents, we need to extract it from subspace/agent context
+            user_id = None
+            if hasattr(self, "state") and hasattr(self.state, "agent_email"):
+                # Try to determine if this is a user agent by checking the email domain
+                agent_email = self.state.agent_email
+                if "@" in agent_email:
+                    domain = agent_email.split("@")[1]
+                    # User agents typically have domains like "users.local.mind-swarm.ai"
+                    # or specific user subspace domains
+                    if "users." in domain or (
+                        subspace_name != "system" and "local.mind-swarm.ai" in domain
+                    ):
+                        # This might be a user agent - try to find the user workspace
+                        # For now, we'll search through registered workspaces
+                        for workspace in path_manager.get_all_user_workspaces():
+                            workspace_subspaces = workspace.subspaces_path
+                            potential_agent_home = (
+                                workspace_subspaces / subspace_name / "home" / agent_id
+                            )
+                            if potential_agent_home.exists():
+                                user_id = workspace.user_id
+                                break
 
-            settings = get_settings()
-            subspaces_path = Path(settings.subspaces_dir).expanduser()
-            subspace_service = SubspaceService(storage_service, subspaces_path)
-
-            # Get agent home path
-            agent_home_path = await subspace_service.get_agent_home_path(
-                subspace_name, agent_id
+            # Get agent home path using PathManager
+            agent_home_path = path_manager.get_agent_home_path(
+                subspace_name, agent_id, user_id
             )
             return str(agent_home_path)
 

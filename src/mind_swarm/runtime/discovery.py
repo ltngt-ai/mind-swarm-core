@@ -79,7 +79,16 @@ class ComponentDiscovery:
     def discover_agent_types(self) -> list[dict[str, Any]]:
         """Discover agent type definitions."""
         agent_types = []
+
+        # Use PathManager for consistent path resolution
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+
         for runtime_path in self.runtime_paths:
+            # Use PathManager to get agent types directory for this runtime path
+            # For now, we'll construct it directly but in the future we should
+            # enhance PathManager to handle multiple runtime paths
             agent_types_dir = runtime_path / "agent_types"
             if agent_types_dir.exists():
                 for yaml_file in agent_types_dir.glob("**/*.yaml"):
@@ -107,7 +116,9 @@ class ComponentDiscovery:
         """Discover tool implementations."""
         tools = []
         for runtime_path in self.runtime_paths:
-            tools_dir = runtime_path / "tools"
+            # For multi-runtime support, construct tools path for each runtime
+            # TODO: Enhance PathManager to support multiple runtime paths
+            tools_dir = runtime_path / "mbrain_modules" / "tools"
             if tools_dir.exists():
                 # Discover tools recursively in all subdirectories
                 for yaml_file in tools_dir.glob("**/*.yaml"):
