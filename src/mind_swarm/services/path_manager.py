@@ -537,7 +537,7 @@ class PathManager:
 
     def get_mbrain_modules_path(self) -> Path:
         """Get path to runtime M-brain modules (alias)."""
-        return self.get_runtime_modules_path()
+        return self.get_primary_runtime_path() / "mbrain_modules"
 
     def get_runtime_modules_path(self) -> Path:
         """Get path to runtime M-brain modules."""

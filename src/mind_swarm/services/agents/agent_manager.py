@@ -350,9 +350,10 @@ class AgentManager:
 
                 path_manager = get_path_manager()
                 # For system agents, user_id is None
-                user_id = (
-                    None if subspace_name == "system" else None
-                )  # TODO: Pass proper user_id context
+                # Try to extract user_id from template_vars if available
+                user_id = None
+                if subspace_name != "system" and template_vars:
+                    user_id = template_vars.get("user_id")
                 agent_home_path = str(
                     path_manager.get_agent_home_path(subspace_name, agent_id, user_id)
                 )
@@ -402,9 +403,10 @@ class AgentManager:
 
                     path_manager = get_path_manager()
                     # For system agents, user_id is None
-                    user_id = (
-                        None if subspace_name == "system" else None
-                    )  # TODO: Pass proper user_id context
+                    # Try to extract user_id from template_vars if available
+                    user_id = None
+                    if subspace_name != "system" and template_vars:
+                        user_id = template_vars.get("user_id")
                     agent_home_path = str(
                         path_manager.get_agent_home_path(
                             subspace_name, agent_id, user_id
