@@ -246,30 +246,39 @@ class MBrainSleepWakeManager:
             mailbox = get_mailbox()
 
             # Check if agent has unread mail
-            if mailbox.has_unread_mail(agent_email):
+            has_unread = mailbox.has_unread_mail(agent_email)
+            unread_count = 0
+            if has_unread:
                 unread_count = mailbox.get_unread_count(agent_email)
                 logger.info(
                     f"M-Brain agent {agent_id} has {unread_count} unread messages, "
-                    f"continuing execution instead of sleeping"
+                    f"will wake again after sleeping"
                 )
 
-                # Update activity time to prevent idle timeout
-                self._update_activity_time(agent_id)
-
-                # Schedule another wake cycle immediately
-                asyncio.create_task(
-                    self._wake_mbrain_agent(
-                        context,
-                        reason=f"unread_mail_after_{reason}",
-                        timeout_seconds=300.0,
+            # Reset brain to starting brain before sleeping
+            if context.executor_instance and hasattr(
+                context.executor_instance, "state"
+            ):
+                mbrain_state = context.executor_instance.state
+                if (
+                    hasattr(mbrain_state, "starting_brain")
+                    and mbrain_state.starting_brain
+                ):
+                    # Reset to starting brain for next wake
+                    logger.info(
+                        f"Resetting {agent_id} from brain '{mbrain_state.current_state.current_brain}' "
+                        f"to starting brain '{mbrain_state.starting_brain}'"
                     )
-                )
-                return False
+                    mbrain_state.current_state.current_brain = (
+                        mbrain_state.starting_brain
+                    )
+                    if hasattr(context.executor_instance, "current_brain"):
+                        context.executor_instance.current_brain = (
+                            mbrain_state.starting_brain
+                        )
 
-            # No unread mail, proceed with sleep
-            logger.info(
-                f"Auto-sleeping M-Brain agent {agent_id}: {reason} (no unread mail)"
-            )
+            # Always proceed with sleep
+            logger.info(f"Auto-sleeping M-Brain agent {agent_id}: {reason}")
 
             success = await sleep_mbrain_gracefully(
                 agent_id=agent_id, save_state=True, shutdown_timeout=30.0
@@ -277,6 +286,15 @@ class MBrainSleepWakeManager:
 
             if success:
                 logger.info(f"M-Brain agent {agent_id} put to sleep successfully")
+
+                # If there was unread mail, schedule a wake after sleep
+                if has_unread:
+                    logger.info(
+                        f"Scheduling wake for {agent_id} due to {unread_count} unread messages"
+                    )
+                    # Give a small delay to ensure sleep completes
+                    await asyncio.sleep(0.5)
+                    asyncio.create_task(self.handle_mail_wake(agent_email))
             else:
                 logger.warning(f"Failed to gracefully sleep M-Brain agent {agent_id}")
 
