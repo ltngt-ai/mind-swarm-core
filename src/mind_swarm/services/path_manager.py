@@ -275,6 +275,29 @@ class PathManager:
 
         return workspace.subspaces_path / subspace_name
 
+    def get_user_subspaces_path(self, user_id: str) -> Path:
+        """Get the path to a user's subspaces directory.
+
+        Args:
+            user_id: User ID
+
+        Returns:
+            Path to the user's subspaces directory
+        """
+        workspace = self.get_user_workspace(user_id)
+        if workspace:
+            return workspace.subspaces_path
+        # Fallback to standard user path if workspace not set up
+        return self.get_user_storage_path(user_id) / "subspaces"
+
+    def get_system_subspaces_path(self) -> Path:
+        """Get the path to the system subspaces directory.
+
+        Returns:
+            Path to the system subspaces directory
+        """
+        return self.system_subspaces_dir
+
     def get_agent_home_path(
         self, subspace_name: str, agent_id: str, user_id: str | None = None
     ) -> Path:
