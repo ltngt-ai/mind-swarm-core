@@ -23,7 +23,7 @@ class TestRuntimeLoader:
 
             # Create component directories
             (runtime_path / "agent_types").mkdir()
-            (runtime_path / "tools").mkdir()
+            (runtime_path / "mbrain_modules" / "tools").mkdir(parents=True)
             (runtime_path / "knowledge").mkdir()
 
             yield runtime_path
@@ -67,14 +67,14 @@ class TestRuntimeLoader:
             "schema_version": "1.0.0",  # Add schema version
         }
 
-        # Create in tools directory with YAML extension
-        tool_file = runtime_path / "tools" / f"{tool_name}.yaml"
+        # Create in mbrain_modules/tools directory with YAML extension
+        tool_file = runtime_path / "mbrain_modules" / "tools" / f"{tool_name}.yaml"
         tool_file.parent.mkdir(parents=True, exist_ok=True)
         with open(tool_file, "w") as f:
             yaml.dump(tool_data, f, default_flow_style=False)
 
         # Also create the Python implementation file to satisfy new tool requirements
-        tool_py_file = runtime_path / "tools" / f"{tool_name}.py"
+        tool_py_file = runtime_path / "mbrain_modules" / "tools" / f"{tool_name}.py"
         tool_py_file.write_text(
             f'''
 async def execute_async(input: str) -> str:
@@ -107,7 +107,7 @@ async def execute_async(input: str) -> str:
     def test_discover_python_modules(self, loader, temp_runtime_dir):
         """Test discovering Python module components."""
         # Create a Python tool file
-        tool_file = temp_runtime_dir / "tools" / "python_tool.py"
+        tool_file = temp_runtime_dir / "mbrain_modules" / "tools" / "python_tool.py"
         tool_file.write_text(
             """
 class PythonTool:
@@ -185,7 +185,7 @@ class PythonTool:
     def test_load_python_tool(self, loader, temp_runtime_dir):
         """Test loading Python tool module."""
         # Create Python tool
-        tool_file = temp_runtime_dir / "tools" / "example_tool.py"
+        tool_file = temp_runtime_dir / "mbrain_modules" / "tools" / "example_tool.py"
         tool_file.write_text(
             """
 def execute(**kwargs):
