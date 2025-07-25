@@ -266,9 +266,36 @@ class AgentSandbox:
         # Tmpfs for /tmp
         args.extend(["--tmpfs", "/tmp"])
 
-        # Mount /etc/resolv.conf for DNS resolution (if network enabled)
-        if network and Path("/etc/resolv.conf").exists():
-            args.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
+        # Mount DNS-related files for network resolution (if network enabled)
+        if network:
+            # DNS resolver configuration
+            if Path("/etc/resolv.conf").exists():
+                args.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
+
+            # Hostname resolution
+            if Path("/etc/hosts").exists():
+                args.extend(["--ro-bind", "/etc/hosts", "/etc/hosts"])
+
+            # Name service configuration
+            if Path("/etc/nsswitch.conf").exists():
+                args.extend(["--ro-bind", "/etc/nsswitch.conf", "/etc/nsswitch.conf"])
+
+            # NSS libraries for DNS resolution - check multiple possible locations
+            nss_libs = [
+                # Common library locations
+                "/lib/x86_64-linux-gnu/libnss_dns.so.2",
+                "/lib/x86_64-linux-gnu/libnss_files.so.2",
+                "/lib/x86_64-linux-gnu/libnss_mdns4_minimal.so.2",
+                "/lib/x86_64-linux-gnu/libresolv.so.2",
+                # Alternative locations
+                "/usr/lib/x86_64-linux-gnu/libnss_dns.so.2",
+                "/usr/lib/x86_64-linux-gnu/libresolv.so.2",
+                # Symlinks
+                "/usr/lib/x86_64-linux-gnu/libresolv.so",
+            ]
+            for lib in nss_libs:
+                if Path(lib).exists():
+                    args.extend(["--ro-bind", lib, lib])
 
         # Mount SSL certificates for HTTPS (if network enabled)
         if network:
@@ -321,12 +348,20 @@ class AgentSandbox:
         # Network isolation (unless explicitly enabled)
         if not network:
             args.append("--unshare-net")
+            logger.debug("Network disabled for sandbox - adding --unshare-net")
+        else:
+            logger.info("Network ENABLED for sandbox - NOT adding --unshare-net")
 
         # Create new session (prevents TIOCSTI attacks)
         args.append("--new-session")
 
-        # Drop all capabilities
+        # Drop all capabilities (but add some back if network is enabled)
         args.extend(["--cap-drop", "ALL"])
+
+        # If network is enabled, add back necessary capabilities
+        if network:
+            # CAP_NET_RAW for ping
+            args.extend(["--cap-add", "CAP_NET_RAW"])
 
         # Set hostname to agent ID
         args.extend(["--hostname", self.agent_id])
@@ -401,7 +436,7 @@ except Exception as e:
 
         # Add filesystem layout
         bwrap_cmd.extend(
-            self._build_filesystem_layout(extra_binaries, extra_mounts, network)
+            self._build_filesystem_layout(extra_binaries, extra_mounts, network=network)
         )
 
         # Add security options
@@ -500,7 +535,7 @@ except Exception as e:
         bwrap_cmd = [self.bubblewrap_path]
 
         # Add filesystem layout
-        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries))
+        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries, network=network))
 
         # Add security options
         bwrap_cmd.extend(self._build_security_args(network))
@@ -530,6 +565,8 @@ except Exception as e:
 
         # Log the command for debugging
         logger.debug(f"Executing command in sandbox: {' '.join(command)}")
+        logger.info(f"Full bubblewrap command: {' '.join(bwrap_cmd)}")
+        logger.info(f"Network enabled: {network}")
 
         # Execute
         try:
