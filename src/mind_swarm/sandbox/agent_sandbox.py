@@ -126,12 +126,15 @@ class AgentSandbox:
         args.extend(["--dir", "/etc/ssl"])
 
         # System binaries (read-only)
+        # Get current Python interpreter
+        import sys as _sys  # Avoid conflict with string literals
+
+        current_python = _sys.executable
         base_binaries = [
-            # Python interpreters
+            # Current Python interpreter (prioritize the one running Mind-Swarm)
+            current_python,
+            # Common Python paths as fallbacks
             "/usr/bin/python3",
-            "/usr/bin/python3.10",
-            "/usr/bin/python3.11",
-            "/usr/bin/python3.12",
             # Shells
             "/bin/bash",
             "/bin/sh",
@@ -501,7 +504,7 @@ except Exception as e:
         bwrap_cmd = [self.bubblewrap_path]
 
         # Add filesystem layout
-        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries))
+        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries, None, network))
 
         # Add security options
         bwrap_cmd.extend(self._build_security_args(network))
