@@ -280,7 +280,11 @@ class AgentSandbox:
             if Path("/etc/nsswitch.conf").exists():
                 args.extend(["--ro-bind", "/etc/nsswitch.conf", "/etc/nsswitch.conf"])
 
-            # NSS libraries for DNS resolution - check multiple possible locations
+            # NSS libraries for DNS resolution - These libraries are essential for
+            # resolving domain names in a Linux environment. They include implementations
+            # for DNS lookups (e.g., libnss_dns.so.2) and other name resolution mechanisms
+            # (e.g., libnss_files.so.2 for /etc/hosts). Multiple paths are checked to
+            # account for variations in library locations across different Linux distributions.
             nss_libs = [
                 # Common library locations
                 "/lib/x86_64-linux-gnu/libnss_dns.so.2",
