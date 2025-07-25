@@ -427,6 +427,7 @@ except Exception as e:
         # Execute in sandbox
         logger.debug(f"Executing tool {tool_module}.{tool_function} in sandbox")
 
+        proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 *bwrap_cmd,
@@ -462,7 +463,7 @@ except Exception as e:
 
         except asyncio.TimeoutError:
             logger.error(f"Tool execution timed out after {timeout}s")
-            if "proc" in locals():
+            if proc is not None:
                 proc.kill()
             return {
                 "success": False,
@@ -532,6 +533,7 @@ except Exception as e:
         logger.debug(f"Executing command in sandbox: {' '.join(command)}")
 
         # Execute
+        proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 *bwrap_cmd,
@@ -557,7 +559,7 @@ except Exception as e:
 
         except asyncio.TimeoutError:
             logger.error(f"Command timed out after {timeout}s")
-            if "proc" in locals():
+            if proc is not None:
                 proc.kill()
             return {
                 "success": False,
