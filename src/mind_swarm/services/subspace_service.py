@@ -130,6 +130,28 @@ This is a Mind-Swarm subspace directory. Do not modify the structure manually.
 
         return work_path, home_path
 
+    def _scan_agents_in_home(self, home_path: Path) -> tuple[list[str], str]:
+        """
+        Scan the home directory for agents and detect the mayor.
+
+        Args:
+            home_path: Path to the subspace home directory
+
+        Returns:
+            Tuple of (agent_ids, mayor_agent_id)
+        """
+        agent_ids = []
+        mayor_agent_id = ""
+
+        if home_path.exists():
+            for agent_dir in home_path.iterdir():
+                if agent_dir.is_dir():
+                    agent_ids.append(agent_dir.name)
+                    if agent_dir.name == "mayor":
+                        mayor_agent_id = "mayor"
+
+        return agent_ids, mayor_agent_id
+
     def _create_agent_home_structure(self, agent_home: Path) -> None:
         """
         Create the full agent home directory structure for M-Brain persistence.
@@ -460,8 +482,6 @@ The agent manages its own persistent state.
             metadata_path = subspace_path / "subspace.json"
             if metadata_path.exists():
                 try:
-                    import json
-
                     metadata = json.loads(metadata_path.read_text())
                     subspace = Subspace(**metadata)
                     # Update paths
@@ -470,22 +490,13 @@ The agent manages its own persistent state.
                     subspace.home_path = subspace_path / "home"
                 except Exception as e:
                     logger.warning(
-                        f"Failed to load subspace metadata from {metadata_path}: {e}"
+                        f"Failed to load subspace metadata for '{subspace_name}' from {metadata_path}: {e}"
                     )
 
             if not subspace:
                 # Create minimal subspace from filesystem
                 home_path = subspace_path / "home"
-                agent_ids = []
-                mayor_agent_id = ""
-
-                if home_path.exists():
-                    # Scan for agents
-                    for agent_dir in home_path.iterdir():
-                        if agent_dir.is_dir():
-                            agent_ids.append(agent_dir.name)
-                            if agent_dir.name == "mayor":
-                                mayor_agent_id = "mayor"
+                agent_ids, mayor_agent_id = self._scan_agents_in_home(home_path)
 
                 subspace = Subspace(
                     name=subspace_name,
@@ -506,7 +517,9 @@ The agent manages its own persistent state.
                 try:
                     await self.storage.put(storage_key, subspace, requester)
                 except Exception as e:
-                    logger.warning(f"Failed to save subspace metadata to storage: {e}")
+                    logger.warning(
+                        f"Failed to save subspace metadata for '{subspace_name}' to storage: {e}"
+                    )
 
         return subspace  # type: ignore[no-any-return]
 
@@ -667,19 +680,8 @@ The agent manages its own persistent state.
                     subspace.home_path = subspace_path / "home"
                 else:
                     # Create minimal subspace info from filesystem
-                    # Count agents by scanning home directory
-                    agent_count = 0
                     home_path = subspace_path / "home"
-                    if home_path.exists():
-                        agent_count = len(
-                            [d for d in home_path.iterdir() if d.is_dir()]
-                        )
-
-                    # Check for mayor
-                    mayor_agent_id = ""
-                    mayor_path = home_path / "mayor"
-                    if mayor_path.exists():
-                        mayor_agent_id = "mayor"
+                    agent_ids, mayor_agent_id = self._scan_agents_in_home(home_path)
 
                     # Create subspace object with minimal info
                     subspace = Subspace(
@@ -697,7 +699,7 @@ The agent manages its own persistent state.
                             subspace_path.stat().st_mtime
                         ),
                         mayor_agent_id=mayor_agent_id,
-                        agent_ids=[],  # Would need to scan to get full list
+                        agent_ids=agent_ids,
                         is_sandboxed=False,
                     )
 
@@ -725,7 +727,8 @@ The agent manages its own persistent state.
 
             except Exception as e:
                 logger.warning(
-                    f"Failed to process subspace at {subspace_path}: {e}", exc_info=True
+                    f"Failed to process subspace '{subspace_path.name}' at {subspace_path}: {e}",
+                    exc_info=True,
                 )
                 continue
 
