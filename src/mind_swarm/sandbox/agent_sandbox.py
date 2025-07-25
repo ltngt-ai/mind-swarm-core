@@ -436,7 +436,7 @@ except Exception as e:
 
         # Add filesystem layout
         bwrap_cmd.extend(
-            self._build_filesystem_layout(extra_binaries, extra_mounts, network=network)
+            self._build_filesystem_layout(extra_binaries, extra_mounts, network)
         )
 
         # Add security options
@@ -535,7 +535,7 @@ except Exception as e:
         bwrap_cmd = [self.bubblewrap_path]
 
         # Add filesystem layout
-        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries, network=network))
+        bwrap_cmd.extend(self._build_filesystem_layout(extra_binaries, None, network))
 
         # Add security options
         bwrap_cmd.extend(self._build_security_args(network))
