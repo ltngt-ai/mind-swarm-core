@@ -108,50 +108,12 @@ class ComponentDiscovery:
         return agent_types
 
     def discover_tools(self) -> list[dict[str, Any]]:
-        """Discover tool implementations."""
-        tools = []
-        for runtime_path in self.runtime_paths:
-            # For multi-runtime support, construct tools path for each runtime
-            # TODO: Enhance PathManager to support multiple runtime paths
-            tools_dir = runtime_path / "mbrain_modules" / "tools"
-            if tools_dir.exists():
-                # Discover tools recursively in all subdirectories
-                for yaml_file in tools_dir.glob("**/*.yaml"):
-                    # Skip schema files
-                    if yaml_file.name == "schema.yaml":
-                        continue
+        """Discover tool implementations.
 
-                    try:
-                        with open(yaml_file, encoding="utf-8") as f:
-                            tool_data = yaml.safe_load(f)
-
-                        # Add metadata about the source
-                        tool_data["_source_path"] = str(yaml_file)
-                        tool_data["_component_type"] = "tool"
-
-                        # Extract tool_set from the directory structure
-                        # e.g., tools/communication/send_mail.yaml -> tool_set = "communication"
-                        relative_path = yaml_file.relative_to(tools_dir)
-                        if len(relative_path.parts) > 1:
-                            tool_data["_tool_set"] = relative_path.parts[0]
-                        else:
-                            tool_data["_tool_set"] = "general"
-
-                        # Try to find corresponding Python file
-                        python_file = yaml_file.with_suffix(".py")
-                        if python_file.exists():
-                            tool_data["_python_path"] = str(python_file)
-                            tool_data["_has_implementation"] = True
-                        else:
-                            tool_data["_has_implementation"] = False
-
-                        tools.append(tool_data)
-
-                    except Exception as e:
-                        logger.warning(f"Failed to load tool from {yaml_file}: {e}")
-
-        logger.info(f"Discovered {len(tools)} tools from runtime repositories")
-        return tools
+        NOTE: M-brain agents use the TOOLS_BY_CATEGORY registry in mbrain_modules/tools/__init__.py
+        This method returns empty list since YAML-based tools are no longer supported.
+        """
+        return []
 
     def discover_knowledge(self) -> list[dict[str, Any]]:
         """Discover knowledge packs."""

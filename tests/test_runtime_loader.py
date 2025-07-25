@@ -90,16 +90,17 @@ async def execute_async(input: str) -> str:
         # Create test components
         self.create_test_agent_type(temp_runtime_dir, "agent1")
         self.create_test_agent_type(temp_runtime_dir, "agent2")
-        self.create_test_tool(temp_runtime_dir, "tool1")
+        # Note: Tools are no longer discovered via YAML files
+        # They use the TOOLS_BY_CATEGORY registry in mbrain_modules/tools/__init__.py
 
         # Discover
         discovered = loader.discover_runtime_data()
 
-        assert discovered["summary"]["total"] == 3
+        assert discovered["summary"]["total"] == 2  # Only agent types now
         assert len(discovered["agent_types"]) == 2
-        assert len(discovered["tools"]) == 1
+        assert len(discovered["tools"]) == 0  # No YAML tools
         assert discovered["summary"]["by_type"]["agent_types"] == 2
-        assert discovered["summary"]["by_type"]["tools"] == 1
+        assert discovered["summary"]["by_type"].get("tools", 0) == 0
 
     @pytest.mark.skip(
         reason="Python-only tool discovery not yet implemented (needs YAML config)"
@@ -160,24 +161,15 @@ class PythonTool:
     @pytest.mark.skip(
         reason="Tool loading requires runtime schema files - should be tested in runtime repo"
     )
+    @pytest.mark.skip(
+        reason="YAML tool loading has been removed. Tools now use TOOLS_BY_CATEGORY registry."
+    )
     def test_load_tools(self, loader, temp_runtime_dir):
         """Test loading tools."""
-        # Create test tools
-        self.create_test_tool(temp_runtime_dir, "reader")
-        self.create_test_tool(temp_runtime_dir, "writer")
-
-        # Load
-        tools = loader.load_tools()
-
-        assert len(tools) == 2
-        assert "reader" in tools
-        assert "writer" in tools
-
-        # Check loaded component
-        reader = tools["reader"]
-        assert reader.name == "reader"
-        assert reader.type == "tool"
-        assert reader.validation.valid
+        # This test is no longer valid as we've removed YAML tool loading
+        # Tools are now loaded via the TOOLS_BY_CATEGORY registry in
+        # mbrain_modules/tools/__init__.py
+        pass
 
     @pytest.mark.skip(
         reason="Python-only tool loading not yet implemented (needs YAML config)"
@@ -245,16 +237,14 @@ def execute(**kwargs):
         """Test loading all components."""
         # Create various components
         self.create_test_agent_type(temp_runtime_dir, "agent1")
-        self.create_test_tool(temp_runtime_dir, "tool1")
+        # Note: Tools are no longer loaded from YAML files
 
         # Load all
         results = loader.load_all()
 
         assert len(results) == 3  # agent_types, tools, knowledge
         assert len(results["agent_types"]) == 1
-        assert (
-            len(results["tools"]) == 0
-        )  # Tools require runtime schema, won't load in tests
+        assert len(results["tools"]) == 0  # Tools use TOOLS_BY_CATEGORY registry now
         assert len(results["knowledge"]) == 0
 
     def test_get_component(self, loader, temp_runtime_dir):
