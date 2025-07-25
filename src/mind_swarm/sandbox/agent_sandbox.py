@@ -135,6 +135,9 @@ class AgentSandbox:
             current_python,
             # Common Python paths as fallbacks
             "/usr/bin/python3",
+            "/usr/bin/python3.10",
+            "/usr/bin/python3.11",
+            "/usr/bin/python3.12",
             # Shells
             "/bin/bash",
             "/bin/sh",
@@ -269,9 +272,40 @@ class AgentSandbox:
         # Tmpfs for /tmp
         args.extend(["--tmpfs", "/tmp"])
 
-        # Mount /etc/resolv.conf for DNS resolution (if network enabled)
-        if network and Path("/etc/resolv.conf").exists():
-            args.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
+        # Mount DNS-related files for network resolution (if network enabled)
+        if network:
+            # DNS resolver configuration
+            if Path("/etc/resolv.conf").exists():
+                args.extend(["--ro-bind", "/etc/resolv.conf", "/etc/resolv.conf"])
+
+            # Hostname resolution
+            if Path("/etc/hosts").exists():
+                args.extend(["--ro-bind", "/etc/hosts", "/etc/hosts"])
+
+            # Name service configuration
+            if Path("/etc/nsswitch.conf").exists():
+                args.extend(["--ro-bind", "/etc/nsswitch.conf", "/etc/nsswitch.conf"])
+
+            # NSS libraries for DNS resolution - These libraries are essential for
+            # resolving domain names in a Linux environment. They include implementations
+            # for DNS lookups (e.g., libnss_dns.so.2) and other name resolution mechanisms
+            # (e.g., libnss_files.so.2 for /etc/hosts). Multiple paths are checked to
+            # account for variations in library locations across different Linux distributions.
+            nss_libs = [
+                # Common library locations
+                "/lib/x86_64-linux-gnu/libnss_dns.so.2",
+                "/lib/x86_64-linux-gnu/libnss_files.so.2",
+                "/lib/x86_64-linux-gnu/libnss_mdns4_minimal.so.2",
+                "/lib/x86_64-linux-gnu/libresolv.so.2",
+                # Alternative locations
+                "/usr/lib/x86_64-linux-gnu/libnss_dns.so.2",
+                "/usr/lib/x86_64-linux-gnu/libresolv.so.2",
+                # Symlinks
+                "/usr/lib/x86_64-linux-gnu/libresolv.so",
+            ]
+            for lib in nss_libs:
+                if Path(lib).exists():
+                    args.extend(["--ro-bind", lib, lib])
 
         # Mount SSL certificates for HTTPS (if network enabled)
         if network:
@@ -324,13 +358,20 @@ class AgentSandbox:
         # Network isolation (unless explicitly enabled)
         if not network:
             args.append("--unshare-net")
+            logger.debug("Network disabled for sandbox - adding --unshare-net")
+        else:
+            logger.info("Network ENABLED for sandbox - NOT adding --unshare-net")
 
         # Create new session (prevents TIOCSTI attacks)
         args.append("--new-session")
 
-        # Drop all capabilities
+        # Drop all capabilities (but add some back if network is enabled)
         args.extend(["--cap-drop", "ALL"])
 
+        # If network is enabled, add back necessary capabilities
+        if network:
+            # CAP_NET_RAW for ping
+            args.extend(["--cap-add", "CAP_NET_RAW"])
         # Set hostname to agent ID
         args.extend(["--hostname", self.agent_id])
 
@@ -534,6 +575,8 @@ except Exception as e:
 
         # Log the command for debugging
         logger.debug(f"Executing command in sandbox: {' '.join(command)}")
+        logger.info(f"Full bubblewrap command: {' '.join(bwrap_cmd)}")
+        logger.info(f"Network enabled: {network}")
 
         # Execute
         proc = None
