@@ -389,16 +389,13 @@ class ComponentReloadManager:
     def _reload_tool(self, change: ComponentChange) -> None:
         """Reload a specific tool."""
         tool_id = change.component_id
-        logger.info(f"Reloading tool: {tool_id}")
+        logger.info(f"Tool change detected: {tool_id}")
 
-        # Remove from loaded components
-        component_key = f"tool:{tool_id}"
-        if component_key in self.runtime_loader.loaded_components:
-            del self.runtime_loader.loaded_components[component_key]
-
-        # Reload tools
-        self.runtime_loader.load_tools()
-        logger.info(f"Tool {tool_id} reloaded")
+        # M-brain tools are loaded via TOOLS_BY_CATEGORY registry in mbrain_modules/tools/__init__.py
+        # Hot reload for tools requires server restart to reload Python modules
+        logger.warning(
+            f"Tool {tool_id} change detected - server restart required for M-brain tools"
+        )
 
     def _reload_mbrain_module(self, change: ComponentChange) -> None:
         """Reload a specific M-brain module."""

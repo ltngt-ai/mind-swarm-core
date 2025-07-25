@@ -152,44 +152,6 @@ class PathManager:
         )
         return default_base
 
-    def discover_user_workspaces(self) -> list[UserWorkspace]:
-        """Discover existing user workspaces by scanning the filesystem.
-
-        This scans for mind-swarm-* directories in the home directory
-        and registers them as user workspaces.
-
-        Returns:
-            List of discovered workspaces
-        """
-        discovered = []
-        home_dir = Path.home()
-
-        for path in home_dir.iterdir():
-            if (
-                path.is_dir()
-                and path.name.startswith("mind-swarm-")
-                and path.name != "mind-swarm-core"
-                and (path / "subspaces").exists()
-            ):
-                # Extract username from directory name
-                username_part = path.name[11:]  # Remove "mind-swarm-" prefix
-                username = f"{username_part}@discovered.local"
-                user_id = f"discovered-{username_part}"
-
-                # Register if not already known
-                if user_id not in self._user_workspaces:
-                    workspace = UserWorkspace(
-                        user_id=user_id,
-                        username=username,
-                        base_path=path,
-                        subspaces_path=path / "subspaces",
-                    )
-                    self._user_workspaces[user_id] = workspace
-                    discovered.append(workspace)
-                    logger.info(f"Discovered user workspace: {username} at {path}")
-
-        return discovered
-
     def scan_and_register_all_users(self) -> list[UserWorkspace]:
         """Scan all users from storage and register their workspaces.
 
@@ -501,12 +463,6 @@ class PathManager:
 
         # User journals from registered workspaces
         for workspace in self._user_workspaces.values():
-            if workspace.subspaces_path.exists():
-                journals.extend(workspace.subspaces_path.rglob("*.journal"))
-
-        # Journals from discovered workspaces
-        discovered_workspaces = self.discover_user_workspaces()
-        for workspace in discovered_workspaces:
             if workspace.subspaces_path.exists():
                 journals.extend(workspace.subspaces_path.rglob("*.journal"))
 

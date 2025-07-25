@@ -3,6 +3,19 @@ Agent Manager for managing agent lifecycle.
 
 This module manages agent creation, destruction, and mail-based activation.
 Agents have two states: ACTIVE (processing) and IDLE (waiting for mail).
+
+TODO: Agent listing/discovery needs major refactoring
+Currently we have several different paradigms that don't quite connect:
+1. Agents stored in subspace directories on filesystem
+2. Agent metadata in storage system
+3. Runtime agent discovery from YAML files
+4. Active agent sessions in memory
+
+Need to consolidate these into a coherent filesystem-first approach where:
+- Filesystem is the primary source of truth for agent existence
+- Storage is used only for queryable metadata/caching
+- Runtime provides agent definitions/templates
+- Sessions track only active agents
 """
 
 import asyncio
@@ -339,24 +352,17 @@ class AgentManager:
                 registry = get_service_registry()
                 subspace_service = registry.get(SubspaceService)
 
-            if subspace_service:
-                agent_home_path = str(
-                    await subspace_service.get_agent_home_path(subspace_name, agent_id)
+            if not subspace_service:
+                raise RuntimeError(
+                    f"Cannot create agent {agent_id} in subspace {subspace_name}: "
+                    "SubspaceService is not available. This is a critical error - "
+                    "agents must be created through a proper SubspaceService to ensure "
+                    "they are placed in the correct location."
                 )
-            else:
-                # Fallback to system settings if service not available
-                # Use PathManager for consistent agent home path resolution
-                from mind_swarm.services.path_manager import get_path_manager
 
-                path_manager = get_path_manager()
-                # For system agents, user_id is None
-                # Try to extract user_id from template_vars if available
-                user_id = None
-                if subspace_name != "system" and template_vars:
-                    user_id = template_vars.get("user_id")
-                agent_home_path = str(
-                    path_manager.get_agent_home_path(subspace_name, agent_id, user_id)
-                )
+            agent_home_path = str(
+                await subspace_service.get_agent_home_path(subspace_name, agent_id)
+            )
 
             # Create lifecycle context
             lifecycle_manager = get_lifecycle_manager()
@@ -390,28 +396,18 @@ class AgentManager:
                     MBrainStatePersistence,
                 )
 
-                # Use the same subspace_service (provided or from registry)
-                if subspace_service:
-                    agent_home_path = str(
-                        await subspace_service.get_agent_home_path(
-                            subspace_name, agent_id
-                        )
-                    )
-                else:
-                    # Fallback: Use PathManager for consistent agent home path resolution
-                    from mind_swarm.services.path_manager import get_path_manager
+                # Use the same subspace_service (already validated above)
+                # Type assertion: we know subspace_service is not None here
+                assert subspace_service is not None
+                agent_home_path = str(
+                    await subspace_service.get_agent_home_path(subspace_name, agent_id)
+                )
 
-                    path_manager = get_path_manager()
-                    # For system agents, user_id is None
-                    # Try to extract user_id from template_vars if available
-                    user_id = None
-                    if subspace_name != "system" and template_vars:
-                        user_id = template_vars.get("user_id")
-                    agent_home_path = str(
-                        path_manager.get_agent_home_path(
-                            subspace_name, agent_id, user_id
-                        )
-                    )
+                # Set starting_brain from config before saving initial state
+                executor.state.starting_brain = mbrain_config.starting_brain
+                logger.info(
+                    f"Set starting_brain to {mbrain_config.starting_brain} for agent {agent_id}"
+                )
 
                 # Save state
                 persistence = MBrainStatePersistence(agent_home_path)

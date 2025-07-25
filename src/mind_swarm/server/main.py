@@ -574,6 +574,182 @@ class Mind_SwarmServer:
                             f"Unregistered WebSocket {connection_id} for user {email}"
                         )
 
+    async def _discover_existing_agents(self) -> None:
+        """Discover existing agents on disk and register them with lifecycle manager."""
+        try:
+            from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
+            from mind_swarm.services.path_manager import get_path_manager
+
+            lifecycle_manager = get_lifecycle_manager()
+            path_manager = get_path_manager()
+            discovered_count = 0
+
+            # Scan system subspaces
+            system_subspaces_path = path_manager.get_system_subspaces_path()
+            if system_subspaces_path.exists():
+                for subspace_dir in system_subspaces_path.iterdir():
+                    if subspace_dir.is_dir() and not subspace_dir.name.startswith("."):
+                        discovered_count += await self._discover_agents_in_subspace(
+                            subspace_dir, subspace_dir.name, lifecycle_manager
+                        )
+
+            # Scan user subspaces
+            if path_manager.user_storage:
+                users = path_manager.user_storage.list_users()
+                for user in users:
+                    user_subspaces_path = path_manager.get_user_subspaces_path(
+                        user.user_id
+                    )
+                    if user_subspaces_path.exists():
+                        for subspace_dir in user_subspaces_path.iterdir():
+                            if (
+                                subspace_dir.is_dir()
+                                and not subspace_dir.name.startswith(".")
+                            ):
+                                discovered_count += (
+                                    await self._discover_agents_in_subspace(
+                                        subspace_dir,
+                                        subspace_dir.name,
+                                        lifecycle_manager,
+                                    )
+                                )
+
+            logger.info(
+                f"Agent discovery complete: registered {discovered_count} existing agents"
+            )
+
+        except Exception as e:
+            logger.error(f"Failed to discover existing agents: {e}")
+
+    async def _discover_agents_in_subspace(
+        self, subspace_path: Path, subspace_name: str, lifecycle_manager: Any
+    ) -> int:
+        """Discover agents in a specific subspace directory."""
+        from mind_swarm.communication.mailbox import make_email_address
+
+        discovered_count = 0
+
+        # Look for agent directories in subspace/home/
+        home_path = subspace_path / "home"
+        if not home_path.exists():
+            return 0
+
+        for agent_dir in home_path.iterdir():
+            if not agent_dir.is_dir():
+                continue
+
+            # Check if agent has state.json (indicates it's an M-brain agent)
+            state_file = agent_dir / "state.json"
+            if not state_file.exists():
+                continue
+
+            agent_id = agent_dir.name
+            agent_email = make_email_address(agent_id, subspace_name)
+
+            # Check if already registered
+            if lifecycle_manager.get_agent_context(agent_id):
+                logger.debug(f"Agent {agent_id} already registered")
+                continue
+
+            # Register with lifecycle manager and AgentManager
+            try:
+                # First check if already registered in lifecycle manager
+                if lifecycle_manager.get_agent_context(agent_id):
+                    logger.debug(
+                        f"Agent {agent_id} already registered in lifecycle manager"
+                    )
+                else:
+                    await lifecycle_manager.create_agent(
+                        agent_id=agent_id,
+                        subspace_name=subspace_name,
+                        agent_email=agent_email,
+                        agent_home_path=str(agent_dir),
+                        priority=1,
+                    )
+                    logger.debug(f"Registered {agent_email} with lifecycle manager")
+
+                # Now register with AgentManager if not already present
+                from datetime import datetime, timezone
+
+                from mind_swarm.agent.session import AgentSession, AgentState
+                from mind_swarm.communication.mailbox import get_mailbox
+                from mind_swarm.services.agents.agent_manager import get_agent_manager
+
+                agent_manager = get_agent_manager()
+                if agent_manager:
+                    # Check if agent session already exists
+                    if subspace_name not in agent_manager.sessions:
+                        agent_manager.sessions[subspace_name] = {}
+
+                    if agent_id not in agent_manager.sessions[subspace_name]:
+                        # Create a minimal session for registry tracking
+                        metadata = {
+                            "email": agent_email,
+                            "agent_type": "mayor",  # Default - will be updated if we can determine actual type
+                            "is_mbrain": True,
+                            "instance_id": agent_id,
+                            "loaded_on_startup": True,
+                        }
+
+                        # Try to determine agent type from state file
+                        if state_file.exists():
+                            try:
+                                import json
+
+                                with open(state_file) as f:
+                                    state_data = json.load(f)
+                                if "shared_rom" in state_data and isinstance(
+                                    state_data["shared_rom"], dict
+                                ):
+                                    actual_type = state_data["shared_rom"].get(
+                                        "mbrain_type"
+                                    )
+                                    if actual_type:
+                                        metadata["agent_type"] = actual_type
+                            except Exception as e:
+                                logger.debug(
+                                    f"Could not read agent type from {state_file}: {e}"
+                                )
+
+                        # Create session without executor (will be created on wake)
+                        session = AgentSession(
+                            agent_id=agent_id,
+                            project_id=subspace_name,
+                            agent=None,  # No executor until wake
+                            state=AgentState.IDLE,
+                            metadata=metadata,
+                        )
+
+                        agent_manager.sessions[subspace_name][agent_id] = session
+                        logger.debug(f"Created AgentManager session for {agent_email}")
+
+                        # Register mailbox if not already registered
+                        mailbox = get_mailbox()
+                        try:
+                            mailbox.register_mailbox(
+                                email_address=agent_email,
+                                agent_id=agent_id,
+                                project_id=subspace_name,
+                                metadata={
+                                    "agent_type": metadata["agent_type"],
+                                    "is_mbrain": True,
+                                    "loaded_on_startup": True,
+                                    "created_at": datetime.now(timezone.utc),
+                                },
+                            )
+                            logger.debug(f"Registered mailbox for {agent_email}")
+                        except Exception as e:
+                            # Mailbox might already be registered
+                            logger.debug(f"Mailbox registration for {agent_email}: {e}")
+
+                discovered_count += 1
+                logger.info(f"Discovered and registered existing agent: {agent_email}")
+
+            except Exception as e:
+                logger.warning(f"Failed to register existing agent {agent_email}: {e}")
+
+        return discovered_count
+
     def _setup_events(self) -> None:
         """Setup startup/shutdown events."""
 
@@ -619,6 +795,10 @@ class Mind_SwarmServer:
                 # Start the agent manager to initialize wake handlers
                 await agent_manager.start()
                 logger.info("Agent manager started with wake handlers initialized")
+
+                # Discover and register existing agents with lifecycle manager
+                await self._discover_existing_agents()
+                logger.info("Discovered and registered existing agents")
 
                 try:
                     # Check if ROOT agent exists

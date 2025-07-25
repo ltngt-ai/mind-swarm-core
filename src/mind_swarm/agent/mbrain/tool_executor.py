@@ -99,25 +99,15 @@ class ToolExecutor:
             if not execute_func:
                 raise ValueError(f"Tool '{tool_name}' has no execute_async function")
 
-            # Create ToolContext for the tool
-            from mind_swarm.tools.tool_context import ToolContext
-
-            tool_context = ToolContext(
-                agent_id=self.agent_id,
-                project_id=self.subspace_name,
-                agent_email=self.agent_email,
-                agent_type="mbrain",
-                metadata={"brain": self.current_brain},
-            )
-
+            # M-brain tools expect mbrain_state as first parameter
             # Execute with timeout if specified
             tool_result: object
             if timeout:
                 tool_result = await asyncio.wait_for(
-                    execute_func(tool_context, **arguments), timeout=timeout
+                    execute_func(self.mbrain_state, **arguments), timeout=timeout
                 )
             else:
-                tool_result = await execute_func(tool_context, **arguments)
+                tool_result = await execute_func(self.mbrain_state, **arguments)
 
             # Calculate duration
             duration_ms = (time.time() - start_time) * 1000

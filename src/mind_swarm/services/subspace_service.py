@@ -91,7 +91,14 @@ class SubspaceService:
         if self.user_id:
             return path_manager.get_user_subspaces_path(self.user_id) / subspace_name
         else:
-            # Otherwise create in system subspaces
+            # ONLY allow system subspace creation without user_id
+            # This is a CRITICAL security check - no fallbacks!
+            if subspace_name != "system":
+                raise RuntimeError(
+                    f"SECURITY VIOLATION: Attempted to create non-system subspace '{subspace_name}' "
+                    f"without user_id. This is not allowed. Only the 'system' subspace can be "
+                    f"created in the system path."
+                )
             return path_manager.get_system_subspaces_path() / subspace_name
 
     def _create_subspace_structure(self, subspace_path: Path) -> tuple[Path, Path]:
@@ -263,7 +270,13 @@ The agent manages its own persistent state.
             await self.storage.put(storage_key, subspace, requester)
 
             # Create mayor agent if agent_manager is available
+            logger.info(
+                f"[MAYOR-CREATE] Checking agent_manager: {self.agent_manager is not None}"
+            )
             if self.agent_manager:
+                logger.info(
+                    f"[MAYOR-CREATE] Creating mayor agent for subspace {create_model.name}"
+                )
                 try:
                     # Generate mayor agent ID (just "mayor" - subspace is the domain)
                     mayor_id = "mayor"
@@ -276,6 +289,9 @@ The agent manages its own persistent state.
                         "description": f"I am the mayor of {create_model.name} subspace, responsible for welcoming agents and managing the community.",
                     }
 
+                    logger.info(
+                        "[MAYOR-CREATE] Calling agent_manager.create_mbrain_in_subspace with mbrain_type='mayor'"
+                    )
                     # Create the mayor agent using the agent manager
                     # Pass self so the mayor is created with the correct user context
                     await self.agent_manager.create_mbrain_in_subspace(
@@ -284,6 +300,9 @@ The agent manages its own persistent state.
                         mbrain_type="mayor",
                         template_vars=template_vars,
                         subspace_service=self,
+                    )
+                    logger.info(
+                        f"[MAYOR-CREATE] Mayor agent created successfully for {create_model.name}"
                     )
 
                     # Add mayor to subspace using the proper method
@@ -334,9 +353,12 @@ The agent manages its own persistent state.
 
                 except Exception as e:
                     logger.error(
-                        f"Failed to create mayor for subspace '{subspace.name}': {e}",
+                        f"[MAYOR-CREATE] Failed to create mayor for subspace '{subspace.name}': {e}",
                         extra={"subspace_name": subspace.name, "error": str(e)},
                     )
+                    import traceback
+
+                    logger.error(f"[MAYOR-CREATE] Traceback: {traceback.format_exc()}")
                     # Continue without mayor - subspace is still created
 
             # Also save metadata to filesystem for reference
@@ -383,14 +405,8 @@ The agent manages its own persistent state.
         subspace_path = None
         detected_owner = None
 
-        # Check system subspaces
-        system_path = path_manager.get_system_subspaces_path() / subspace_name
-        if system_path.exists() and system_path.is_dir():
-            subspace_path = system_path
-            detected_owner = "system"
-
-        # Check user subspaces if we have a user_id
-        if not subspace_path and self.user_id:
+        # Check user subspaces FIRST if we have a user_id
+        if self.user_id:
             user_path = (
                 path_manager.get_user_subspaces_path(self.user_id) / subspace_name
             )
@@ -398,16 +414,23 @@ The agent manages its own persistent state.
                 subspace_path = user_path
                 detected_owner = self.user_id
 
+        # Only check system subspaces if not found in user path
+        if not subspace_path:
+            system_path = path_manager.get_system_subspaces_path() / subspace_name
+            if system_path.exists() and system_path.is_dir():
+                subspace_path = system_path
+                detected_owner = "system"
+
         # If not found in expected locations, scan all users
         if not subspace_path and path_manager.user_storage:
-            users = await path_manager.user_storage.list_users()
+            users = path_manager.user_storage.list_users()
             for user in users:
                 user_path = (
-                    path_manager.get_user_subspaces_path(user.id) / subspace_name
+                    path_manager.get_user_subspaces_path(user.user_id) / subspace_name
                 )
                 if user_path.exists() and user_path.is_dir():
                     subspace_path = user_path
-                    detected_owner = user.id
+                    detected_owner = user.user_id
                     break
 
         # If subspace directory doesn't exist, it doesn't exist
@@ -590,15 +613,15 @@ The agent manages its own persistent state.
         # 2. User subspaces - scan all registered users
         if path_manager.user_storage:
             # Get all users from user storage
-            users = await path_manager.user_storage.list_users()
+            users = path_manager.user_storage.list_users()
             for user in users:
-                user_subspaces_path = path_manager.get_user_subspaces_path(user.id)
+                user_subspaces_path = path_manager.get_user_subspaces_path(user.user_id)
                 if user_subspaces_path.exists():
                     for subspace_dir in user_subspaces_path.iterdir():
                         if subspace_dir.is_dir() and not subspace_dir.name.startswith(
                             "."
                         ):
-                            subspace_paths.append((subspace_dir, user.id))
+                            subspace_paths.append((subspace_dir, user.user_id))
 
         # 3. If we have a specific user_id, also check their workspace
         if self.user_id:
