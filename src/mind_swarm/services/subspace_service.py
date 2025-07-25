@@ -397,6 +397,16 @@ The agent manages its own persistent state.
                 },
             )
 
+            # Register the new subspace in PathManager's registry for fast lookups
+            from mind_swarm.services.path_manager import get_path_manager
+
+            path_manager = get_path_manager()
+            path_manager.register_subspace(
+                subspace_name=subspace.name,
+                subspace_path=subspace_path,
+                user_id=self.user_id or "system",
+            )
+
             return subspace
 
         except Exception as e:
@@ -592,6 +602,12 @@ The agent manages its own persistent state.
         # Delete filesystem
         if subspace.base_path.exists():
             shutil.rmtree(subspace.base_path)
+
+        # Unregister from PathManager's registry
+        from mind_swarm.services.path_manager import get_path_manager
+
+        path_manager = get_path_manager()
+        path_manager.unregister_subspace(subspace_name)
 
         logger.info(
             f"Deleted subspace '{subspace_name}'",

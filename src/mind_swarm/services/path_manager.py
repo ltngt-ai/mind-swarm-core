@@ -56,6 +56,10 @@ class PathManager:
         self._user_workspaces: dict[str, UserWorkspace] = {}
         self.user_storage = user_storage
 
+        # Subspace registry: subspace_name -> (path, user_id)
+        # For system subspaces, user_id is "system"
+        self._subspace_registry: dict[str, tuple[Path, str]] = {}
+
         # Core system paths
         self.system_subspaces_dir = Path(self.settings.subspaces_dir).expanduser()
         self.system_data_dir = Path(self.settings.data_dir).expanduser()
@@ -214,7 +218,118 @@ class PathManager:
             logger.error(f"Failed to scan users from storage: {e}")
             return []
 
+    # === Subspace Registry Management ===
+
+    def _populate_subspace_registry(self) -> None:
+        """Populate the subspace registry by scanning all workspaces.
+
+        This should be called during server startup after all users are registered.
+        """
+        logger.info("Populating subspace registry...")
+        self._subspace_registry.clear()
+
+        # Add system subspaces
+        if self.system_subspaces_dir.exists():
+            for subspace_dir in self.system_subspaces_dir.iterdir():
+                if subspace_dir.is_dir():
+                    self._subspace_registry[subspace_dir.name] = (
+                        subspace_dir,
+                        "system",
+                    )
+                    logger.debug(f"Registered system subspace: {subspace_dir.name}")
+
+        # Add user subspaces
+        for workspace in self._user_workspaces.values():
+            if workspace.subspaces_path.exists():
+                for subspace_dir in workspace.subspaces_path.iterdir():
+                    if subspace_dir.is_dir():
+                        if subspace_dir.name in self._subspace_registry:
+                            existing_path, existing_user = self._subspace_registry[
+                                subspace_dir.name
+                            ]
+                            logger.error(
+                                f"SECURITY: Duplicate subspace name detected! "
+                                f"Name: {subspace_dir.name}, "
+                                f"Existing: {existing_path} (user: {existing_user}), "
+                                f"Attempted: {subspace_dir} (user: {workspace.username}). "
+                                f"Skipping registration to prevent hijacking."
+                            )
+                            continue
+                        self._subspace_registry[subspace_dir.name] = (
+                            subspace_dir,
+                            workspace.user_id,
+                        )
+                        logger.debug(
+                            f"Registered user subspace: {subspace_dir.name} "
+                            f"(user: {workspace.username})"
+                        )
+
+        logger.info(
+            f"Subspace registry populated with {len(self._subspace_registry)} subspaces"
+        )
+
+    def register_subspace(
+        self, subspace_name: str, subspace_path: Path, user_id: str
+    ) -> None:
+        """Register a new subspace in the registry.
+
+        Args:
+            subspace_name: Name of the subspace
+            subspace_path: Path to the subspace directory
+            user_id: User ID that owns the subspace ("system" for system subspaces)
+        """
+        if subspace_name in self._subspace_registry:
+            existing_path, existing_user = self._subspace_registry[subspace_name]
+            # Only allow updates from the same user
+            if existing_user != user_id:
+                raise ValueError(
+                    f"Cannot register subspace '{subspace_name}': "
+                    f"already owned by user {existing_user}"
+                )
+            logger.info(f"Updating subspace {subspace_name} registration")
+
+        self._subspace_registry[subspace_name] = (subspace_path, user_id)
+        logger.debug(
+            f"Registered subspace: {subspace_name} -> {subspace_path} (user: {user_id})"
+        )
+
+    def unregister_subspace(self, subspace_name: str) -> None:
+        """Remove a subspace from the registry.
+
+        Args:
+            subspace_name: Name of the subspace to remove
+        """
+        if subspace_name in self._subspace_registry:
+            del self._subspace_registry[subspace_name]
+            logger.debug(f"Unregistered subspace: {subspace_name}")
+
+    def refresh_subspace_registry(self) -> None:
+        """Refresh the subspace registry by rescanning all workspaces."""
+        self._populate_subspace_registry()
+
     # === Subspace Path Resolution ===
+
+    def find_subspace_by_name(self, subspace_name: str) -> Path | None:
+        """Find a subspace by name alone using the registry.
+
+        Since subspace names are unique across the system (they're subdomains),
+        we can quickly look them up in the registry.
+
+        Args:
+            subspace_name: Name of the subspace to find
+
+        Returns:
+            Path to the subspace directory, or None if not found
+        """
+        if subspace_name in self._subspace_registry:
+            path, user_id = self._subspace_registry[subspace_name]
+            logger.debug(
+                f"Found subspace in registry: {subspace_name} (user: {user_id})"
+            )
+            return path
+
+        logger.warning(f"Subspace not found in registry: {subspace_name}")
+        return None
 
     def get_subspace_path(self, subspace_name: str, user_id: str | None = None) -> Path:
         """Get the path to a specific subspace.
@@ -692,6 +807,13 @@ def initialize_path_manager(user_storage: Any) -> PathManager:
     """
     global _path_manager
     _path_manager = PathManager(user_storage=user_storage)
+
+    # Scan and register all users and their workspaces
+    _path_manager.scan_and_register_all_users()
+
+    # Populate the subspace registry for fast lookups
+    _path_manager._populate_subspace_registry()
+
     return _path_manager
 
 
