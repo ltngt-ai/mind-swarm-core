@@ -29,6 +29,20 @@ Mind-Swarm Core follows a clean separation between **engine** (stable infrastruc
 └─────────────────────┘    └──────────────────────┘
 ```
 
+## Prerequisites
+
+### System Requirements
+
+- Python 3.10 or higher
+- Bubblewrap (for agent sandboxing)
+  - Ubuntu/Debian: `sudo apt-get install bubblewrap`
+  - Fedora/RHEL: `sudo dnf install bubblewrap`
+  - macOS: Sandboxing not yet supported (agents run without isolation)
+
+### Python Requirements
+
+The project uses modern Python features and requires Python 3.10+. All Python dependencies are managed through `pyproject.toml`.
+
 ## Quick Start
 
 ### Installation

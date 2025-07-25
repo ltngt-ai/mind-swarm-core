@@ -52,6 +52,13 @@ class MindSwarmSettings(BaseSettings):
     # Feature Flags
     enable_hot_reload: bool = Field(default=True, description="Enable hot reload")
 
+    # Sandbox Configuration
+    # REMOVED: sandbox_enabled - sandboxing is ALWAYS on for security
+    sandbox_enforcement: str = Field(
+        default="strict",
+        description="Sandbox enforcement mode: logging, permissive, strict",
+    )
+
     # MLflow Configuration
     mlflow_enabled: bool = Field(default=False, description="Enable MLflow tracking")
     mlflow_tracking_uri: str = Field(

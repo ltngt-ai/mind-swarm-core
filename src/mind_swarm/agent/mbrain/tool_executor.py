@@ -99,8 +99,11 @@ class ToolExecutor:
             if not execute_func:
                 raise ValueError(f"Tool '{tool_name}' has no execute_async function")
 
+            # Tools are responsible for using sandbox when appropriate
+            # We don't control that here - it's up to the tool implementation
+
             # M-brain tools expect mbrain_state as first parameter
-            # Execute with timeout if specified
+            # The tool itself will handle sandboxed execution if needed
             tool_result: object
             if timeout:
                 tool_result = await asyncio.wait_for(
