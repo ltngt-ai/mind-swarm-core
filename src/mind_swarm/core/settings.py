@@ -54,10 +54,7 @@ class MindSwarmSettings(BaseSettings):
 
     # Sandbox Configuration
     # REMOVED: sandbox_enabled - sandboxing is ALWAYS on for security
-    sandbox_enforcement: str = Field(
-        default="strict",
-        description="Sandbox enforcement mode: logging, permissive, strict",
-    )
+    # REMOVED: sandbox_enforcement - no modes, sandboxing is mandatory
 
     # MLflow Configuration
     mlflow_enabled: bool = Field(default=False, description="Enable MLflow tracking")

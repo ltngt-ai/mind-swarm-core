@@ -126,8 +126,14 @@ class AgentSandbox:
         args.extend(["--dir", "/etc/ssl"])
 
         # System binaries (read-only)
+        # Get current Python interpreter
+        import sys as _sys  # Avoid conflict with string literals
+
+        current_python = _sys.executable
         base_binaries = [
-            # Python interpreters
+            # Current Python interpreter (prioritize the one running Mind-Swarm)
+            current_python,
+            # Common Python paths as fallbacks
             "/usr/bin/python3",
             "/usr/bin/python3.10",
             "/usr/bin/python3.11",
@@ -366,7 +372,6 @@ class AgentSandbox:
         if network:
             # CAP_NET_RAW for ping
             args.extend(["--cap-add", "CAP_NET_RAW"])
-
         # Set hostname to agent ID
         args.extend(["--hostname", self.agent_id])
 
@@ -466,6 +471,7 @@ except Exception as e:
         # Execute in sandbox
         logger.debug(f"Executing tool {tool_module}.{tool_function} in sandbox")
 
+        proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 *bwrap_cmd,
@@ -501,7 +507,7 @@ except Exception as e:
 
         except asyncio.TimeoutError:
             logger.error(f"Tool execution timed out after {timeout}s")
-            if "proc" in locals():
+            if proc is not None:
                 proc.kill()
             return {
                 "success": False,
@@ -573,6 +579,7 @@ except Exception as e:
         logger.info(f"Network enabled: {network}")
 
         # Execute
+        proc = None
         try:
             proc = await asyncio.create_subprocess_exec(
                 *bwrap_cmd,
@@ -598,7 +605,7 @@ except Exception as e:
 
         except asyncio.TimeoutError:
             logger.error(f"Command timed out after {timeout}s")
-            if "proc" in locals():
+            if proc is not None:
                 proc.kill()
             return {
                 "success": False,

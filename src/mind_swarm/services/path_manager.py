@@ -244,10 +244,17 @@ class PathManager:
                 for subspace_dir in workspace.subspaces_path.iterdir():
                     if subspace_dir.is_dir():
                         if subspace_dir.name in self._subspace_registry:
-                            logger.warning(
-                                f"Duplicate subspace name found: {subspace_dir.name} "
-                                f"(user: {workspace.username}). This is a security issue!"
+                            existing_path, existing_user = self._subspace_registry[
+                                subspace_dir.name
+                            ]
+                            logger.error(
+                                f"SECURITY: Duplicate subspace name detected! "
+                                f"Name: {subspace_dir.name}, "
+                                f"Existing: {existing_path} (user: {existing_user}), "
+                                f"Attempted: {subspace_dir} (user: {workspace.username}). "
+                                f"Skipping registration to prevent hijacking."
                             )
+                            continue
                         self._subspace_registry[subspace_dir.name] = (
                             subspace_dir,
                             workspace.user_id,
@@ -272,7 +279,14 @@ class PathManager:
             user_id: User ID that owns the subspace ("system" for system subspaces)
         """
         if subspace_name in self._subspace_registry:
-            logger.warning(f"Subspace {subspace_name} already registered, updating...")
+            existing_path, existing_user = self._subspace_registry[subspace_name]
+            # Only allow updates from the same user
+            if existing_user != user_id:
+                raise ValueError(
+                    f"Cannot register subspace '{subspace_name}': "
+                    f"already owned by user {existing_user}"
+                )
+            logger.info(f"Updating subspace {subspace_name} registration")
 
         self._subspace_registry[subspace_name] = (subspace_path, user_id)
         logger.debug(

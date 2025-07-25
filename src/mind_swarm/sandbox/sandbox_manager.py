@@ -32,7 +32,13 @@ class SandboxManager:
         self._check_bubblewrap()
 
     def _check_bubblewrap(self) -> None:
-        """Verify bubblewrap is installed and accessible."""
+        """Verify bubblewrap is installed and accessible.
+
+        Note: This runs synchronously during __init__ because:
+        1. SandboxManager is a singleton created once at startup
+        2. We need to fail fast if bubblewrap is not available
+        3. The check is quick and only runs once
+        """
         # Try to find bwrap in PATH
         bwrap_path = shutil.which("bwrap")
 
