@@ -360,8 +360,9 @@ class KnowledgePackService:
             if pack.source.startswith("runtime-"):
                 accessible[pack_id] = pack
             # Subspace knowledge only if it matches agent's subspace
-            elif pack.source.startswith("subspace-") and subspace_name:
-                pack_subspace = pack.source.replace("subspace-", "")
+            elif pack.source.startswith("subspace-") and subspace_name is not None:
+                # Use split with maxsplit=1 to handle subspace names containing "subspace-"
+                pack_subspace = pack.source.split("subspace-", 1)[1]
                 if pack_subspace == subspace_name:
                     accessible[pack_id] = pack
 
