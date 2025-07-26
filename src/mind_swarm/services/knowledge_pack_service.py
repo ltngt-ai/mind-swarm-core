@@ -2,7 +2,7 @@
 Knowledge Pack Service for Mind-Swarm.
 
 Loads and manages structured knowledge content from YAML files using the runtime schema.
-Supports both system knowledge (mind-swarm-runtime) and per-project knowledge.
+Supports global runtime knowledge and per-subspace knowledge with security boundaries.
 """
 
 from pathlib import Path
@@ -197,7 +197,7 @@ class KnowledgePackService:
         """Initialize the knowledge pack service."""
         self.packs: dict[str, RuntimeKnowledgePack] = {}
         self.runtime_path: Path | None = None
-        self.project_paths: set[Path] = set()
+        self.subspace_paths: dict[str, Path] = {}  # subspace_name -> path
         self._load_runtime_packs()
 
     def _find_runtime_directory(self) -> Path | None:
@@ -324,18 +324,49 @@ class KnowledgePackService:
             except Exception as e:
                 logger.warning(f"Failed to load knowledge pack from {yaml_file}: {e}")
 
-    def add_project_path(self, path: Path) -> None:
-        """Add a project path for discovering project-specific knowledge packs."""
-        self.project_paths.add(path)
-        self._load_project_packs(path)
+    def load_subspace_knowledge(self, subspace_name: str, subspace_path: Path) -> None:
+        """Load knowledge packs from a subspace directory.
 
-    def _load_project_packs(self, project_path: Path) -> None:
-        """Load knowledge packs from a project directory."""
-        knowledge_dir = project_path / ".mindswarm" / "knowledge"
+        Args:
+            subspace_name: Name of the subspace
+            subspace_path: Path to the subspace directory
+        """
+        knowledge_dir = subspace_path / "shared" / "knowledge"
         if knowledge_dir.exists():
-            self._load_packs_from_directory(
-                knowledge_dir, f"project-{project_path.name}"
-            )
+            self.subspace_paths[subspace_name] = subspace_path
+            self._load_packs_from_directory(knowledge_dir, f"subspace-{subspace_name}")
+            logger.info(f"Loaded knowledge packs from subspace '{subspace_name}'")
+
+    def get_accessible_packs_for_agent(
+        self, subspace_name: str | None
+    ) -> dict[str, RuntimeKnowledgePack]:
+        """Get knowledge packs accessible to an agent based on their subspace.
+
+        Security model:
+        - All agents can access global runtime knowledge
+        - Agents can only access knowledge from their own subspace
+
+        Args:
+            subspace_name: The agent's subspace name (from mbrain.subspace_name)
+
+        Returns:
+            Dictionary of accessible knowledge packs
+        """
+        accessible = {}
+
+        # Filter packs based on source
+        for pack_id, pack in self.packs.items():
+            # Global runtime knowledge is always accessible
+            if pack.source.startswith("runtime-"):
+                accessible[pack_id] = pack
+            # Subspace knowledge only if it matches agent's subspace
+            elif pack.source.startswith("subspace-") and subspace_name is not None:
+                # Use split with maxsplit=1 to handle subspace names containing "subspace-"
+                pack_subspace = pack.source.split("subspace-", 1)[1]
+                if pack_subspace == subspace_name:
+                    accessible[pack_id] = pack
+
+        return accessible
 
     # ========== NEW SIMPLIFIED API ==========
 
@@ -527,38 +558,6 @@ class KnowledgePackService:
             categories.update(pack.categories)
         return sorted(categories)
 
-    def recommend_for_context(
-        self, context: str, agent_type: str | None = None, limit: int = 5
-    ) -> list[KnowledgeResult]:
-        """Recommend knowledge packs for a given context.
-
-        Args:
-            context: Context description (task, problem, etc.)
-            agent_type: Optional agent type for filtering
-            limit: Maximum number of recommendations
-
-        Returns:
-            List of recommended KnowledgeResult objects
-        """
-        # For now, use search functionality
-        # Future: could use LLM or more sophisticated matching
-        search_results = self.search_knowledge(context, limit=limit * 2)
-
-        # Filter by agent type if specified
-        if agent_type:
-            filtered_results = []
-            for result in search_results:
-                # Check if pack mentions the agent type or is generally applicable
-                if (
-                    agent_type.lower() in result.pack.abstract.lower()
-                    or agent_type.lower() in " ".join(result.pack.search_terms).lower()
-                    or "agent" in result.pack.categories
-                ):
-                    filtered_results.append(result)
-            search_results = filtered_results
-
-        return search_results[:limit]
-
     # ========== CORE FUNCTIONALITY ==========
 
     def get_knowledge_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
@@ -575,66 +574,6 @@ class KnowledgePackService:
     def load_pack(self, pack_id: str) -> RuntimeKnowledgePack | None:
         """Load a specific knowledge pack by ID (alias for get_knowledge_pack)."""
         return self.packs.get(pack_id)
-
-    def create_knowledge_index(self, agent_type: str | None = None) -> str:
-        """Create a knowledge index for agent static memory.
-
-        Instead of dumping all knowledge content, create an index that helps
-        agents discover what knowledge is available.
-
-        Args:
-            agent_type: Optional agent type for filtering recommendations
-
-        Returns:
-            Formatted knowledge index string for static memory
-        """
-        index_parts = ["=== Available Knowledge ==="]
-
-        # Get all categories for browsing
-        categories = self.list_categories()
-        if categories:
-            index_parts.append(f"\n📂 **Browse by Category**: {', '.join(categories)}")
-            index_parts.append(
-                '   Use: browse_knowledge category="<category>" to explore'
-            )
-
-        # Show a few sample packs as examples
-        sample_packs = list(self.packs.values())[:5]
-        if sample_packs:
-            index_parts.append("\n📚 **Sample Knowledge Packs**:")
-            for pack in sample_packs:
-                index_parts.append(
-                    f"• {pack.name} ({pack.id}): {pack.abstract[:80]}..."
-                )
-
-        # Add search help
-        index_parts.append("\n🔍 **Finding Knowledge**:")
-        index_parts.append(
-            '• search_knowledge query="your topic" - Find relevant packs'
-        )
-        index_parts.append(
-            '• browse_knowledge category="category" - Explore by category'
-        )
-        index_parts.append(
-            '• get_knowledge pack_id="pack-id" - Get specific pack content'
-        )
-        index_parts.append('• summarize_knowledge pack_id="pack-id" - Get pack summary')
-
-        # Add agent-specific recommendations if provided
-        if agent_type:
-            recommendations = self.recommend_for_context(
-                f"{agent_type} agent", agent_type, limit=3
-            )
-            if recommendations:
-                index_parts.append(
-                    f"\n💡 **Recommended for {agent_type.title()} Agents**:"
-                )
-                for result in recommendations:
-                    index_parts.append(
-                        f"• {result.name} ({result.pack_id}): {result.pack.abstract[:60]}..."
-                    )
-
-        return "\n".join(index_parts)
 
 
 # Global service instance
