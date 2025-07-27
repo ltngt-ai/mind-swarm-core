@@ -149,7 +149,7 @@ class TestMailbox:
         self.mailbox.register_mailbox(f"agent-1@project.{domain}", "agent-1", "project")
         self.mailbox.register_mailbox(f"agent-2@project.{domain}", "agent-2", "project")
 
-    def test_send_mail_success(self):
+    async def test_send_mail_success(self):
         """Test sending mail successfully."""
         domain = get_test_domain()
         mail = Mail(
@@ -159,11 +159,11 @@ class TestMailbox:
             body="Hello",
         )
 
-        result = self.mailbox.send_mail(mail)
+        result = await self.mailbox.send_mail(mail)
         assert isinstance(result, MailSuccess)
         assert result.message_id == mail.message_id
 
-    def test_send_mail_invalid_recipient(self):
+    async def test_send_mail_invalid_recipient(self):
         """Test sending mail to invalid recipient."""
         domain = get_test_domain()
         mail = Mail(
@@ -173,11 +173,11 @@ class TestMailbox:
             body="Hello",
         )
 
-        result = self.mailbox.send_mail(mail)
+        result = await self.mailbox.send_mail(mail)
         assert isinstance(result, MailError)
         assert result.error_type == MailErrorType.INVALID_FORMAT
 
-    def test_send_mail_unregistered_recipient(self):
+    async def test_send_mail_unregistered_recipient(self):
         """Test sending mail to unregistered recipient."""
         domain = get_test_domain()
         mail = Mail(
@@ -187,11 +187,11 @@ class TestMailbox:
             body="Hello",
         )
 
-        result = self.mailbox.send_mail(mail)
+        result = await self.mailbox.send_mail(mail)
         assert isinstance(result, MailError)
         assert result.error_type == MailErrorType.RECIPIENT_NOT_FOUND
 
-    def test_check_mail(self):
+    async def test_check_mail(self):
         """Test checking mail."""
         domain = get_test_domain()
         # Send a mail
@@ -201,7 +201,7 @@ class TestMailbox:
             subject="Test",
             body="Hello",
         )
-        self.mailbox.send_mail(mail)
+        await self.mailbox.send_mail(mail)
 
         # Check mail for agent-2
         unread = self.mailbox.check_mail(f"agent-2@project.{domain}")
@@ -214,7 +214,7 @@ class TestMailbox:
         unread = self.mailbox.check_mail(f"agent-2@project.{domain}")
         assert len(unread) == 0
 
-    def test_has_unread_mail(self):
+    async def test_has_unread_mail(self):
         """Test checking for unread mail."""
         domain = get_test_domain()
         assert not self.mailbox.has_unread_mail(f"agent-2@project.{domain}")
@@ -226,7 +226,7 @@ class TestMailbox:
             subject="Test",
             body="Hello",
         )
-        self.mailbox.send_mail(mail)
+        await self.mailbox.send_mail(mail)
 
         assert self.mailbox.has_unread_mail(f"agent-2@project.{domain}")
         assert self.mailbox.get_unread_count(f"agent-2@project.{domain}") == 1
