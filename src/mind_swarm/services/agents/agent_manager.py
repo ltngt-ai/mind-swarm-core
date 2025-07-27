@@ -360,7 +360,9 @@ class AgentManager:
             )
 
             # Create lifecycle context
-            # Use FQN for lifecycle manager to match email parsing
+            # Use FQN (Fully Qualified Name) for lifecycle manager to match email parsing.
+            # The FQN format (e.g., "agent_id.subspace_name") ensures a unique identifier
+            # that aligns with the email address structure used for agent communication.
             fqn_agent_id = f"{agent_id}.{subspace_name}"
             lifecycle_manager = get_lifecycle_manager()
             await lifecycle_manager.create_agent(
@@ -371,8 +373,7 @@ class AgentManager:
                 priority=1,
             )
 
-            # Associate executor with lifecycle context
-            # Use FQN to match how the agent was registered in lifecycle manager
+            # Associate executor with lifecycle context using the same FQN
             context = lifecycle_manager.get_agent_context(fqn_agent_id)
             if context:
                 context.executor_instance = executor

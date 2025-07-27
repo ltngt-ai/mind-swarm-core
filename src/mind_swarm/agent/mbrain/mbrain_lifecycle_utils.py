@@ -147,7 +147,10 @@ async def wake_and_execute_mbrain(
                     agent_session = session
                     break
 
-            if not agent_session or not agent_session.metadata.get("is_mbrain"):
+            if (
+                not agent_session
+                or agent_session.metadata.get("is_mbrain", False) is not True
+            ):
                 raise MBrainLifecycleError(
                     f"M-Brain session not found for agent {agent_id}"
                 )
