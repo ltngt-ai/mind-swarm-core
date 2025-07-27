@@ -7,6 +7,7 @@ cd "$SCRIPT_DIR"
 # Default values
 PORT=8000
 PID_FILE="$HOME/.mind-swarm/server.pid"
+LOG_LEVEL="INFO"  # Default log level
 
 # Colors for output
 RED='\033[0;31m'
@@ -78,6 +79,11 @@ start_server() {
         fi
     fi
     echo -e "${GREEN}🧠 Starting Mind-Swarm Server on port $PORT...${NC}"
+    if [ "$LOG_LEVEL" = "DEBUG" ]; then
+        echo -e "${YELLOW}🐛 Debug logging enabled (very verbose!)${NC}"
+    else
+        echo -e "${GREEN}📊 Log level: $LOG_LEVEL${NC}"
+    fi
     echo "================================"
 
     # Set PYTHONPATH to include src directory
@@ -97,7 +103,7 @@ start_server() {
     # Start the server in the background
     # Use run_server.py to avoid sys.modules warning
     # Redirect to both server.log AND structured logs that logview can read
-    nohup env MIND_SWARM_JWT_SECRET="$MIND_SWARM_JWT_SECRET" $PYTHON_CMD "$SCRIPT_DIR/run_server.py" --port "$PORT" > server.log 2>&1 &
+    nohup env MIND_SWARM_JWT_SECRET="$MIND_SWARM_JWT_SECRET" LOG_LEVEL="$LOG_LEVEL" $PYTHON_CMD "$SCRIPT_DIR/run_server.py" --port "$PORT" > server.log 2>&1 &
     SERVER_PID=$!
 
     # Save PID
@@ -215,6 +221,14 @@ while [[ $# -gt 0 ]]; do
             PORT="$2"
             shift 2
             ;;
+        --debug|-d)
+            LOG_LEVEL="DEBUG"
+            shift
+            ;;
+        --log-level|-l)
+            LOG_LEVEL="$2"
+            shift 2
+            ;;
         --help|-h)
             echo "Mind-Swarm Server Management Script"
             echo ""
@@ -228,12 +242,15 @@ while [[ $# -gt 0 ]]; do
             echo "  logs     Tail the server logs"
             echo ""
             echo "Options:"
-            echo "  --port, -p PORT    Server port (default: 8000)"
-            echo "  --help, -h         Show this help message"
+            echo "  --port, -p PORT       Server port (default: 8000)"
+            echo "  --debug, -d           Enable debug logging (same as --log-level DEBUG)"
+            echo "  --log-level, -l LEVEL Set log level (DEBUG, INFO, WARNING, ERROR)"
+            echo "  --help, -h            Show this help message"
             echo ""
             echo "Examples:"
             echo "  $0 start"
-            echo "  $0 restart --port 8080"
+            echo "  $0 start --debug"
+            echo "  $0 restart --port 8080 --log-level DEBUG"
             echo "  $0 status"
             exit 0
             ;;

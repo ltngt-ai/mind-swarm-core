@@ -103,7 +103,7 @@ class PathManager:
         workspace.base_path.mkdir(parents=True, exist_ok=True)
         workspace.subspaces_path.mkdir(parents=True, exist_ok=True)
 
-        logger.info(f"Registered user workspace: {username} -> {workspace.base_path}")
+        logger.debug(f"Registered user workspace: {username} -> {workspace.base_path}")
         return workspace
 
     def get_user_workspace(self, user_id: str) -> UserWorkspace | None:
@@ -194,7 +194,7 @@ class PathManager:
                                 base_path=base_dir,
                             )
                             registered.append(workspace)
-                            logger.info(
+                            logger.debug(
                                 f"Registered user workspace from storage: {user.username} -> {base_dir}"
                             )
                         else:
@@ -225,7 +225,7 @@ class PathManager:
 
         This should be called during server startup after all users are registered.
         """
-        logger.info("Populating subspace registry...")
+        logger.debug("Populating subspace registry...")
         self._subspace_registry.clear()
 
         # Add system subspaces
@@ -264,7 +264,7 @@ class PathManager:
                             f"(user: {workspace.username})"
                         )
 
-        logger.info(
+        logger.debug(
             f"Subspace registry populated with {len(self._subspace_registry)} subspaces"
         )
 

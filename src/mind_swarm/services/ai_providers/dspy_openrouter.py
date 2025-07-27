@@ -233,13 +233,13 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
         Returns:
             List of completion dictionaries
         """
-        logger.info("=== DSPy __call__ DEBUG ===")
-        logger.info(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
-        logger.info(f"only_completed: {only_completed}")
-        logger.info(f"return_sorted: {return_sorted}")
-        logger.info(f"kwargs keys: {list(kwargs.keys())}")
-        logger.info(f"kwargs: {kwargs}")
-        logger.info("=========================")
+        logger.debug("=== DSPy __call__ DEBUG ===")
+        logger.debug(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
+        logger.debug(f"only_completed: {only_completed}")
+        logger.debug(f"return_sorted: {return_sorted}")
+        logger.debug(f"kwargs keys: {list(kwargs.keys())}")
+        logger.debug(f"kwargs: {kwargs}")
+        logger.debug("=========================")
 
         # Handle prompt from kwargs if not provided as positional arg
         if prompt is None:
@@ -432,12 +432,12 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
         """
         Async version matching DSPy's signature.
         """
-        logger.info("=== DSPy acall DEBUG ===")
-        logger.info(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
-        logger.info(f"messages type: {type(messages)}, value: {repr(messages)}")
-        logger.info(f"kwargs keys: {list(kwargs.keys())}")
-        logger.info(f"kwargs: {kwargs}")
-        logger.info("======================")
+        logger.debug("=== DSPy acall DEBUG ===")
+        logger.debug(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
+        logger.debug(f"messages type: {type(messages)}, value: {repr(messages)}")
+        logger.debug(f"kwargs keys: {list(kwargs.keys())}")
+        logger.debug(f"kwargs: {kwargs}")
+        logger.debug("======================")
 
         # acall does the complete request with the messages
         if messages:

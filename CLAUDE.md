@@ -190,8 +190,17 @@ pre-commit run --all-files
 # Start the server
 ./manage_server.sh start
 
+# Start with debug logging (VERY verbose!)
+./manage_server.sh start --debug
+
+# Start with specific log level
+./manage_server.sh start --log-level WARNING
+
 # Start on different port
 ./manage_server.sh start --port 8080
+
+# Start with debug logging on different port
+./manage_server.sh start --port 8080 --debug
 
 # Check server status
 ./manage_server.sh status
@@ -205,6 +214,16 @@ pre-commit run --all-files
 # Stop server
 ./manage_server.sh stop
 ```
+
+#### Debug Logging
+Debug logging reveals all internal system operations including:
+- Storage audit operations (every database access)
+- DSPy training and behavioral testing details
+- Memory dumps and context information
+- M-brain state machine transitions
+- Hot reload component loading details
+
+**WARNING:** Debug logging is EXTREMELY verbose and can generate MB-sized logs quickly. Only use when debugging specific issues.
 
 ### Development Workflow
 1. Start the server: `./manage_server.sh start`

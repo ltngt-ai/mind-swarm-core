@@ -379,7 +379,7 @@ class StorageService:
             log_entry["metadata"] = metadata
 
         if success:
-            logger.info(f"Storage audit: {operation} {key.uri} by {agent_id}")
+            logger.debug(f"Storage audit: {operation} {key.uri} by {agent_id}")
         else:
             logger.warning(
                 f"Storage audit: FAILED {operation} {key.uri} by {agent_id}: {error}"
