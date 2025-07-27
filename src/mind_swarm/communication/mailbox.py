@@ -303,7 +303,7 @@ class MailboxSystem:
         # Consuming handler registry for fast-path operations
         self._consuming_handlers = ConsumingHandlerRegistry()
 
-    def send_mail(self, mail: Mail) -> MailResult:
+    async def send_mail(self, mail: Mail) -> MailResult:
         """Send a mail message.
 
         Args:
@@ -363,7 +363,7 @@ class MailboxSystem:
             # Send response if handler provided one
             if consume_result.response_mail:
                 logger.debug("[MAILBOX] Sending response from consuming handler")
-                response_result = self.send_mail(consume_result.response_mail)
+                response_result = await self.send_mail(consume_result.response_mail)
                 if isinstance(response_result, MailError):
                     logger.error(
                         f"[MAILBOX] Failed to send consuming handler response: {response_result.message}"
@@ -424,7 +424,7 @@ class MailboxSystem:
                         else {"original_to": mail.to_address},
                     )
                     # Recursively send (will handle wake, notifications, etc)
-                    self.send_mail(cc_mail)
+                    await self.send_mail(cc_mail)
                 else:
                     logger.warning(f"[MAILBOX] Invalid CC address: {cc_recipient}")
 
@@ -450,7 +450,7 @@ class MailboxSystem:
                         else {"original_to": mail.to_address},
                     )
                     # Recursively send (will handle wake, notifications, etc)
-                    self.send_mail(bcc_mail)
+                    await self.send_mail(bcc_mail)
                 else:
                     logger.warning(f"[MAILBOX] Invalid BCC address: {bcc_recipient}")
 
@@ -460,25 +460,10 @@ class MailboxSystem:
                 f"[MAILBOX_WAKE] Agent wake handler exists for '{recipient}', checking if wake needed"
             )
             try:
-                import asyncio
-
-                # Create a new event loop if needed for sync context
-                try:
-                    asyncio.get_running_loop()
-                    # We're in an async context, create a task
-                    logger.info(f"[MAILBOX_WAKE] Creating wake task for '{recipient}'")
-                    # _agent_wake_handler is async function, call it to get coroutine
-                    coro = self._agent_wake_handler(recipient)
-                    task: asyncio.Task[None] = asyncio.create_task(coro)  # type: ignore[arg-type]
-                    logger.info(
-                        f"[MAILBOX_WAKE] Wake task created for '{recipient}': {task}"
-                    )
-                except RuntimeError:
-                    # No event loop, we're in sync context
-                    # This shouldn't happen as send_mail is typically called from async context
-                    logger.warning(
-                        f"[MAILBOX_WAKE] No event loop available to wake agent '{recipient}'"
-                    )
+                # Now that send_mail is async, we can directly await the wake handler
+                logger.info(f"[MAILBOX_WAKE] Calling wake handler for '{recipient}'")
+                await self._agent_wake_handler(recipient)
+                logger.info(f"[MAILBOX_WAKE] Wake handler completed for '{recipient}'")
             except Exception as e:
                 logger.error(
                     f"[MAILBOX_WAKE] Failed to wake agent '{recipient}': {e}",
@@ -506,8 +491,8 @@ class MailboxSystem:
                 import inspect
 
                 if inspect.iscoroutinefunction(handler):
-                    # Create async task for async handlers
-                    asyncio.create_task(handler(mail))
+                    # Await async handlers directly since we're now in async context
+                    await handler(mail)
                 else:
                     # Call sync handlers directly
                     handler(mail)
@@ -681,7 +666,7 @@ class MailboxSystem:
                 if mail.status == MessageStatus.UNREAD
             )
 
-    def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
+    async def reply_to_mail(self, original_message_id: str, reply: Mail) -> str:
         """Reply to a mail message.
 
         Args:
@@ -702,7 +687,7 @@ class MailboxSystem:
                     break
 
         # Send the reply
-        result = self.send_mail(reply)
+        result = await self.send_mail(reply)
         if isinstance(result, MailSuccess):
             return result.message_id
         else:

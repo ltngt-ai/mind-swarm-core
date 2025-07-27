@@ -4,7 +4,6 @@ This service manages mailing lists for subspaces, allowing broadcast
 communication to all residents through a single email address.
 """
 
-import asyncio
 
 from mind_swarm.communication.mail_result import MailError
 from mind_swarm.communication.mailbox import Mail, get_mailbox, make_email_address
@@ -47,11 +46,13 @@ class MailingListService:
         self._mailing_lists[list_address] = member_emails
 
         # Register notification handler for this list
+        # Using async lambda to properly await the handler
+        async def list_mail_handler(mail: Mail) -> None:
+            await self._handle_list_mail(list_address, mail)
+
         self.mailbox.register_notification_handler(
             list_address,
-            lambda mail: asyncio.create_task(
-                self._handle_list_mail(list_address, mail)
-            ),
+            list_mail_handler,
         )
 
         logger.info(
@@ -94,7 +95,7 @@ class MailingListService:
                 in_reply_to=mail.message_id if mail.message_id else None,
             )
 
-            result = self.mailbox.send_mail(forwarded_mail)
+            result = await self.mailbox.send_mail(forwarded_mail)
             if isinstance(result, MailError):
                 logger.error(
                     f"Failed to forward mail to {member_email}: {result.message}"

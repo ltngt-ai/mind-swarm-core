@@ -12,6 +12,7 @@ This provides the complete server infrastructure for Mind-Swarm:
 """
 
 import json
+import logging
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,7 +24,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from mind_swarm.communication.mailbox import Mail, get_mailbox
-from mind_swarm.core import get_logger, setup_logging
+from mind_swarm.core import get_logger
 from mind_swarm.services.agents.agent_manager import AgentManager, get_agent_manager
 from mind_swarm.utils.constants import get_root_agent_email
 
@@ -494,7 +495,7 @@ class Mind_SwarmServer:
                                 # TODO: Send through persistent M-Brain user agent
                                 # For now, send directly to mailbox
                                 mailbox = get_mailbox()
-                                result = mailbox.send_mail(mail)
+                                result = await mailbox.send_mail(mail)
 
                                 response = {
                                     "type": "mail_sent",
@@ -850,6 +851,13 @@ class Mind_SwarmServer:
                     # Don't fail startup if system agents can't be created
 
             logger.info("Mind-Swarm Core server started")
+            logger.info(f"LOGGING TEST: Current logger level is {logger.level}")
+            logger.info(
+                f"LOGGING TEST: Root logger level is {logging.getLogger().level}"
+            )
+            logger.debug(
+                "DEBUG TEST: This should only appear when debug logging is enabled"
+            )
 
         @self.app.on_event("shutdown")  # type: ignore[misc]
         async def shutdown_event() -> None:
@@ -882,8 +890,8 @@ def main() -> None:
     # Get settings
     settings = get_settings()
 
-    # Setup logging
-    setup_logging(level=settings.log_level)
+    # NOTE: Logging is already set up in run_server.py - don't override it here!
+    # The run_server.py script handles LOG_LEVEL environment variable properly
 
     # Get configuration
     host = settings.host

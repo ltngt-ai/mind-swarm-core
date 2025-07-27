@@ -193,6 +193,7 @@ class MBrainExecutor:
         subspace_name: str,
     ) -> None:
         """Initialize the MBrain state."""
+        self.agent_fqn = f"{subspace_name}.{agent_id}"
         model_name = agent_config.get("model_name") or agent_config.get("model")
         context_length = agent_config.get("context_length")
 
@@ -344,22 +345,88 @@ class MBrainExecutor:
     async def _configure_ai_provider(self, agent_config: dict[str, Any]) -> None:
         """Configure the AI provider (DSPy)."""
         from mind_swarm.agent.ai_execution.dspy_lm_factory import DSPyLMFactory
+        from mind_swarm.agent.mbrain.ai_config_resolver import AIConfigResolver
 
+        # Get default AI config from mbrain config
+        default_ai_config = self.mbrain_config.default_ai_config
+
+        # Create resolver with runtime paths
+        resolver = AIConfigResolver(self.runtime_paths)
+
+        # Resolve the AI config (handles presets)
+        # First resolve the default config (which may contain a preset)
+        resolved_default = (
+            resolver.resolve_ai_config(default_ai_config) if default_ai_config else {}
+        )
+
+        # Then resolve any agent-specific overrides
+        resolved_config = resolver.resolve_ai_config(
+            agent_config.get("ai_config"), resolved_default  # Agent might override
+        )
+
+        logger.info(
+            f"Resolved AI config for {self.agent_fqn}: provider={resolved_config.get('provider')}, model={resolved_config.get('model_name') or resolved_config.get('model')}"
+        )
+
+        # Extract values from resolved config
         api_key = load_api_key()
-        provider = agent_config.get("provider", "openrouter")
-        model_name = agent_config.get("model_name") or agent_config.get("model")
+        provider = resolved_config.get("provider", "openrouter")
+        model_name = resolved_config.get("model_name") or resolved_config.get("model")
+        temperature = resolved_config.get("temperature", 0.0)
+        max_tokens = resolved_config.get("max_tokens", 4096)
 
         # Use factory to create LM (it handles lite-lm/ prefix internally)
         lm = DSPyLMFactory.create_lm(
             provider=provider,
             model_name=model_name,
             api_key=api_key,
-            temperature=agent_config.get("temperature", 0.0),
-            max_tokens=agent_config.get("max_tokens", 1000),
+            temperature=temperature,
+            max_tokens=max_tokens,
             cache=False,
         )
 
         dspy.configure(lm=lm)
+
+        # Set up per-brain LMs if configured
+        await self._configure_brain_lms(resolver, resolved_config)
+
+    async def _configure_brain_lms(
+        self, resolver: Any, default_resolved_config: dict[str, Any]  # AIConfigResolver
+    ) -> None:
+        """Configure per-brain language models if specified."""
+        if not self.state:
+            return
+
+        from mind_swarm.agent.ai_execution.dspy_lm_factory import DSPyLMFactory
+
+        # Process each brain to see if it has custom AI config
+        for brain_name, brain_config in self.mbrain_config.brains.items():
+            brain_ai_config = resolver.resolve_brain_ai_config(
+                brain_config, default_resolved_config
+            )
+
+            # If brain has custom config, create a custom LM
+            if brain_ai_config:
+                api_key = load_api_key()
+                provider = brain_ai_config.get("provider", "openrouter")
+                model_name = brain_ai_config.get("model_name") or brain_ai_config.get(
+                    "model"
+                )
+
+                brain_lm = DSPyLMFactory.create_lm(
+                    provider=provider,
+                    model_name=model_name,
+                    api_key=api_key,
+                    temperature=brain_ai_config.get("temperature", 0.0),
+                    max_tokens=brain_ai_config.get("max_tokens", 4096),
+                    cache=False,
+                )
+
+                # Store in brain_lm dict
+                self.state.brain_lm[brain_name] = brain_lm
+                logger.info(
+                    f"Configured custom LM for brain '{brain_name}': {model_name}"
+                )
 
     def _integrate_state_machine(self) -> None:
         """Integrate working memory and journal with state machine."""

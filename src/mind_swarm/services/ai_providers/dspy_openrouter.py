@@ -233,13 +233,13 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
         Returns:
             List of completion dictionaries
         """
-        logger.info("=== DSPy __call__ DEBUG ===")
-        logger.info(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
-        logger.info(f"only_completed: {only_completed}")
-        logger.info(f"return_sorted: {return_sorted}")
-        logger.info(f"kwargs keys: {list(kwargs.keys())}")
-        logger.info(f"kwargs: {kwargs}")
-        logger.info("=========================")
+        logger.debug("=== DSPy __call__ DEBUG ===")
+        logger.debug(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
+        logger.debug(f"only_completed: {only_completed}")
+        logger.debug(f"return_sorted: {return_sorted}")
+        logger.debug(f"kwargs keys: {list(kwargs.keys())}")
+        logger.debug(f"kwargs: {kwargs}")
+        logger.debug("=========================")
 
         # Handle prompt from kwargs if not provided as positional arg
         if prompt is None:
@@ -270,11 +270,9 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
             except Exception as e:
                 logger.error(f"Error generating completion {i+1}/{n}: {e}")
-                if not only_completed:
-                    # Add error response in DSPy's expected format
-                    completions.append(
-                        {"text": "", "finish_reason": "error", "error": str(e)}
-                    )
+                # CRITICAL: Re-raise the exception instead of silently continuing
+                # This prevents infinite loops when model is unavailable
+                raise
 
         # Sort if requested (mainly for multi-generation with scores)
         if return_sorted and len(completions) > 1:
@@ -432,12 +430,12 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
         """
         Async version matching DSPy's signature.
         """
-        logger.info("=== DSPy acall DEBUG ===")
-        logger.info(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
-        logger.info(f"messages type: {type(messages)}, value: {repr(messages)}")
-        logger.info(f"kwargs keys: {list(kwargs.keys())}")
-        logger.info(f"kwargs: {kwargs}")
-        logger.info("======================")
+        logger.debug("=== DSPy acall DEBUG ===")
+        logger.debug(f"prompt type: {type(prompt)}, value: {repr(prompt)}")
+        logger.debug(f"messages type: {type(messages)}, value: {repr(messages)}")
+        logger.debug(f"kwargs keys: {list(kwargs.keys())}")
+        logger.debug(f"kwargs: {kwargs}")
+        logger.debug("======================")
 
         # acall does the complete request with the messages
         if messages:
@@ -470,7 +468,9 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
             except Exception as e:
                 logger.error(f"OpenRouter acall request failed: {e}")
-                return [{"text": "", "finish_reason": "error", "error": str(e)}]
+                # CRITICAL: Re-raise the exception so the system knows it failed
+                # Returning empty text causes silent failures and infinite loops!
+                raise
 
         # If no messages, return empty
         return []

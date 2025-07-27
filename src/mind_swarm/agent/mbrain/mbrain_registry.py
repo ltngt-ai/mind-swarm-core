@@ -108,7 +108,7 @@ class MBrainRegistry:
             logger.warning(f"Duplicate M-Brain ID '{config.id}' found in {file_path}")
 
         self._configs[config.id] = config
-        logger.info(f"Loaded M-Brain config '{config.id}' from {file_path}")
+        logger.debug(f"Loaded M-Brain config '{config.id}' from {file_path}")
 
     def get_config(self, agent_id: str) -> MBrainConfig | None:
         """Get M-Brain configuration by ID."""
