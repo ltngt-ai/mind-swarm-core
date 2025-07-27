@@ -77,9 +77,6 @@ class Subspace(SubspaceBase):
     created_at: datetime = Field(..., description="When the subspace was created")
     updated_at: datetime = Field(..., description="When the subspace was last updated")
     mayor_agent_id: str = Field(..., description="Agent ID of the subspace mayor")
-    agent_ids: list[str] = Field(
-        default_factory=list, description="List of all agent IDs in this subspace"
-    )
     work_path: Path = Field(..., description="Path to work directory (for git repos)")
     home_path: Path = Field(..., description="Path to home directory (for agent homes)")
     is_sandboxed: bool = Field(
@@ -89,11 +86,6 @@ class Subspace(SubspaceBase):
     class Config:
         json_encoders = {datetime: lambda v: v.isoformat(), Path: lambda v: str(v)}
 
-    @property
-    def agent_count(self) -> int:
-        """Number of agents in this subspace."""
-        return len(self.agent_ids)
-
 
 class SubspaceInfo(BaseModel):
     """Lightweight subspace information for listings."""
@@ -102,7 +94,6 @@ class SubspaceInfo(BaseModel):
     owner_id: str
     display_name: str
     description: str | None
-    agent_count: int
     mayor_agent_id: str
     created_at: datetime
 

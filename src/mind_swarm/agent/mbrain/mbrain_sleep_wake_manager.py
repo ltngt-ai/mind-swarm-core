@@ -104,10 +104,33 @@ class MBrainSleepWakeManager:
 
             # Parse email to get agent info
             agent_id, subspace_or_project = self._parse_email_address(email_address)
+            logger.info(
+                f"[WAKE] Parsed email '{email_address}' -> agent_id='{agent_id}', subspace='{subspace_or_project}'"
+            )
 
             # Check if this is an M-Brain agent
             lifecycle_manager = get_lifecycle_manager()
-            context = lifecycle_manager.get_agent_context(agent_id)
+
+            # DEBUG: Log all known agents
+            logger.info(
+                f"[WAKE] Known agents in lifecycle manager: {list(lifecycle_manager._contexts.keys())}"
+            )
+
+            # Try with FQN first (for newly created agents)
+            fqn_agent_id = f"{agent_id}.{subspace_or_project}"
+            context = lifecycle_manager.get_agent_context(fqn_agent_id)
+
+            # Fallback to simple agent_id for backwards compatibility
+            if not context:
+                context = lifecycle_manager.get_agent_context(agent_id)
+            logger.info(f"[WAKE] Lifecycle context for '{agent_id}': {context}")
+            if context:
+                logger.info(
+                    f"[WAKE] Context state: {context.current_state.value if context.current_state else 'None'}"
+                )
+                logger.info(
+                    f"[WAKE] Has executor: {context.executor_instance is not None}"
+                )
 
             if not context:
                 # Not an M-Brain agent, delegate to original handler

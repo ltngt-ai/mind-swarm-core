@@ -11,7 +11,6 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Any, Literal, Protocol, TypedDict
 
 if TYPE_CHECKING:
-    from mind_swarm.agent.mbrain.brain_channel import BrainChannel
     from mind_swarm.agent.mbrain.mbrain_narrative_logger import MBrainNarrativeLogger
     from mind_swarm.agent.mbrain.mbrain_state import MBrainState
 
@@ -31,7 +30,6 @@ class AgentContext(TypedDict):
     ]  # Same as tools, kept for compatibility
     tool_executor: "ToolExecutor"  # Forward reference
     mail_content: str
-    brain_channel: "BrainChannel"  # Not optional based on user feedback
     narrative_logger: "MBrainNarrativeLogger"  # Not optional based on user feedback
     all_brain_tools: dict[str, dict[str, "ToolDefinition"]]
     static_memory: "StaticMemory"

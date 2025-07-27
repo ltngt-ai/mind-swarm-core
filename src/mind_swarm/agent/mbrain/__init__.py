@@ -5,7 +5,6 @@ separate from traditional agents, with natural DSPy pipeline execution
 and comprehensive lifecycle management.
 """
 
-from .brain_channel import BrainChannel
 from .constants import DEFAULT_CONTEXT_LENGTH
 from .mbrain_executor import MBrainExecutor
 from .mbrain_journal import MBrainJournal
@@ -43,7 +42,6 @@ from .types import BrainMessage
 
 __all__ = [
     # Core components
-    "BrainChannel",
     "BrainMessage",
     "DEFAULT_CONTEXT_LENGTH",
     "MBrainExecutor",

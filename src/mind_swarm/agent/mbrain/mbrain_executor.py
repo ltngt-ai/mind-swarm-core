@@ -19,7 +19,6 @@ from mind_swarm.agent.mbrain.mbrain_memory import MBrainMemoryCurator
 from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
 from mind_swarm.core.logging import get_logger
 
-from .brain_channel import BrainChannel
 from .hierarchical_journal import HierarchicalJournal
 from .mbrain_registry import MBrainConfig
 from .mbrain_state import MBrainAgentState, MBrainState
@@ -54,7 +53,6 @@ class BrainContext:
         brain_instance: Any,  # The actual brain instance
         tools: dict[str, Any],
         journal: HierarchicalJournal,
-        channel: BrainChannel,
         narrative_logger: MBrainHierarchicalLogger,
     ):
         """Initialize brain context."""
@@ -64,7 +62,6 @@ class BrainContext:
         self.brain_instance = brain_instance
         self.tools = tools
         self.journal = journal
-        self.channel = channel
         self.narrative_logger = narrative_logger
 
     async def execute(self) -> tuple[BrainDecision, str | None, str]:
@@ -86,7 +83,6 @@ class BrainContext:
             "available_tools": self.tools,
             "rom": self.mbrain_state.get_shared_rom(),
             "brain_name": self.brain_name,
-            "brain_channel": self.channel,
         }
 
         # Execute the brain's aforward method
@@ -148,7 +144,6 @@ class MBrainExecutor:
         # Supporting components
         self.narrative_logger: MBrainHierarchicalLogger | None = None
         self.journal: HierarchicalJournal | None = None
-        self.channel: BrainChannel | None = None
         self.tool_executor: Any | None = None
 
     async def setup(
@@ -171,7 +166,7 @@ class MBrainExecutor:
         # Initialize core components
         await self._initialize_state(agent_config, agent_email, agent_id, subspace_name)
         await self._initialize_logging(subspace_name, agent_id, agent_email)
-        self._initialize_communication_channel()
+        self.tool_executor = None
 
         # Set up memory and ROM
         await self._initialize_memory_system()
@@ -238,55 +233,21 @@ class MBrainExecutor:
     async def _get_agent_home_path(
         self, subspace_name: str, agent_id: str
     ) -> str | None:
-        """Get the agent's home directory path for persistent storage."""
+        """Get the agent's home directory path using the registry."""
         try:
             from mind_swarm.services.path_manager import get_path_manager
 
             path_manager = get_path_manager()
 
-            # Determine user_id from the agent's context
-            # For system agents, user_id will be None
-            # For user agents, we need to extract it from subspace/agent context
-            user_id = None
-            if (
-                hasattr(self, "state")
-                and self.state is not None
-                and hasattr(self.state, "agent_email")
-            ):
-                # Try to determine if this is a user agent by checking the email domain
-                agent_email = self.state.agent_email
-                if isinstance(agent_email, str) and "@" in agent_email:
-                    domain = agent_email.split("@")[1]
-                    # User agents typically have domains like "users.local.mind-swarm.ai"
-                    # or specific user subspace domains
-                    if "users." in domain or (
-                        subspace_name != "system" and "local.mind-swarm.ai" in domain
-                    ):
-                        # This might be a user agent - try to find the user workspace
-                        # For now, we'll search through registered workspaces
-                        for workspace in path_manager.get_all_user_workspaces():
-                            workspace_subspaces = workspace.subspaces_path
-                            potential_agent_home = (
-                                workspace_subspaces / subspace_name / "home" / agent_id
-                            )
-                            if potential_agent_home.exists():
-                                user_id = workspace.user_id
-                                break
-
-            # Get agent home path using PathManager
-            agent_home_path = path_manager.get_agent_home_path(
-                subspace_name, agent_id, user_id
-            )
+            # Use the registry - no guessing or fallbacks
+            agent_home_path = path_manager.get_agent_home_path(subspace_name, agent_id)
             return str(agent_home_path)
 
         except Exception as e:
-            logger.warning(f"Failed to get agent home path for {agent_id}: {e}")
+            logger.warning(
+                f"Failed to get agent home path for {agent_id} in {subspace_name}: {e}"
+            )
             return None
-
-    def _initialize_communication_channel(self) -> None:
-        """Initialize brain communication channel."""
-        self.channel = BrainChannel()
-        self.tool_executor = None
 
     async def _initialize_memory_system(self) -> None:
         """Initialize the working memory system."""
@@ -445,12 +406,7 @@ class MBrainExecutor:
         self, brain_name: str, brain_config: dict[str, Any]
     ) -> None:
         """Create a single brain context."""
-        if (
-            not self.state
-            or not self.journal
-            or not self.channel
-            or not self.narrative_logger
-        ):
+        if not self.state or not self.journal or not self.narrative_logger:
             raise RuntimeError("Required components not initialized")
 
         # Load brain tools
@@ -469,12 +425,8 @@ class MBrainExecutor:
             brain_instance=brain_instance,
             tools=brain_tools,
             journal=self.journal,
-            channel=self.channel,
             narrative_logger=self.narrative_logger,
         )
-
-        # Register brain with channel
-        self.channel.register_brain(brain_name)
 
         self.brains[brain_name] = brain_context
 
@@ -695,6 +647,32 @@ class MBrainExecutor:
 
         self.state.set_shared_rom(cast(SharedStaticMemory, current_shared_rom))
 
+        # DEBUG: Log all tools being placed into ROM to narrative log (one-time debug)
+        if self.narrative_logger:
+            self.narrative_logger.log_agent_monologue("=" * 60)
+            self.narrative_logger.log_agent_monologue(
+                "🔧 DEBUG: Tools being placed into ROM:"
+            )
+            self.narrative_logger.log_agent_monologue(
+                f"Total brains: {len(all_brain_tools)}"
+            )
+
+            for brain_name, brain_tools in all_brain_tools.items():
+                self.narrative_logger.log_agent_monologue(
+                    f"\n  Brain '{brain_name}' tools ({len(brain_tools)}):"
+                )
+                for tool_name in sorted(brain_tools.keys()):
+                    self.narrative_logger.log_agent_monologue(f"    - {tool_name}")
+
+            self.narrative_logger.log_agent_monologue(
+                f"\nUnified tools in ROM: {len(unified_tools)} tools"
+            )
+            for tool in unified_tools:
+                self.narrative_logger.log_agent_monologue(
+                    f"  - {tool['name']} (in brains: {', '.join(tool['available_in_brains'])})"
+                )
+            self.narrative_logger.log_agent_monologue("=" * 60)
+
     def _create_unified_tool_synopsis(
         self, all_brain_tools: dict[str, dict[str, Any]]
     ) -> list[dict[str, Any]]:
@@ -864,7 +842,6 @@ class MBrainExecutor:
             "mbrain_state": self.state,
             "available_tools": self._get_all_tools(),  # All tools from all brains
             "rom": self.state.get_shared_rom(),
-            "brain_channel": self.channel,
         }
 
         # Set journal on the unified state machine for hierarchical logging

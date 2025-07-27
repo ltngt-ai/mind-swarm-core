@@ -147,51 +147,61 @@ async def wake_and_execute_mbrain(
                     agent_session = session
                     break
 
-            if not agent_session or not session.metadata.get("is_mbrain"):
+            if not agent_session or not agent_session.metadata.get("is_mbrain"):
                 raise MBrainLifecycleError(
                     f"M-Brain session not found for agent {agent_id}"
                 )
 
-            # Get the mbrain config
-            mbrain_type = session.metadata.get("agent_type")
-            mbrain_config = agent_manager.mbrain_registry.get_config(mbrain_type)
-            if not mbrain_config:
-                raise MBrainLifecycleError(
-                    f"M-Brain config not found for type {mbrain_type}"
+            # Check if executor is stored in session metadata
+            stored_executor = agent_session.metadata.get("mbrain_executor")
+            if stored_executor:
+                executor_instance = stored_executor
+                logger.info(
+                    f"Using stored executor from session metadata for agent {agent_id}"
+                )
+            else:
+                # Get the mbrain config
+                mbrain_type = agent_session.metadata.get("agent_type")
+                mbrain_config = agent_manager.mbrain_registry.get_config(mbrain_type)
+                if not mbrain_config:
+                    raise MBrainLifecycleError(
+                        f"M-Brain config not found for type {mbrain_type}"
+                    )
+
+                # Recreate the executor
+                from mind_swarm.agent.mbrain import MBrainExecutor
+                from mind_swarm.agent.memory.hierarchical_memory import (
+                    HierarchicalMemory,
                 )
 
-            # Recreate the executor
-            from mind_swarm.agent.mbrain import MBrainExecutor
-            from mind_swarm.agent.memory.hierarchical_memory import HierarchicalMemory
+                executor_instance = MBrainExecutor(
+                    mbrain_config=mbrain_config,
+                    hierarchical_memory=HierarchicalMemory(),
+                )
 
-            executor_instance = MBrainExecutor(
-                mbrain_config=mbrain_config,
-                hierarchical_memory=HierarchicalMemory(),
-            )
+                # Setup the executor
+                await executor_instance.setup(
+                    subspace_name=context.subspace_name,
+                    agent_id=agent_id,
+                    agent_email=context.agent_email,
+                    agent_config={
+                        "model_name": mbrain_config.default_ai_config.get("model"),
+                        "context_length": mbrain_config.default_ai_config.get(
+                            "context_length", 131072
+                        ),
+                        "provider": mbrain_config.default_ai_config.get(
+                            "provider", "openrouter"
+                        ),
+                        "temperature": mbrain_config.default_ai_config.get(
+                            "temperature", 0.5
+                        ),
+                        "max_tokens": mbrain_config.default_ai_config.get(
+                            "max_tokens", 4096
+                        ),
+                    },
+                )
 
-            # Setup the executor
-            await executor_instance.setup(
-                subspace_name=context.subspace_name,
-                agent_id=agent_id,
-                agent_email=context.agent_email,
-                agent_config={
-                    "model_name": mbrain_config.default_ai_config.get("model"),
-                    "context_length": mbrain_config.default_ai_config.get(
-                        "context_length", 131072
-                    ),
-                    "provider": mbrain_config.default_ai_config.get(
-                        "provider", "openrouter"
-                    ),
-                    "temperature": mbrain_config.default_ai_config.get(
-                        "temperature", 0.5
-                    ),
-                    "max_tokens": mbrain_config.default_ai_config.get(
-                        "max_tokens", 4096
-                    ),
-                },
-            )
-
-            logger.info(f"Successfully recreated executor for agent {agent_id}")
+                logger.info(f"Successfully recreated executor for agent {agent_id}")
 
         # Wake the agent
         context = await manager.wake_agent(agent_id, executor_instance)

@@ -160,6 +160,7 @@ async def get_or_create_user_agent(
                 agent_id=agent_id,
                 mbrain_type="user_assistant",  # This agent type should exist in runtime
                 template_vars=template_vars,
+                subspace_service=subspace_service,  # Pass the subspace service
             )
 
             logger.info(
