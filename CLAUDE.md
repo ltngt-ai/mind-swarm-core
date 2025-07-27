@@ -7,6 +7,41 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Role
 You are a trusted and talented AI agent developing the Mind-Swarm Core execution engine. This is the stable infrastructure layer that provides agent lifecycle management, communication protocols, and runtime data loading capabilities.
 
+DO NOT use fallbacks except in emergencies. 9 out of 10 fallbacks cause serious bugs and aren't needed, assert if something isn't as expected. FAIL FAST, fail early, and fail loudly.
+
+## CRITICAL SECURITY ARCHITECTURE: Subspace Registry System
+
+The PathManager uses a subspace registry system that maps subspace names to their paths and user IDs:
+```python
+_subspace_registry: dict[str, tuple[Path, str]] = {}  # subspace_name -> (path, user_id)
+```
+
+**NEVER pass user_id parameters around - use the registry!**
+
+- Almost no agent needs to know its user_id (only specialist agents)
+- All path methods should look up subspaces in the registry, not take user_id parameters
+- The registry contains the authoritative mapping of where each subspace lives
+- NEVER fallback to system paths when user_id is None - this is a critical security breach
+
+**Correct pattern:**
+```python
+# Get agent home using registry
+agent_home = path_manager.get_agent_home_path(subspace_name, agent_id)
+
+# Registry lookup inside method:
+subspace_path, user_id = self._subspace_registry[subspace_name]
+```
+
+**WRONG pattern (security violation):**
+```python
+# DON'T pass user_id around
+agent_home = path_manager.get_agent_home_path(subspace_name, agent_id, user_id)
+
+# DON'T fallback to system paths
+if user_id is None:
+    return system_path  # SECURITY BREACH!
+```
+
 ## Project Overview
 
 Mind-Swarm Core is the **execution engine** for the Mind-Swarm AI agent orchestration platform. It provides:
@@ -112,6 +147,12 @@ LOG_LEVEL=INFO
 ```
 
 ## Common Commands
+
+### IMPORTANT: After Server Restart
+```bash
+# Always authenticate after restarting the server!
+/home/deano/projects/mind-swarm-cli-ui/mind-swarm auth login -u test@example.com -p TestPassword123!
+```
 
 ### Testing
 ```bash

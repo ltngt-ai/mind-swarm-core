@@ -251,6 +251,7 @@ class AgentManager:
         subspace_service: "SubspaceService | None" = None,
     ) -> AgentSession:
         """Create a new M-brain agent."""
+
         from mind_swarm.agent.mbrain import MBrainExecutor
 
         # Create M-brain executor
@@ -344,20 +345,14 @@ class AgentManager:
         # Register with M-Brain lifecycle system
         try:
             from mind_swarm.agent.mbrain.mbrain_lifecycle import get_lifecycle_manager
-            from mind_swarm.services.service_registry import get_service_registry
-            from mind_swarm.services.subspace_service import SubspaceService
 
-            # Use provided subspace_service or get from registry
-            if not subspace_service:
-                registry = get_service_registry()
-                subspace_service = registry.get(SubspaceService)
-
+            # SECURITY CRITICAL: SubspaceService MUST be provided - NO FALLBACKS!
             if not subspace_service:
                 raise RuntimeError(
-                    f"Cannot create agent {agent_id} in subspace {subspace_name}: "
-                    "SubspaceService is not available. This is a critical error - "
-                    "agents must be created through a proper SubspaceService to ensure "
-                    "they are placed in the correct location."
+                    f"SECURITY VIOLATION: Cannot create agent {agent_id} in subspace {subspace_name}. "
+                    "SubspaceService MUST be explicitly provided to ensure proper user context. "
+                    "DO NOT use registry lookup as it will get the wrong user context. "
+                    "This is a CRITICAL security requirement - agents MUST be created in the correct user directory."
                 )
 
             agent_home_path = str(
@@ -365,24 +360,30 @@ class AgentManager:
             )
 
             # Create lifecycle context
+            # Use FQN (Fully Qualified Name) for lifecycle manager to match email parsing.
+            # The FQN format (e.g., "agent_id.subspace_name") ensures a unique identifier
+            # that aligns with the email address structure used for agent communication.
+            fqn_agent_id = f"{agent_id}.{subspace_name}"
             lifecycle_manager = get_lifecycle_manager()
             await lifecycle_manager.create_agent(
-                agent_id=agent_id,
+                agent_id=fqn_agent_id,
                 subspace_name=subspace_name,
                 agent_email=metadata["email"],
                 agent_home_path=agent_home_path,
                 priority=1,
             )
 
-            # Associate executor with lifecycle context
-            context = lifecycle_manager.get_agent_context(agent_id)
+            # Associate executor with lifecycle context using the same FQN
+            context = lifecycle_manager.get_agent_context(fqn_agent_id)
             if context:
                 context.executor_instance = executor
                 logger.info(
-                    f"Registered M-brain agent {agent_id} with lifecycle system"
+                    f"Registered M-brain agent {fqn_agent_id} with lifecycle system successfully"
                 )
             else:
-                logger.warning(f"Failed to get lifecycle context for agent {agent_id}")
+                logger.warning(
+                    f"Failed to get lifecycle context for agent {fqn_agent_id}"
+                )
 
         except Exception as e:
             logger.error(
@@ -412,9 +413,13 @@ class AgentManager:
                 # Save state
                 persistence = MBrainStatePersistence(agent_home_path)
                 await persistence.save_state(executor.state)
-                logger.info(f"Saved initial state for M-brain agent {agent_id}")
+                logger.info(
+                    f"Successfully saved initial state for M-brain agent {agent_id}"
+                )
         except Exception as e:
-            logger.error(f"Failed to save initial state for agent {agent_id}: {e}")
+            logger.error(
+                f"Failed to save initial state for agent {agent_id}: {e}", exc_info=True
+            )
             # Don't fail agent creation if state save fails
 
         logger.info(
@@ -449,6 +454,7 @@ class AgentManager:
         """
         # Check if agent already exists in subspace
         email = make_email_address(agent_id, subspace_name)
+
         if self._resolve_agent_session(email):
             raise ValueError(
                 f"Agent {agent_id} already exists in subspace {subspace_name}"
@@ -519,40 +525,14 @@ class AgentManager:
 
             agent_id, subspace_name = parse_email_address(agent_email)
 
-            # Get the agent state from subspace storage
-            from mind_swarm.services.service_registry import get_service_registry
-            from mind_swarm.services.subspace_service import SubspaceService
-
-            registry = get_service_registry()
-            subspace_service = registry.get(SubspaceService)
-
-            if not subspace_service:
-                logger.error("SubspaceService not available")
-                return None
-
             # Get agent state file from subspace
             # Use PathManager for consistent state file path resolution
             from mind_swarm.services.path_manager import get_path_manager
 
             path_manager = get_path_manager()
 
-            # Determine user_id for proper path resolution
-            # For system agents, user_id will be None
-            user_id = None
-            if subspace_name != "system":
-                # This might be a user agent - try to determine user_id
-                # TODO: Pass user_id context through the call chain for better resolution
-                for workspace in path_manager.get_all_user_workspaces():
-                    potential_state_file = path_manager.get_agent_state_file(
-                        subspace_name, agent_id, workspace.user_id
-                    )
-                    if potential_state_file.exists():
-                        user_id = workspace.user_id
-                        break
-
-            state_file = path_manager.get_agent_state_file(
-                subspace_name, agent_id, user_id
-            )
+            # Use registry to get agent state file - no guessing user_id
+            state_file = path_manager.get_agent_state_file(subspace_name, agent_id)
 
             if state_file.exists():
                 import json

@@ -135,7 +135,8 @@ class Mind_SwarmServer:
         registry = get_service_registry()
         registry.register(AgentManager, self.agent_manager)
         registry.register(StorageService, self.storage_service)
-        registry.register(SubspaceService, self.subspace_service)
+        # SECURITY: SubspaceService removed from registry to prevent agents getting system context
+        # Agents must use PathManager for subspace operations
         registry.register(MailingListService, self.mailing_list_service)
 
         # Register PathManager service
@@ -457,6 +458,7 @@ class Mind_SwarmServer:
 
                     # Handle mail messages
                     elif message.get("type") == "mail" or "mail" in message:
+                        logger.info(f"[DEBUG] Processing mail message: {message}")
                         # Get email address for this connection
                         email_address = None
                         for email, conn_id in self.email_to_connection.items():
@@ -509,6 +511,7 @@ class Mind_SwarmServer:
                                     "error": f"Mail handling failed: {str(e)}",
                                 }
                     else:
+                        logger.info(f"[DEBUG] Unhandled WebSocket message: {message}")
                         # Echo for other message types
                         response = {
                             "type": "echo",

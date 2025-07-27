@@ -331,26 +331,21 @@ class PathManager:
         logger.warning(f"Subspace not found in registry: {subspace_name}")
         return None
 
-    def get_subspace_path(self, subspace_name: str, user_id: str | None = None) -> Path:
-        """Get the path to a specific subspace.
+    def get_subspace_path(self, subspace_name: str) -> Path:
+        """Get the path to a specific subspace using the registry.
 
         Args:
             subspace_name: Name of the subspace
-            user_id: Optional user ID for user subspaces, None for system subspaces
 
         Returns:
             Path to the subspace directory
         """
-        if user_id is None or subspace_name == "system":
-            # System subspace
-            return self.system_subspaces_dir / subspace_name
+        # Look up subspace in registry
+        if subspace_name not in self._subspace_registry:
+            raise ValueError(f"Subspace '{subspace_name}' not found in registry")
 
-        # User subspace
-        workspace = self.get_user_workspace(user_id)
-        if workspace is None:
-            raise ValueError(f"User workspace not found for user_id: {user_id}")
-
-        return workspace.subspaces_path / subspace_name
+        subspace_path, user_id = self._subspace_registry[subspace_name]
+        return subspace_path
 
     def get_user_subspaces_path(self, user_id: str) -> Path:
         """Get the path to a user's subspaces directory.
@@ -375,100 +370,82 @@ class PathManager:
         """
         return self.system_subspaces_dir
 
-    def get_agent_home_path(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the home directory path for an agent.
+    def get_agent_home_path(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the home directory path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's home directory
         """
-        subspace_path = self.get_subspace_path(subspace_name, user_id)
+        subspace_path = self.get_subspace_path(subspace_name)
         return subspace_path / "home" / agent_id
 
-    def get_agent_journal_path(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the journal directory path for an agent.
+    def get_agent_journal_path(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the journal directory path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's journal directory
         """
-        agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+        agent_home = self.get_agent_home_path(subspace_name, agent_id)
         return agent_home / "journals"
 
-    def get_agent_logs_path(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the logs directory path for an agent.
+    def get_agent_logs_path(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the logs directory path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's logs directory
         """
-        agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+        agent_home = self.get_agent_home_path(subspace_name, agent_id)
         return agent_home / "logs"
 
-    def get_agent_memory_path(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the memory directory path for an agent.
+    def get_agent_memory_path(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the memory directory path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's memory directory
         """
-        agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+        agent_home = self.get_agent_home_path(subspace_name, agent_id)
         return agent_home / "memory"
 
-    def get_agent_config_file(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the config file path for an agent.
+    def get_agent_config_file(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the config file path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's config.json file
         """
-        agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+        agent_home = self.get_agent_home_path(subspace_name, agent_id)
         return agent_home / "config.json"
 
-    def get_agent_state_file(
-        self, subspace_name: str, agent_id: str, user_id: str | None = None
-    ) -> Path:
-        """Get the state file path for an agent.
+    def get_agent_state_file(self, subspace_name: str, agent_id: str) -> Path:
+        """Get the state file path for an agent using the registry.
 
         Args:
             subspace_name: Name of the subspace
             agent_id: Agent identifier
-            user_id: Optional user ID for user subspaces
 
         Returns:
             Path to the agent's state.json file
         """
-        agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+        agent_home = self.get_agent_home_path(subspace_name, agent_id)
         return agent_home / "state.json"
 
     # === Agent Discovery ===
@@ -703,12 +680,12 @@ class PathManager:
 
             # 1. Agent-level override (highest priority)
             if agent_id and subspace_name:
-                agent_home = self.get_agent_home_path(subspace_name, agent_id, user_id)
+                agent_home = self.get_agent_home_path(subspace_name, agent_id)
                 paths.append(agent_home / relative_path)
 
             # 2. Subspace-level override
             if subspace_name:
-                subspace_path = self.get_subspace_path(subspace_name, user_id)
+                subspace_path = self.get_subspace_path(subspace_name)
                 paths.append(subspace_path / relative_path)
 
             # 3. User workspace override
@@ -779,6 +756,75 @@ class PathManager:
         except Exception as e:
             logger.error(f"Failed to validate runtime structure: {e}")
             return False
+
+    # === Agent Helper Functions for Tools ===
+
+    def get_subspace_info(self, subspace_name: str) -> dict[str, Any] | None:
+        """Get information about a subspace from the registry.
+
+        This replaces SubspaceService.get_subspace() for agent tools.
+
+        Args:
+            subspace_name: Name of the subspace
+
+        Returns:
+            Dict with subspace info or None if not found
+        """
+        if subspace_name not in self._subspace_registry:
+            return None
+
+        path, user_id = self._subspace_registry[subspace_name]
+
+        # Build subspace info similar to what SubspaceService returned
+        return {
+            "name": subspace_name,
+            "home_path": path / "home",
+            "path": path,
+            "user_id": user_id,
+            "is_system": user_id == "system",
+        }
+
+    def list_agents_in_subspace(self, subspace_name: str) -> list[str]:
+        """List all agents in a subspace by scanning the home directory.
+
+        Args:
+            subspace_name: Name of the subspace
+
+        Returns:
+            List of agent IDs found in the subspace
+        """
+        subspace_info = self.get_subspace_info(subspace_name)
+        if not subspace_info:
+            return []
+
+        home_path = subspace_info["home_path"]
+        if not home_path.exists():
+            return []
+
+        # Scan for agent directories
+        agent_ids = []
+        for item in home_path.iterdir():
+            if item.is_dir() and not item.name.startswith("."):
+                agent_ids.append(item.name)
+
+        return sorted(agent_ids)
+
+    def agent_exists_in_subspace(self, subspace_name: str, agent_id: str) -> bool:
+        """Check if an agent exists in a subspace.
+
+        Args:
+            subspace_name: Name of the subspace
+            agent_id: Agent ID to check
+
+        Returns:
+            True if agent directory exists, False otherwise
+        """
+        subspace_info = self.get_subspace_info(subspace_name)
+        if not subspace_info:
+            return False
+
+        agent_path = subspace_info["home_path"] / agent_id
+        return bool(agent_path.exists())
 
 
 # Global path manager instance

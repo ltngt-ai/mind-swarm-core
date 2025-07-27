@@ -27,7 +27,6 @@ class MBrainPipeline:
         mbrain_state: MBrainState,
         tools: dict[str, Any],
         tool_executor: Any,
-        brain_channel: Any | None = None,
         narrative_logger: Any | None = None,
         all_brain_tools: dict[str, dict[str, Any]] | None = None,
         static_memory: dict[str, Any] | None = None,
@@ -47,7 +46,6 @@ class MBrainPipeline:
         self.mbrain_state = mbrain_state
         self.tools = tools
         self.tool_executor = tool_executor
-        self.brain_channel = brain_channel
         self.narrative_logger = narrative_logger
         self.all_brain_tools = all_brain_tools or {}
         self.static_memory = static_memory or {}
@@ -119,7 +117,6 @@ class MBrainPipeline:
                 "tools": self.tools,
                 "available_tools": self.tools,  # Brain modules expect this key
                 "tool_executor": self.tool_executor,
-                "brain_channel": self.brain_channel,
                 "narrative_logger": self.narrative_logger,
                 "all_brain_tools": self.all_brain_tools,  # All tools by brain for knowledge brain
                 "static_memory": self.static_memory,  # Static memory from config

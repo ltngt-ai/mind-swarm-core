@@ -87,6 +87,12 @@ class SubspaceService:
 
         path_manager = get_path_manager()
 
+        # First, try to find existing subspace
+        existing_path = path_manager.find_subspace_by_name(subspace_name)
+        if existing_path:
+            return existing_path
+
+        # If not found and we're creating a new one:
         # If we have a user_id, create in user's subspace directory
         if self.user_id:
             return path_manager.get_user_subspaces_path(self.user_id) / subspace_name
@@ -270,7 +276,6 @@ The agent manages its own persistent state.
                 created_at=now,
                 updated_at=now,
                 mayor_agent_id="",  # Will be set when mayor is created
-                agent_ids=[],
                 is_sandboxed=False,  # TODO: Implement sandboxing
             )
 
@@ -328,7 +333,7 @@ The agent manages its own persistent state.
                     )
 
                     # Add mayor to subspace using the proper method
-                    # This will handle setting mayor_agent_id, adding to agent_ids,
+                    # This will handle setting mayor_agent_id,
                     # creating home directory, and updating storage
                     await self.add_agent_to_subspace(
                         subspace_name=subspace.name,
@@ -417,7 +422,7 @@ The agent manages its own persistent state.
 
     async def get_subspace(self, subspace_name: str) -> Subspace:
         """
-        Get a subspace by name, checking filesystem first.
+        Get a subspace by name.
 
         Args:
             subspace_name: Name of the subspace
@@ -433,41 +438,16 @@ The agent manages its own persistent state.
 
         path_manager = get_path_manager()
 
-        # First, check if subspace exists on filesystem
-        subspace_path = None
-        detected_owner = None
+        # Use PathManager's find_subspace_by_name - it maintains the registry
+        subspace_path = path_manager.find_subspace_by_name(subspace_name)
 
-        # Check user subspaces FIRST if we have a user_id
-        if self.user_id:
-            user_path = (
-                path_manager.get_user_subspaces_path(self.user_id) / subspace_name
-            )
-            if user_path.exists() and user_path.is_dir():
-                subspace_path = user_path
-                detected_owner = self.user_id
-
-        # Only check system subspaces if not found in user path
         if not subspace_path:
-            system_path = path_manager.get_system_subspaces_path() / subspace_name
-            if system_path.exists() and system_path.is_dir():
-                subspace_path = system_path
-                detected_owner = "system"
+            raise NotFoundError(f"Subspace '{subspace_name}' not found")
 
-        # If not found in expected locations, scan all users
-        if not subspace_path and path_manager.user_storage:
-            users = path_manager.user_storage.list_users()
-            for user in users:
-                user_path = (
-                    path_manager.get_user_subspaces_path(user.user_id) / subspace_name
-                )
-                if user_path.exists() and user_path.is_dir():
-                    subspace_path = user_path
-                    detected_owner = user.user_id
-                    break
-
-        # If subspace directory doesn't exist, it doesn't exist
-        if not subspace_path:
-            raise NotFoundError(f"Subspace '{subspace_name}' not found on filesystem")
+        # Get the owner from the registry
+        detected_owner = "system"  # default
+        if subspace_name in path_manager._subspace_registry:
+            _, detected_owner = path_manager._subspace_registry[subspace_name]
 
         # Try to load metadata from storage
         if detected_owner == "system":
@@ -519,7 +499,6 @@ The agent manages its own persistent state.
                     created_at=datetime.fromtimestamp(subspace_path.stat().st_ctime),
                     updated_at=datetime.fromtimestamp(subspace_path.stat().st_mtime),
                     mayor_agent_id=mayor_agent_id,
-                    agent_ids=agent_ids,
                     is_sandboxed=False,
                 )
 
@@ -586,10 +565,14 @@ The agent manages its own persistent state.
         """
         subspace = await self.get_subspace(subspace_name)
 
-        # Check if agents exist
-        if subspace.agent_ids and not force:
+        # Check if agents exist by scanning home directory
+        agent_count = 0
+        if subspace.home_path.exists():
+            agent_count = len([d for d in subspace.home_path.iterdir() if d.is_dir()])
+
+        if agent_count > 0 and not force:
             raise SubspaceError(
-                f"Cannot delete subspace '{subspace_name}' with {len(subspace.agent_ids)} agents. "
+                f"Cannot delete subspace '{subspace_name}' with {agent_count} agents. "
                 "Use force=True to delete anyway."
             )
 
@@ -611,7 +594,7 @@ The agent manages its own persistent state.
 
         logger.info(
             f"Deleted subspace '{subspace_name}'",
-            extra={"force": force, "had_agents": len(subspace.agent_ids)},
+            extra={"force": force, "had_agents": agent_count},
         )
 
     async def list_subspaces(self, owner_id: str | None = None) -> list[SubspaceInfo]:
@@ -715,7 +698,6 @@ The agent manages its own persistent state.
                             subspace_path.stat().st_mtime
                         ),
                         mayor_agent_id=mayor_agent_id,
-                        agent_ids=agent_ids,
                         is_sandboxed=False,
                     )
 
@@ -723,19 +705,11 @@ The agent manages its own persistent state.
                 if owner_id and subspace.owner_id != owner_id:
                     continue
 
-                # Count actual agents on disk
-                agent_count = 0
-                if subspace.home_path.exists():
-                    agent_count = len(
-                        [d for d in subspace.home_path.iterdir() if d.is_dir()]
-                    )
-
                 info = SubspaceInfo(
                     name=subspace.name,
                     owner_id=subspace.owner_id,
                     display_name=subspace.display_name,
                     description=subspace.description,
-                    agent_count=agent_count,
                     mayor_agent_id=subspace.mayor_agent_id,
                     created_at=subspace.created_at,
                 )
@@ -768,10 +742,6 @@ The agent manages its own persistent state.
             NotFoundError: If subspace doesn't exist
         """
         subspace = await self.get_subspace(subspace_name)
-
-        # Add agent if not already present
-        if agent_id not in subspace.agent_ids:
-            subspace.agent_ids.append(agent_id)
 
         # Set as mayor if specified
         if is_mayor:
@@ -834,10 +804,6 @@ The agent manages its own persistent state.
         # Don't allow removing the mayor
         if agent_id == subspace.mayor_agent_id:
             raise SubspaceError("Cannot remove the mayor agent from a subspace")
-
-        # Remove agent
-        if agent_id in subspace.agent_ids:
-            subspace.agent_ids.remove(agent_id)
 
         # Remove from residents mailing list
         try:
