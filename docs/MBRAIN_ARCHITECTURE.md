@@ -97,6 +97,18 @@ Each brain has its own working memory with:
 ```python
 class WorkingMemory:
     def __init__(self, memory_budget: float = 0.4):
+        """
+        Initialize the working memory.
+
+        Args:
+            memory_budget (float): Percentage of context to allocate for memory.
+                Must be between 0.0 and 1.0 (inclusive).
+
+        Raises:
+            ValueError: If memory_budget is not within the range [0.0, 1.0].
+        """
+        if not (0.0 <= memory_budget <= 1.0):
+            raise ValueError("memory_budget must be between 0.0 and 1.0 (inclusive).")
         self.memory_budget = memory_budget  # Percentage of context
         self.entries: list[MemoryEntry] = []
 
