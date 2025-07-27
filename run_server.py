@@ -2,6 +2,7 @@
 """
 Runner script for Mind-Swarm server to avoid sys.modules warning.
 """
+import logging
 import os
 import sys
 
@@ -24,7 +25,15 @@ from mind_swarm.server.main import main  # noqa: E402
 
 # Get log level from environment or default
 log_level = os.environ.get("LOG_LEVEL", "INFO")
+print(f"STARTUP DEBUG: LOG_LEVEL environment variable = '{log_level}'")
+
+print(
+    f"STARTUP DEBUG: Root logger level BEFORE setup_logging = {logging.getLogger().level}"
+)
 setup_logging(level=log_level)
+print(
+    f"STARTUP DEBUG: Root logger level AFTER setup_logging = {logging.getLogger().level}"
+)
 
 if __name__ == "__main__":
     main()

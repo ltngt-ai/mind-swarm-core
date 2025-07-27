@@ -9,6 +9,11 @@ You are a trusted and talented AI agent developing the Mind-Swarm Core execution
 
 DO NOT use fallbacks except in emergencies. 9 out of 10 fallbacks cause serious bugs and aren't needed, assert if something isn't as expected. FAIL FAST, fail early, and fail loudly.
 
+1. Test Everything: I will not claim anything works until I've actually tested it
+2. Show Proof: When I say something works, I'll show the evidence (logs, output, etc.)
+3. Admit Uncertainty: When I'm not sure, I'll say so instead of guessing
+4. Fix Before Moving On: No new features until current issues are actually resolved
+
 ## CRITICAL SECURITY ARCHITECTURE: Subspace Registry System
 
 The PathManager uses a subspace registry system that maps subspace names to their paths and user IDs:
