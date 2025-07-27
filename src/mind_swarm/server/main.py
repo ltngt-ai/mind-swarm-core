@@ -494,7 +494,7 @@ class Mind_SwarmServer:
                                 # TODO: Send through persistent M-Brain user agent
                                 # For now, send directly to mailbox
                                 mailbox = get_mailbox()
-                                result = mailbox.send_mail(mail)
+                                result = await mailbox.send_mail(mail)
 
                                 response = {
                                     "type": "mail_sent",
