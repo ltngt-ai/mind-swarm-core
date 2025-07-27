@@ -270,11 +270,9 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
             except Exception as e:
                 logger.error(f"Error generating completion {i+1}/{n}: {e}")
-                if not only_completed:
-                    # Add error response in DSPy's expected format
-                    completions.append(
-                        {"text": "", "finish_reason": "error", "error": str(e)}
-                    )
+                # CRITICAL: Re-raise the exception instead of silently continuing
+                # This prevents infinite loops when model is unavailable
+                raise
 
         # Sort if requested (mainly for multi-generation with scores)
         if return_sorted and len(completions) > 1:
@@ -470,7 +468,9 @@ class OpenRouterDSPyLM(MindSwarmDSPyLM):
 
             except Exception as e:
                 logger.error(f"OpenRouter acall request failed: {e}")
-                return [{"text": "", "finish_reason": "error", "error": str(e)}]
+                # CRITICAL: Re-raise the exception so the system knows it failed
+                # Returning empty text causes silent failures and infinite loops!
+                raise
 
         # If no messages, return empty
         return []
