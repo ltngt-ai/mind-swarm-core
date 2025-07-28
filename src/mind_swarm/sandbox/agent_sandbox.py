@@ -451,8 +451,8 @@ except Exception as e:
         # Add security options
         bwrap_cmd.extend(self._build_security_args(network))
 
-        # Set working directory to agent's home
-        bwrap_cmd.extend(["--chdir", f"/home/{self.agent_id}"])
+        # Set working directory to sandbox root
+        bwrap_cmd.extend(["--chdir", "/"])
 
         # Execute Python with our code
         bwrap_cmd.extend(["python3", "-c", python_code])
@@ -557,7 +557,8 @@ except Exception as e:
                 cwd = f"/home/{self.agent_id}/{cwd}"
             bwrap_cmd.extend(["--chdir", cwd])
         else:
-            bwrap_cmd.extend(["--chdir", f"/home/{self.agent_id}"])
+            # Default to sandbox root
+            bwrap_cmd.extend(["--chdir", "/"])
 
         # Add the command to execute
         bwrap_cmd.extend(command)
