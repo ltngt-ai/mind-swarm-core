@@ -35,6 +35,9 @@ class MBrainConfig:
         # Shared knowledge packs for all brains
         self.shared_knowledge_packs = config_dict.get("shared_knowledge_packs", [])
 
+        # Brain hooks configuration
+        self.brain_hooks = config_dict.get("brain_hooks", {})
+
         # Metadata
         self.metadata = config_dict.get("metadata", {})
         self.tags = config_dict.get("tags", [])
