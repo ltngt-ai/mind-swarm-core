@@ -189,15 +189,16 @@ class SharedNotepad:
         recent = self.get_all(limit=limit)
 
         if not recent:
-            return "=== Shared Notepad ===\nNo entries yet."
+            return "No entries yet."
 
-        lines = ["=== Shared Notepad ==="]
+        lines = []
         for entry in recent:
             lines.append(
-                f"\n[{entry.id}] by {entry.author_brain} at {entry.updated_at.strftime('%H:%M:%S')}"
+                f"[{entry.id}] by {entry.author_brain} at {entry.updated_at.strftime('%H:%M:%S')}"
             )
             if entry.tags:
                 lines.append(f"Tags: {', '.join(entry.tags)}")
             lines.append(entry.content)
+            lines.append("")  # Empty line between entries
 
-        return "\n".join(lines)
+        return "\n".join(lines).strip()

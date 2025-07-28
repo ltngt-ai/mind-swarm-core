@@ -185,6 +185,36 @@ class MBrainExecutor:
 
         logger.info(f"M-brain executor setup complete for {agent_id}")
 
+    def _configure_brain_hooks(self) -> None:
+        """Configure brain hooks from agent configuration."""
+        if not self.unified_state_machine or not hasattr(
+            self.unified_state_machine, "hook_registry"
+        ):
+            logger.warning(
+                "State machine or hook registry not available for hook configuration"
+            )
+            return
+
+        # Discover hooks from runtime paths
+        hook_registry = self.unified_state_machine.hook_registry
+        for runtime_path in self.runtime_paths:
+            hooks_path = runtime_path / "mbrain_modules" / "brain_hooks"
+            if hooks_path.exists():
+                count = hook_registry.discover_hooks(hooks_path)
+                logger.info(f"Discovered {count} brain hooks from {hooks_path}")
+
+        # Configure hooks from mbrain config
+        if (
+            hasattr(self.mbrain_config, "brain_hooks")
+            and self.mbrain_config.brain_hooks
+        ):
+            hook_registry.configure_hooks(self.mbrain_config.brain_hooks)
+            logger.info(
+                f"Configured brain hooks: {hook_registry.get_configured_hooks()}"
+            )
+        else:
+            logger.debug("No brain_hooks configuration found in mbrain_config")
+
     async def _initialize_state(
         self,
         agent_config: dict[str, Any],
@@ -441,6 +471,9 @@ class MBrainExecutor:
         # Set journal on the unified state machine
         if self.unified_state_machine and self.journal:
             self.unified_state_machine.journal = self.journal
+
+        # Configure brain hooks
+        self._configure_brain_hooks()
 
     async def _create_unified_state_machine(self) -> None:
         """Create the unified state machine instance."""
