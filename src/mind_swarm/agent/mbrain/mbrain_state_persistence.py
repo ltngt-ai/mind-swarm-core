@@ -30,7 +30,8 @@ class SerializedMBrainState(BaseModel):
     knowledge_state: dict[str, Any] = Field(default_factory=dict)
     execution_state: dict[str, Any] = Field(default_factory=dict)
     shared_memory: dict[str, Any] = Field(default_factory=dict)
-    notepad_data: dict[str, Any] = Field(default_factory=dict)
+    # Notepad is now persisted separately in notepad.json
+    # notepad_data: dict[str, Any] = Field(default_factory=dict)
 
     # Memory and ROM
     shared_rom: dict[str, Any] = Field(default_factory=dict)
@@ -98,6 +99,12 @@ class MBrainStatePersistence:
             # Write new state using Pydantic's model_dump_json method to handle datetime serialization
             with open(self.state_file, "w") as f:
                 f.write(serialized.model_dump_json(indent=2))
+
+            # Save notepad separately to notepad.json
+            from .notepad_persistence import NotepadPersistence
+
+            notepad_persistence = NotepadPersistence(self.agent_home_path)
+            notepad_persistence.save_notepad(mbrain_state.notepad)
 
             logger.info(f"Saved M-Brain state to {self.state_file}")
             return True
@@ -229,10 +236,8 @@ class MBrainStatePersistence:
             if hasattr(mbrain_state.shared, "_data"):
                 shared_memory = self._serialize_object(mbrain_state.shared._data)
 
-            # Notepad serialization
-            notepad_data = {}
-            if hasattr(mbrain_state.notepad, "__dict__"):
-                notepad_data = self._serialize_object(mbrain_state.notepad.__dict__)
+            # Notepad is now persisted separately in notepad.json
+            # Skip notepad serialization here
 
             # Brain memory serialization
             brain_memory = {}
@@ -301,7 +306,7 @@ class MBrainStatePersistence:
                 knowledge_state=knowledge_state,
                 execution_state=execution_state,
                 shared_memory=shared_memory,
-                notepad_data=notepad_data,
+                # notepad_data excluded - saved separately in notepad.json
                 shared_rom=self._serialize_object(mbrain_state.shared_rom),
                 brain_memory=brain_memory,
                 curated_memories=curated_memories,
@@ -400,9 +405,15 @@ class MBrainStatePersistence:
             if serialized.shared_memory and hasattr(mbrain_state.shared, "_data"):
                 mbrain_state.shared._data = serialized.shared_memory.copy()
 
-            # Restore notepad
-            if serialized.notepad_data:
-                self._restore_object_dict(mbrain_state.notepad, serialized.notepad_data)
+            # Notepad is now loaded separately from notepad.json
+            # Load notepad from separate file
+            try:
+                from .notepad_persistence import NotepadPersistence
+
+                notepad_persistence = NotepadPersistence(self.agent_home_path)
+                notepad_persistence.load_notepad(mbrain_state.notepad)
+            except Exception as e:
+                logger.warning(f"Failed to load notepad from separate file: {e}")
 
             # Skip restoring shared ROM - it will be rebuilt by the executor
             # The ROM contains runtime data and should be regenerated on restore
