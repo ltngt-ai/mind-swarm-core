@@ -1,6 +1,12 @@
 # Mind-Swarm Core - AI Agent Execution Engine
 
-Mind-Swarm Core is the stable execution engine for the Mind-Swarm AI agent orchestration platform. It provides the foundational infrastructure for agent lifecycle management, communication protocols, and runtime data loading.
+Mind-Swarm Core is the stable execution engine for the Mind-Swarm AI A-Life platform. It provides the foundational infrastructure for agent lifecycle management, communication protocols, and runtime data loading.
+
+Each agent AKA Cyber lives in the shared Mind-Awarm environment, this is a standard Unix filesystem. Cybers are Linux process using LLM to run a continous cognition simulation of the world.
+
+In the Mind-Swarm, than move, read and mutate the world using python. Python also allows them to mutate there own context.
+
+Bio-feedback is feed into the LLM context in real-time, providing drives as various things change in them or the world.
 
 ## Overview
 
